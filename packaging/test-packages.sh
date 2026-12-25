@@ -7,7 +7,9 @@ try() { # IMAGE, INSTALL, REMOVE
     { $2; } >/tmp/log 2>&1 || { tail -n 20 /tmp/log; exit 1; }
     /opt/sovmesh/lib/app/resources/mesh version
     test -s /usr/share/licenses/sovmesh/THIRD-PARTY-LICENCES.txt
+    export LD_LIBRARY_PATH=/opt/sovmesh/lib/runtime/lib/server:/opt/sovmesh/lib/runtime/lib # Java finds its own parts
     ldd /opt/sovmesh/lib/app/*.so /opt/sovmesh/lib/runtime/lib/libawt_xawt.so /opt/sovmesh/lib/runtime/lib/libfontmanager.so 2>/dev/null | grep 'not found' && exit 1
+    unset LD_LIBRARY_PATH
     { $3; } >/tmp/log 2>&1 || { tail -n 20 /tmp/log; exit 1; }
     test ! -e /opt/sovmesh" && echo "ok    $1" || { echo "FAIL  $1"; return 1; }
 }
@@ -17,13 +19,22 @@ try fedora:latest "dnf install -y --setopt=install_weak_deps=False /dist/*.rpm" 
 try archlinux:latest "pacman -Sy --noconfirm && pacman -U --noconfirm /dist/*.pkg.tar.zst" "pacman -R --noconfirm sovmesh" & p+=($!)
 r=0; for i in "${p[@]}"; do wait "$i" || r=1; done
 if [ -n "$GITHUB_ACTIONS" ]; then # a machine of its own, with systemd
-  set -e
-  sudo apt-get update -q >/dev/null; sudo apt-get install -y ./*.deb >/dev/null
-  sudo /opt/sovmesh/lib/app/resources/mesh install >/dev/null; sleep 2
-  sudo mesh init >/dev/null; mesh status | grep -q "hub"
-  sudo apt-get install -y --reinstall ./*.deb >/dev/null; sleep 3 # an update keeps the mesh and restarts the service
-  mesh status | grep -q "hub"
-  sudo apt-get remove -y sovmesh >/dev/null
-  ! systemctl is-active -q mesh.service; ! grep -q sovmesh /etc/hosts; echo "ok    service in the package"
+  step() { # TEXT, COMMAND
+    if bash -c "$2" >/tmp/step 2>&1; then echo "ok    $1"; return; fi
+    echo "FAIL  $1"; tail -n 15 /tmp/step; mesh status; systemctl status mesh.service --no-pager -n 15; r=1
+  }
+  hub='for i in {1..50}; do mesh status | grep -q "is the hub" && exit; sleep 0.2; done; exit 1'
+  sudo apt-get update -q >/dev/null
+  step "install the package" "sudo apt-get install -y ./*.deb"
+  step "set up the service" "sudo /opt/sovmesh/lib/app/resources/mesh install"
+  step "make it the hub" "sleep 1; sudo mesh init -stun none"
+  step "it is the hub" "$hub"
+  before=$(systemctl show -p MainPID --value mesh.service)
+  step "install the package again" "sudo apt-get install -y --reinstall ./*.deb"
+  step "the service was restarted" "[ \"\$(systemctl show -p MainPID --value mesh.service)\" != $before ]"
+  step "it is still the hub" "$hub"
+  step "remove the package" "sudo apt-get remove -y sovmesh"
+  step "the service is gone" "! systemctl is-active mesh.service && [ ! -e /etc/systemd/system/mesh.service ]"
+  step "the names are gone" "! grep sovmesh /etc/hosts"
 fi
 exit $r
