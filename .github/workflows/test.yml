@@ -1,0 +1,28 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
+      - run: sudo modprobe tcp_bbr; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: test/nettest.sh build/mesh
+      - run: test/daemontest.sh build/mesh
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./cmd/mesh

@@ -1,0 +1,83 @@
+# Notes for agents
+
+Read this first. It holds what the code alone does not tell you.
+
+## Goal
+
+A mesh VPN between one person's devices that owes nothing to anybody but the internet provider. No rented server, no account, no public relay. Do not suggest a VPS. The users include people who are not technical.
+
+Decided:
+
+- Order of work: Linux, Android, Windows. Do not start on Windows before the other two are done.
+- The app creates its network interface itself. Nobody should need a script or a terminal for daily use.
+- Linux and Windows get a GUI that guides through setup and shows the status. The command line stays, with a flag for everything.
+- MIT licence. **Never copy code from STUNMESH-go**, which is LGPL. The project began as an experiment on top of it, and `udp/` was written new to replace its last part.
+- Small commits. No mention of AI tools in commits or pull requests.
+- No private data in the repository: no real addresses, host names, keys or MAC addresses. Use 192.0.2.0/24, 198.51.100.0/24 and 2001:db8::/32 in examples.
+
+## Map
+
+| Path | Content |
+|---|---|
+| `udp/` | The two UDP sockets: WireGuard packets, STUN question, single packets with a low TTL |
+| `engine/route.go` | Between WireGuard and the system. Picks direct path or hub for each packet, forwards on the hub |
+| `engine/pathbind.go` | Tries all addresses of a peer at once, "races" |
+| `engine/hub.go` | What devices ask the hub once a second. Orders races |
+| `engine/members.go` | Devices, one-time codes, joining and removal |
+| `engine/node.go` | A device: contact with the hub, races, checks, network changes |
+| `engine/selfstun.go` | How the hub learns and keeps its own external port |
+| `engine/daemon.go` | The background service and its local socket, which every UI uses |
+| `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
+| `cmd/mesh/` | Command line and Linux installer |
+| `test/` | Tests with the real kernel in private namespaces |
+
+## How it works
+
+Addresses: `10.77.0.ID` is what apps use, the hub has ID 1. On the direct path the same packet travels as `10.78.0.ID` to `10.76.0.ID`, because WireGuard ties a source address to one peer. One goes up by one, the other down, so checksums stay valid. Both paths are always accepted and the sender alone picks. `10.79.0.ID` carries our own traffic with the hub in a built-in TCP stack, so a firewall on the system cannot cut a device off.
+
+A race: the hub tells both devices to start in 2.5 s. For 3 s they send packets with TTL 4, which open their own NAT but die before the other one. Then full packets go to every known address. Only the device with the lower ID starts the WireGuard handshake.
+
+The hub behind provider NAT: two extra sockets ask each other and the tunnel port for their external addresses. This keeps the ports open and needs no outside server.
+
+A network change: for 2 s every packet goes to all addresses of the hub. The first copy to arrive wins, the others are dropped as repeated.
+
+## Lessons that cost time
+
+- Two WireGuard handshakes at the same moment cancel each other and cost 10 s.
+- wireguard-go checks for repeated handshakes before it takes its lock. Copies that arrive together break the session, so `pathBind.Open` filters them.
+- A packet that arrives at a strict NAT too early makes it change the port. Hence the low TTL first.
+- Packets with a low TTL do not keep a port open. Answered ones do.
+- Trying a whole port block often in a row broke IPv4 on a phone hotspot. Known port first, one search, then five minutes of rest.
+- Addresses must be read when a race starts, not when it is ordered.
+- A device must choose its paths again when the network changes, even if the old path works. Otherwise it stays on mobile data at home.
+- After a restart the hub does not know old sessions and cannot say so. WireGuard waits 15 s, `greetHub` does not.
+- CUBIC is about half as fast as it could be at 0.2 % packet loss. The mesh route uses BBR.
+- The router in front of the hub matters more than anything else. Some block unknown senders on IPv4, some have no IPv6.
+- When testing with a phone hotspot, compare the external address first. The phone may share its home Wi-Fi instead of mobile data.
+- A gVisor connection needs RACK turned off (`netstack.go`), or it crawls after a burst of losses.
+
+## Lock order
+
+`hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
+
+## Tests
+
+```
+go vet ./... && go test -race ./...
+GOOS=windows go vet ./...
+CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
+test/nettest.sh build/mesh
+test/daemontest.sh build/mesh
+```
+
+The two scripts need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.
+
+For a bug, write the failing test first. Several faults here looked like bad networks and were our own.
+
+## Known limits
+
+- The hub cannot learn its external address if its router does not let it reach itself from inside.
+- When the home IPv4 address is unknown, the hub asks a public STUN server. This should go away.
+- A used code gives a vague message, because the hub no longer talks to its key.
+- Path choice looks at speed of the first answer, not at packet loss.
+- Android: routing options such as BBR are not available to apps.
