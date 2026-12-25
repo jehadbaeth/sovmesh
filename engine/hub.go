@@ -26,16 +26,19 @@ type syncRequest struct {
 	// compared with the state Tag, or until this time is over.
 	WaitMS int64  `json:"wait_ms,omitempty"`
 	Tag    string `json:"tag,omitempty"`
+	About  About  `json:"about,omitzero"`
 }
 
 type peerInfo struct {
-	ID     byte             `json:"id"`
-	Name   string           `json:"name"`
-	Key    string           `json:"key"`
-	Online bool             `json:"online"`
-	Addrs  []netip.AddrPort `json:"addrs"`
-	Public netip.AddrPort   `json:"public"`
-	Rest   bool             `json:"rest,omitempty"` // no direct path wanted now
+	ID       byte             `json:"id"`
+	Name     string           `json:"name"`
+	Key      string           `json:"key"`
+	Online   bool             `json:"online"`
+	Addrs    []netip.AddrPort `json:"addrs"`
+	Public   netip.AddrPort   `json:"public"`
+	Rest     bool             `json:"rest,omitempty"`      // no direct path wanted now
+	LastSeen int64            `json:"last_seen,omitempty"` // Unix seconds, only while offline
+	About    About            `json:"about,omitzero"`
 }
 
 type raceOrder struct {
@@ -54,6 +57,7 @@ type syncReply struct {
 	Block     [2]uint16        `json:"block"` // ports the home's provider uses
 	Tag       string           `json:"tag"`
 	HeldMS    int64            `json:"held_ms"`
+	Hub       About            `json:"hub"`
 }
 
 type member struct {
@@ -79,8 +83,10 @@ type hub struct {
 	members   map[byte]*member
 	pairs     map[[2]byte]*pair
 	st        *station
-	pending   map[byte]*Device     // waiting for their first contact
-	joined    func(d Device) error // stores a device that has joined
+	pending   map[byte]*Device       // waiting for their first contact
+	joined    func(d Device) error   // stores a device that has joined
+	about     func(id byte, a About) // stores what a device says about itself
+	me        About
 	block     [2]uint16
 	seenAt    func(id byte) string
 	addrs     func() []netip.AddrPort
@@ -101,6 +107,10 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if me == nil {
 		return syncReply{}, fmt.Errorf("unknown device %d", id)
 	}
+	if a := q.About.clean(); a != (About{}) && a != me.About {
+		me.About = a
+		h.about(id, a)
+	}
 	now := time.Now()
 	fresh := !slices.Equal(me.Addrs, q.Addrs) || me.Public != q.Public
 	// A public address that was only missing for a moment is not a move.
@@ -109,7 +119,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		me.known = q.Public
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
-	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block}
+	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me}
 	for _, m := range h.members {
 		if m.ID == id {
 			continue
@@ -117,6 +127,9 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		m.Online = now.Sub(m.seen) < onlineFor
 		i := m.peerInfo
 		i.Rest = slices.Contains(m.rest, id) || slices.Contains(q.Rest, m.ID)
+		if !m.Online && !m.seen.IsZero() {
+			i.LastSeen = m.seen.Unix()
+		}
 		r.Peers = append(r.Peers, i)
 		k := [2]byte{min(id, m.ID), max(id, m.ID)}
 		p := h.pairs[k]
@@ -157,7 +170,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil

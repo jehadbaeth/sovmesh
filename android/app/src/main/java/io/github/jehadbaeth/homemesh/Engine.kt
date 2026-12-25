@@ -4,13 +4,34 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
+import android.provider.Settings
 import mobile.Mesh
 import mobile.Mobile
 import mobile.Phone
 import org.json.JSONObject
 
-data class Device(val name: String, val address: String, val state: String)
-data class Status(val running: Boolean, val address: String, val homeOk: Boolean, val devices: List<Device>)
+data class Device(
+    val name: String,
+    val address: String,
+    val state: String,
+    val hub: Boolean = false,
+    val host: String = "",
+    val os: String = "",
+    val kind: String = "",
+    val version: String = "",
+    val lastSeen: Long = 0,
+    val sent: Long = 0,
+    val received: Long = 0,
+) {
+    val reachable get() = state != "offline"
+    /** The name the device gives itself says more than the one from the invitation. */
+    val title get() = host.ifEmpty { name }
+}
+
+data class Status(val running: Boolean, val address: String, val homeOk: Boolean, val me: Device, val devices: List<Device>)
+
+data class Pong(val ms: Float?, val direct: Boolean)
 
 /** The one engine of this app. The screen and the service share it. */
 object Engine {
@@ -27,6 +48,8 @@ object Engine {
                 (service?.open(address, prefix.toInt(), mtu.toInt()) ?: -1).toLong()
             override fun protect(fd: Long): Boolean = service?.protect(fd.toInt()) ?: false
             override fun addresses(): String = addresses(app)
+            override fun name(): String = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+            override fun system(): String = "Android " + Build.VERSION.RELEASE
         }).also { mesh = it }
     }
 
@@ -34,15 +57,28 @@ object Engine {
         val m = get(context)
         val j = JSONObject(m.status())
         val list = j.optJSONArray("devices")
+        val all = (0 until (list?.length() ?: 0)).map { device(list!!.getJSONObject(it)) }
+            .sortedWith(compareBy({ !it.reachable }, { it.title.lowercase() }))
         return Status(
             running = j.optString("role") == "device",
             address = m.address(),
             homeOk = j.optBoolean("hub_ok"),
-            devices = (0 until (list?.length() ?: 0)).map {
-                val d = list!!.getJSONObject(it)
-                Device(d.getString("name"), d.getString("address"), d.getString("state"))
-            },
+            me = device(j.optJSONObject("me") ?: JSONObject()),
+            devices = listOfNotNull(j.optJSONObject("hub")?.let { device(it) }) + all,
         )
+    }
+
+    private fun device(d: JSONObject) = Device(
+        d.optString("name"), d.optString("address"), d.optString("state"), d.optBoolean("hub"), d.optString("host"), d.optString("os"),
+        d.optString("kind"), d.optString("version"), d.optLong("last_seen"), d.optLong("sent"), d.optLong("received"),
+    )
+
+    /** Takes up to 3 s. */
+    fun ping(context: Context, address: String): Pong = try {
+        val j = JSONObject(get(context).ping(address))
+        Pong(j.getDouble("ms").toFloat(), j.getBoolean("direct"))
+    } catch (e: Exception) {
+        Pong(null, false)
     }
 
     /** The network that carries the phone's traffic below any VPN. */

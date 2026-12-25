@@ -31,6 +31,9 @@ Decided:
 | `engine/daemon.go` | The background service and its local socket, which every UI uses |
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
 | `cmd/mesh/` | Command line and Linux installer |
+| `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
+| `engine/about.go` | Names, systems, status and ping for every UI |
+| `ROADMAP.md` | Features, their state, and the plan for the desktop app |
 | `test/` | Tests with the real kernel in private namespaces |
 
 ## How it works

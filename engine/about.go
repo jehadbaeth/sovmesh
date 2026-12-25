@@ -1,0 +1,253 @@
+package engine
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Version of this program. Devices tell each other, so a UI can show which one
+// needs an update.
+const Version = "0.2.0"
+
+// About is what a device tells the others about itself.
+type About struct {
+	Host    string `json:"host,omitempty"` // the name the system has, such as "Galaxy S20"
+	OS      string `json:"os,omitempty"`   // for people, such as "Android 13"
+	Kind    string `json:"kind,omitempty"` // linux, android or windows
+	Version string `json:"version,omitempty"`
+}
+
+func aboutThis() About {
+	a := About{Kind: runtime.GOOS, OS: runtime.GOOS, Version: Version}
+	a.Host, _ = os.Hostname()
+	switch runtime.GOOS {
+	case "linux":
+		a.OS = "Linux"
+		b, _ := os.ReadFile("/etc/os-release")
+		for _, l := range strings.Split(string(b), "\n") {
+			if v, ok := strings.CutPrefix(l, "PRETTY_NAME="); ok {
+				a.OS = strings.Trim(v, `"'`)
+			}
+		}
+	case "windows":
+		a.OS = "Windows"
+	}
+	return a
+}
+
+// clean keeps another device from sending us long or strange texts.
+func (a About) clean() About {
+	for _, s := range []*string{&a.Host, &a.OS, &a.Kind, &a.Version} {
+		r := []rune(strings.Map(func(r rune) rune {
+			if !unicode.IsPrint(r) {
+				return -1
+			}
+			return r
+		}, *s))
+		*s = strings.TrimSpace(string(r[:min(len(r), 60)]))
+	}
+	return a
+}
+
+type DeviceStatus struct {
+	Name     string `json:"name"`
+	Address  string `json:"address"`
+	State    string `json:"state"`
+	Hub      bool   `json:"hub,omitempty"`
+	LastSeen int64  `json:"last_seen,omitempty"` // Unix seconds, only while offline
+	RTTms    int64  `json:"rtt_ms,omitempty"`    // of the direct path
+	Sent     uint64 `json:"sent"`                // bytes of apps since the start
+	Received uint64 `json:"received"`
+	About
+}
+
+type Status struct {
+	Role    string         `json:"role"` // none, hub or device
+	Address string         `json:"address,omitempty"`
+	HubOK   bool           `json:"hub_ok"`
+	Me      About          `json:"me"`
+	Hub     *DeviceStatus  `json:"hub,omitempty"` // on a device
+	Devices []DeviceStatus `json:"devices"`
+}
+
+func (s *station) traffic(x *DeviceStatus, id byte) {
+	x.Sent, x.Received = s.route.sent[id].Load(), s.route.received[id].Load()
+}
+
+func (s System) about() About {
+	if s.About != nil {
+		return s.About().clean()
+	}
+	return aboutThis().clean()
+}
+
+func (d *daemon) about() About {
+	return d.sys.about()
+}
+
+func (d *daemon) status() Status {
+	d.mu.Lock()
+	h, n, c := d.hub, d.node, d.conf
+	d.mu.Unlock()
+	s := Status{Role: "none", Me: d.about(), Devices: []DeviceStatus{}}
+	switch {
+	case h != nil:
+		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for _, v := range c.Devices {
+			x := DeviceStatus{Name: v.Name, Address: MeshIP(v.ID).String(), State: "offline", About: v.About}
+			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
+				x.State = "online"
+			} else if !v.Until.IsZero() {
+				x.State = "waiting for its code, until " + v.Until.Format("15:04")
+			} else if m != nil && !m.seen.IsZero() {
+				x.LastSeen = m.seen.Unix()
+			}
+			h.st.traffic(&x, v.ID)
+			s.Devices = append(s.Devices, x)
+		}
+	case n != nil:
+		n.look()
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
+		s.Hub = &DeviceStatus{Name: "hub", Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
+		if s.HubOK {
+			s.Hub.State = "online"
+		}
+		n.traffic(s.Hub, HubID)
+		for id, p := range n.peers {
+			x := DeviceStatus{Name: p.info.Name, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, About: p.info.About}
+			if p.direct {
+				x.State, x.RTTms = "direct", p.rtt.Milliseconds()
+			} else if p.info.Online {
+				x.State = "through the hub"
+			}
+			n.traffic(&x, id)
+			s.Devices = append(s.Devices, x)
+		}
+	}
+	slices.SortFunc(s.Devices, func(a, b DeviceStatus) int { return strings.Compare(a.Name, b.Name) })
+	return s
+}
+
+// Pong is the result of one Ping.
+type Pong struct {
+	MS     float64 `json:"ms"`
+	Direct bool    `json:"direct"` // the way there; false: through the hub
+}
+
+const (
+	appPing = 2
+	appPong = 3
+)
+
+// measure takes the time to a device and back on the way that apps use now. It
+// counts as use, so it also wakes a resting direct path.
+func (r *router) measure(to byte, wait time.Duration, done <-chan struct{}) (p Pong, err error) {
+	id := r.pingNr.Add(1)
+	ch := make(chan struct{}, 1)
+	r.waiting.Store(id, ch)
+	defer r.waiting.Delete(id)
+	p.Direct = to != HubID && r.me != HubID && r.direct[to].Load()
+	r.used(to)
+	start := time.Now()
+	r.sendCheck(to, appPing, id, p.Direct)
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-ch:
+		p.MS = float64(time.Since(start).Microseconds()) / 1000
+		return p, nil
+	case <-done:
+	case <-t.C:
+	}
+	return p, errors.New("no answer")
+}
+
+// appCheck handles a ping that travelled like the packets of apps.
+func (r *router) appCheck(p []byte) {
+	if len(p) < 29 {
+		return
+	}
+	id := binary.BigEndian.Uint64(p[21:29])
+	switch from := p[15]; p[20] {
+	case appPing:
+		r.used(from)
+		r.sendCheck(from, appPong, id, from != HubID && r.me != HubID && r.direct[from].Load())
+	case appPong:
+		if c, ok := r.waiting.Load(id); ok {
+			select {
+			case c.(chan struct{}) <- struct{}{}:
+			default:
+			}
+		}
+	}
+}
+
+// find understands the name of a device, "hub", or a mesh address.
+func (d *daemon) find(what string) (byte, *station, error) {
+	d.mu.Lock()
+	h, n := d.hub, d.node
+	d.mu.Unlock()
+	if h == nil && n == nil {
+		return 0, nil, errors.New("this device is not connected to a mesh")
+	}
+	a, err := netip.ParseAddr(what)
+	ip := err == nil && a.Is4()
+	match := func(id byte, name string) bool { return name == what || ip && a == MeshIP(id) }
+	if h != nil {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for id, m := range h.members {
+			if match(id, m.Name) {
+				return id, h.st, nil
+			}
+		}
+		return 0, nil, fmt.Errorf("there is no device called %s", what)
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for id, p := range n.peers {
+		if match(id, p.info.Name) {
+			return id, n.station, nil
+		}
+	}
+	if match(HubID, "hub") || what != "" && what == n.st.HubAbout.Host {
+		return HubID, n.station, nil
+	}
+	return 0, nil, fmt.Errorf("there is no device called %s", what)
+}
+
+func (d *daemon) ping(what string) (Pong, error) {
+	id, s, err := d.find(what)
+	if err != nil {
+		return Pong{}, err
+	}
+	return s.route.measure(id, 3*time.Second, s.done)
+}
+
+// deviceAbout stores what a device says about itself, so that it is still known
+// while the device is off. It runs while the hub is locked.
+func (d *daemon) deviceAbout(id byte, a About) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := d.conf
+	c.Devices = slices.Clone(c.Devices)
+	if i := slices.IndexFunc(c.Devices, func(o Device) bool { return o.ID == id }); i >= 0 && c.Devices[i].About != a {
+		c.Devices[i].About = a
+		_ = d.save(c) // not important enough to fail
+	}
+}
+
+func pongJSON(p Pong) string { b, _ := json.Marshal(p); return string(b) }

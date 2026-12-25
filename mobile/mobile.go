@@ -25,6 +25,9 @@ type Phone interface {
 	// Addresses returns the phone's own IP addresses, separated by spaces.
 	// Android does not let programs read them directly.
 	Addresses() string
+	// Name and System are for people, such as "Galaxy S20" and "Android 13".
+	Name() string
+	System() string
 }
 
 type Mesh struct{ c *engine.Client }
@@ -32,6 +35,9 @@ type Mesh struct{ c *engine.Client }
 func New(dir string, p Phone) *Mesh {
 	return &Mesh{engine.NewClient(dir, engine.System{
 		Saving: true,
+		About: func() engine.About {
+			return engine.About{Host: p.Name(), OS: p.System(), Kind: "android", Version: engine.Version}
+		},
 		Tun: func(id byte) (tun.Device, error) {
 			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU)
 			if fd < 0 {
@@ -66,6 +72,14 @@ func (m *Mesh) NetworkChanged()        { m.c.NetworkChanged() }
 func (m *Mesh) Status() string {
 	b, _ := json.Marshal(m.c.Status())
 	return string(b)
+}
+
+// Ping returns the time to a device and back as JSON, see engine.Pong. It blocks
+// for up to 3 s.
+func (m *Mesh) Ping(to string) (string, error) {
+	p, err := m.c.Ping(to)
+	b, _ := json.Marshal(p)
+	return string(b), err
 }
 
 // LooksLikeCode helps the app to pick a code out of the clipboard or a QR code.

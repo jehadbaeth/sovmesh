@@ -50,9 +50,12 @@ type router struct {
 	onPong func(from byte, id uint64)
 
 	forwarded, dropped atomic.Uint64
-	app                [256]atomic.Int64 // when apps last exchanged a packet with a device, Unix ms
-	onApp              func(id byte)     // called when that starts after a rest
-	viaHub             atomic.Int64      // when the last packet came through the hub, Unix ms
+	app                [256]atomic.Int64  // when apps last exchanged a packet with a device, Unix ms
+	sent, received     [256]atomic.Uint64 // bytes of apps
+	pingNr             atomic.Uint64
+	waiting            sync.Map      // ping number: chan struct{}
+	onApp              func(id byte) // called when that starts after a rest
+	viaHub             atomic.Int64  // when the last packet came through the hub, Unix ms
 
 	out    chan []byte // to WireGuard
 	done   chan struct{}
@@ -81,6 +84,7 @@ func (r *router) pump(from tun.Device, network byte) {
 		}
 		if network == netMesh {
 			r.used(p[19])
+			r.sent[p[19]].Add(uint64(len(p)))
 			if r.direct[p[19]].Load() {
 				p[13], p[17] = netDirSrc, netDirDst
 			}
@@ -117,7 +121,11 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 				continue
 			}
 			if p[9] == protoPing {
-				r.ping(p)
+				if len(p) > 20 && p[20] >= appPing {
+					r.appCheck(p)
+				} else {
+					r.ping(p)
+				}
 				continue
 			}
 			p[13], p[17] = netMesh, netMesh
@@ -137,6 +145,10 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		to := r.Device
 		switch {
 		case p[19] == r.me && inNet(p[12:], netMesh) && inNet(p[16:], netMesh):
+			if p[9] == protoPing {
+				r.appCheck(p)
+				continue
+			}
 		case p[19] == r.me && inNet(p[12:], netCtl) && inNet(p[16:], netCtl):
 			to = r.ctl
 		default:
@@ -147,6 +159,7 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		}
 		if to == r.Device {
 			r.used(p[15])
+			r.received[p[15]].Add(uint64(len(p)))
 		}
 		if _, err := to.Write([][]byte{b}, offset); err != nil {
 			// A single refused packet, or an interface that is down, must not
@@ -187,11 +200,17 @@ func (r *router) ping(p []byte) {
 }
 
 // sendPing sends a check over the direct path only. kind 0 asks, 1 answers.
-func (r *router) sendPing(to, kind byte, id uint64) {
+func (r *router) sendPing(to, kind byte, id uint64) { r.sendCheck(to, kind, id, true) }
+
+func (r *router) sendCheck(to, kind byte, id uint64, direct bool) {
+	src, dst := byte(netMesh), byte(netMesh)
+	if direct {
+		src, dst = netDirSrc, netDirDst
+	}
 	p := make([]byte, 29)
 	p[0], p[8], p[9] = 0x45, 64, protoPing
 	binary.BigEndian.PutUint16(p[2:], uint16(len(p)))
-	copy(p[12:], []byte{10, netDirSrc, 0, r.me, 10, netDirDst, 0, to})
+	copy(p[12:], []byte{10, src, 0, r.me, 10, dst, 0, to})
 	var sum uint32
 	for i := 0; i < 20; i += 2 {
 		sum += uint32(binary.BigEndian.Uint16(p[i:]))

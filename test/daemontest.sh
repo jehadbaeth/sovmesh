@@ -9,7 +9,7 @@ in_() { local n=$1; shift; ip netns exec "$n" "$@"; }
 mesh() { local n=$1 c=$2; shift 2; "$M" "$c" -socket "$W/$n.sock" "$@"; }
 start() { mkdir -p $1; in_ $1 setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" run -dir "$W/$1" -socket "$W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
 stop() { eval "kill \$P_$1; wait \$P_$1 2>/dev/null"; }
-state() { mesh $1 status | awk -v d="$2" '$1==d {$1=$2=""; print}' | xargs; }
+state() { mesh $1 status -json | python3 -c 'import json,sys; print(*[d["state"] for d in json.load(sys.stdin)["devices"] if d["name"]==sys.argv[1]])' "$2"; }
 until_() { local i; for i in {1..200}; do [ "$(state $1 $2)" = "$3" ] && return 0; sleep 0.1; done; return 1; }
 reach() { in_ $1 ping -c 3 -i 0.2 -W 1 $2 >/dev/null; }
 ip link add sw type bridge; ip link set sw up
@@ -27,6 +27,10 @@ mesh b join $CB >/dev/null; ok $? "b joins"
 until_ hub phone online; ok $? "hub sees both"
 reach a 10.77.0.1 && reach a 10.77.0.3; ok $? "a reaches the hub and b"
 until_ a phone direct && until_ b laptop direct; ok $? "a and b go direct, both ways"
+mesh a ping -c 3 -i 0.2s phone > ping.out; ok $? "mesh ping: $(tail -1 ping.out)"; [ $(grep -c ' direct ' ping.out) = 3 ]; ok $? "and it knows that the way is direct"
+mesh a ping -c 2 -i 0.2s hub >/dev/null && mesh hub ping -c 2 -i 0.2s laptop >/dev/null; ok $? "ping to and from the hub"
+mesh a ping -c 1 nobody 2>&1 | grep -q 'no device called'; ok $? "ping to an unknown name"
+mesh a status -json | python3 -c 'import json,sys; s=json.load(sys.stdin); d=s["devices"][0]; sys.exit(not (d["host"] and d["os"] and d["version"] and s["hub"]["os"]))'; ok $? "devices know each other's system"
 stop hub; reach a 10.77.0.3; ok $? "hub stopped, direct path goes on"
 start hub; stop a; start a; until_ a phone direct; ok $? "hub and a restarted, all by itself direct again"
 [ -z "$(find hub a b -type f ! -perm 600)" ]; ok $? "keys and settings are private"

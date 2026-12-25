@@ -74,6 +74,9 @@ func (c *Client) Leave() error {
 	return c.d.leave()
 }
 
+// Ping measures the way to a device, given by name or mesh address.
+func (c *Client) Ping(to string) (Pong, error) { return c.d.ping(to) }
+
 func (c *Client) Status() Status { return c.d.status() }
 
 // NetworkChanged has to be called when the system has a new way out, such as

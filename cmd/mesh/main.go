@@ -10,8 +10,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
 	"rsc.io/qr"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +23,7 @@ import (
 const usage = `mesh connects your own devices, without anybody else's server.
 
   mesh status               show this computer and the other devices
+  mesh ping NAME            measure the way to a device, live
   sudo mesh install         set up the background service on this computer
   sudo mesh uninstall       remove it again
 
@@ -95,6 +99,13 @@ func command(name string, args []string) {
 		var s engine.Status
 		fail(json.Unmarshal([]byte(out), &s))
 		printStatus(os.Stdout, s)
+	case "ping":
+		count := f.Int("c", 0, "stop after this many, 0: go on until Ctrl+C")
+		gap := f.Duration("i", time.Second, "time between two")
+		raw := f.Bool("json", false, "one JSON object per line, for programs")
+		fail(ping(*socket, one("a name"), count, gap, raw))
+	case "version":
+		fmt.Println(engine.Version)
 	case "init":
 		q := engine.InitRequest{}
 		f.IntVar(&q.Port, "port", 51900, "UDP port, the one your router lets through")
@@ -198,9 +209,75 @@ func printStatus(w io.Writer, s engine.Status) {
 		}
 		fmt.Fprintf(w, "This device is %s, %s\n", s.Address, state)
 	}
-	for _, d := range s.Devices {
-		fmt.Fprintf(w, "  %-20s %-12s %s\n", d.Name, d.Address, d.State)
+	all := s.Devices
+	if s.Hub != nil {
+		all = append([]engine.DeviceStatus{*s.Hub}, all...)
 	}
+	for _, d := range all {
+		state := d.State
+		if d.RTTms > 0 {
+			state += fmt.Sprintf(", %d ms", d.RTTms)
+		}
+		if d.LastSeen > 0 {
+			state += ", last seen " + time.Unix(d.LastSeen, 0).Format("2 Jan 15:04")
+		}
+		about := strings.Trim(d.Host+", "+d.OS, ", ")
+		if d.Version != "" && d.Version != engine.Version {
+			about += ", version " + d.Version
+		}
+		fmt.Fprintln(w, strings.TrimRight(fmt.Sprintf("  %-14s %-12s %-24s %s", d.Name, d.Address, state, about), " "))
+	}
+}
+
+// ping prints one line for each answer and a summary at the end.
+func ping(socket, to string, count *int, gap *time.Duration, raw *bool) error {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	var got []float64
+	sent := 0
+	for more := true; more; {
+		out, err := ask(socket, "GET", "/ping?to="+url.QueryEscape(to), "")
+		var p engine.Pong
+		if err == nil {
+			err = json.Unmarshal([]byte(out), &p)
+		} else if err.Error() != "no answer" {
+			return err
+		}
+		sent++
+		switch {
+		case *raw && err != nil:
+			fmt.Println(`{"error":"no answer"}`)
+		case *raw:
+			fmt.Println(out)
+		case err != nil:
+			fmt.Println("no answer")
+		default:
+			way := "through the hub"
+			if p.Direct {
+				way = "direct"
+			}
+			fmt.Printf("%8.1f ms  %-16s %s\n", p.MS, way, strings.Repeat("▪", min(60, 1+int(p.MS/5))))
+		}
+		if err == nil {
+			got = append(got, p.MS)
+		}
+		if sent == *count {
+			break
+		}
+		select {
+		case <-stop:
+			more = false
+		case <-time.After(*gap):
+		}
+	}
+	if !*raw && len(got) > 0 {
+		slices.Sort(got)
+		fmt.Printf("%d of %d answered, fastest %.1f, median %.1f, slowest %.1f ms\n", len(got), sent, got[0], got[len(got)/2], got[len(got)-1])
+	}
+	if len(got) == 0 {
+		return errors.New(to + " did not answer")
+	}
+	return nil
 }
 
 // printQR draws two rows of the code in each line, always dark on white, so it

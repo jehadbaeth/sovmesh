@@ -4,7 +4,7 @@ Connects your own computers and phones into one private, encrypted network. No a
 
 One device at home that is always on is the **hub**. The others find it from anywhere, then connect directly to each other when the networks between them allow it. If they do not, traffic goes through your hub.
 
-> **Early version.** It works on Linux. Android is being built, Windows compiles but is not tested on a real machine yet. Nobody has reviewed the security. The encryption itself is WireGuard.
+> **Early version.** It works on Linux. Android works and is being tested, Windows compiles but is not tested on a real machine yet. Nobody has reviewed the security. The encryption itself is WireGuard.
 
 ## Linux
 
@@ -30,6 +30,7 @@ mesh status
 - `mesh install -show` lists what the installer would do, without doing it.
 - `mesh install -allow-incoming` lets your other devices reach the services of this computer. It changes firewalld.
 - `mesh remove NAME` shuts a device out. `mesh uninstall -purge` removes everything.
+- `mesh ping NAME` measures the way to a device and tells whether it is direct.
 - `mesh help` and `mesh COMMAND -h` explain the rest.
 
 ## What the hub needs
@@ -41,4 +42,4 @@ If the hub does not know its public IPv4 address, for example at the very first 
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). It builds on [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT), [gVisor](https://gvisor.dev) (Apache 2.0) and [pion/stun](https://github.com/pion/stun) (MIT).
+MIT, see [LICENSE](LICENSE). It builds on [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT) and [gVisor](https://gvisor.dev) (Apache 2.0).

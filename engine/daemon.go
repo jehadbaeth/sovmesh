@@ -110,7 +110,7 @@ func (d *daemon) startHub() error {
 		return err
 	}
 	h := newHub(s)
-	h.joined = d.deviceJoined
+	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
 	for _, v := range d.conf.Devices {
 		if !v.Until.IsZero() && time.Now().After(v.Until) {
 			continue
@@ -378,63 +378,20 @@ func (d *daemon) leave() error {
 	return nil
 }
 
-type DeviceStatus struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
-	State   string `json:"state"`
-}
-
-type Status struct {
-	Role    string         `json:"role"` // none, hub or device
-	Address string         `json:"address,omitempty"`
-	HubOK   bool           `json:"hub_ok"`
-	Devices []DeviceStatus `json:"devices"`
-}
-
-func (d *daemon) status() Status {
-	d.mu.Lock()
-	h, n, c := d.hub, d.node, d.conf
-	d.mu.Unlock()
-	s := Status{Role: "none", Devices: []DeviceStatus{}}
-	switch {
-	case h != nil:
-		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		for _, v := range c.Devices {
-			x := DeviceStatus{v.Name, MeshIP(v.ID).String(), "offline"}
-			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
-				x.State = "online"
-			} else if !v.Until.IsZero() {
-				x.State = "waiting for its code, until " + v.Until.Format("15:04")
-			}
-			s.Devices = append(s.Devices, x)
-		}
-	case n != nil:
-		n.look()
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
-		for id, p := range n.peers {
-			x := DeviceStatus{p.info.Name, MeshIP(id).String(), "offline"}
-			if p.direct {
-				x.State = "direct"
-			} else if p.info.Online {
-				x.State = "through the hub"
-			}
-			s.Devices = append(s.Devices, x)
-		}
-		slices.SortFunc(s.Devices, func(a, b DeviceStatus) int { return strings.Compare(a.Name, b.Name) })
-	}
-	return s
-}
-
 type callerKey struct{}
 
 // serve answers local commands on the socket.
 func (d *daemon) serve(l net.Listener) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(d.status()) })
+	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) {
+		p, err := d.ping(r.URL.Query().Get("to"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		fmt.Fprint(w, pongJSON(p))
+	})
 	change := func(path string, f func(r *http.Request) (string, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 			if ok, _ := r.Context().Value(callerKey{}).(bool); !ok {

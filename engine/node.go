@@ -71,6 +71,9 @@ type System struct {
 	Addrs func(port uint16) []netip.AddrPort
 	// Saving is for devices with a battery, see idle.go.
 	Saving bool
+	// About describes this device to the others. Set it where the usual
+	// functions know too little, as on a phone.
+	About func() About
 	// restAfter is how long a direct path stays without traffic, 0 for 2 minutes.
 	restAfter time.Duration
 }
@@ -206,6 +209,7 @@ type nodeState struct {
 	// The provider's port block. Searched once when the hub's port is lost.
 	BlockFrom uint16 `json:"block_from,omitempty"`
 	BlockTo   uint16 `json:"block_to,omitempty"`
+	HubAbout  About  `json:"hub_about,omitzero"`
 }
 
 type peerPath struct {
@@ -245,6 +249,7 @@ type node struct {
 	tag        string        // state of the newest answer
 	held       time.Duration // how long the hub may take for the question under way
 
+	about     About
 	saver     bool
 	restAfter time.Duration
 	start     time.Time
@@ -273,7 +278,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 		return nil, err
 	}
 	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
-		saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
+		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
 	}
@@ -447,7 +452,7 @@ func (n *node) greetHub() {
 }
 
 func (n *node) syncOnce(c *http.Client) error {
-	q := syncRequest{Direct: []byte{}}
+	q := syncRequest{Direct: []byte{}, About: n.about}
 	select { // this question carries all the news there is
 	case <-n.news:
 	default:
@@ -519,7 +524,8 @@ func (n *node) syncOnce(c *http.Client) error {
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
 	}
-	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} {
+	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout {
+		n.st.HubAbout = r.Hub.clean()
 		n.st.HubAddrs, n.st.BlockFrom, n.st.BlockTo = r.HubAddrs, r.Block[0], r.Block[1]
 		n.save()
 	}
@@ -541,6 +547,7 @@ func (n *node) syncOnce(c *http.Client) error {
 			p = &peerPath{sent: map[uint64]time.Time{}}
 			n.peers[i.ID] = p
 		}
+		i.About = i.About.clean()
 		p.info = i
 		if i.Rest && (p.direct || p.active) {
 			p.direct, p.active, p.good = false, false, 0
