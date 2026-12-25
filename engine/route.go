@@ -72,6 +72,9 @@ func newRouter(app, ctl tun.Device, me byte) *router {
 // pump moves packets from a local network stack towards WireGuard. Only packets
 // from our own address to another device leave. The system also sends other
 // things into an interface, such as multicast.
+//
+// It must not stop reading before its stack is closed. The built-in stack holds
+// a lock while it waits for us to take a packet, and closing needs that lock.
 func (r *router) pump(from tun.Device, network byte) {
 	bufs, sizes := [][]byte{make([]byte, 65535)}, []int{0}
 	for {
@@ -91,8 +94,7 @@ func (r *router) pump(from tun.Device, network byte) {
 		}
 		select {
 		case r.out <- p:
-		case <-r.done:
-			return
+		case <-r.done: // go on reading until from is closed, see below
 		}
 	}
 }

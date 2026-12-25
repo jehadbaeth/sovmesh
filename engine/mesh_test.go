@@ -91,10 +91,10 @@ func startMeshHub(t *testing.T, addrsA, addrsB func(uint16) []netip.AddrPort, re
 			t.Fatal(err)
 		}
 		go n.serveMesh()
-		t.Cleanup(n.dev.Close)
+		t.Cleanup(n.stop)
 		return n
 	}
-	t.Cleanup(hs.dev.Close)
+	t.Cleanup(hs.stop)
 	return start(2, k2, addrsA), start(3, k3, addrsB), h
 }
 

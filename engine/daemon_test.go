@@ -40,7 +40,7 @@ func TestPairing(t *testing.T) {
 	if err := hd.becomeHub(InitRequest{Port: 51987}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(hd.hub.st.dev.Close)
+	t.Cleanup(hd.hub.st.stop)
 	hd.hub.mu.Lock()
 	hd.hub.addrs = func() []netip.AddrPort { return loopback(51987) }
 	hd.hub.mu.Unlock()
@@ -62,7 +62,7 @@ func TestPairing(t *testing.T) {
 	if err := a.join(c); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.node.dev.Close)
+	t.Cleanup(a.node.stop)
 	waitFor(t, "device online", 15*time.Second, func() bool { return hd.status().Devices[0].State == "online" && a.status().HubOK })
 	key, _ := os.ReadFile(a.file("key"))
 	conf, _ := os.ReadFile(hd.file("hub.json"))
