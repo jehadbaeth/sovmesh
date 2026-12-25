@@ -22,7 +22,8 @@ import (
 // socket to a network interface, or keep it out of a VPN on Android.
 type Prepare func(fd uintptr) error
 
-type txn [12]byte
+// Txn identifies a STUN question.
+type Txn [12]byte
 
 // Bind implements conn.Bind.
 type Bind struct {
@@ -32,10 +33,10 @@ type Bind struct {
 	v4, v6 *net.UDPConn
 
 	askMu sync.Mutex
-	asked map[txn]chan netip.AddrPort
+	asked map[Txn]chan netip.AddrPort
 }
 
-func New(p Prepare) *Bind { return &Bind{prepare: p, asked: map[txn]chan netip.AddrPort{}} }
+func New(p Prepare) *Bind { return &Bind{prepare: p, asked: map[Txn]chan netip.AddrPort{}} }
 
 func (b *Bind) open(network string, port int) (*net.UDPConn, error) {
 	lc := net.ListenConfig{Control: func(_, _ string, raw syscall.RawConn) error {
@@ -189,17 +190,57 @@ const (
 	stunXorAddr = 0x0020
 )
 
+func header(kind uint16, size int, id Txn) []byte {
+	b := binary.BigEndian.AppendUint16(nil, kind)
+	b = binary.BigEndian.AppendUint16(b, uint16(size))
+	b = binary.BigEndian.AppendUint32(b, stunCookie)
+	return append(b, id[:]...)
+}
+
+// Question makes a STUN question with a new random ID.
+func Question() ([]byte, Txn) {
+	var id Txn
+	_, _ = rand.Read(id[:]) // never fails, see its documentation
+	return header(stunRequest, 0, id), id
+}
+
+// Answer makes the answer to a question that came from the address from.
+func Answer(id Txn, from netip.AddrPort) []byte {
+	ip, family := from.Addr().Unmap().AsSlice(), byte(1)
+	if len(ip) == 16 {
+		family = 2
+	}
+	b := header(stunSuccess, 8+len(ip), id)
+	key := b[4:20]
+	b = binary.BigEndian.AppendUint16(b, stunXorAddr)
+	b = binary.BigEndian.AppendUint16(b, uint16(4+len(ip)))
+	b = append(b, 0, family)
+	b = binary.BigEndian.AppendUint16(b, from.Port()^uint16(stunCookie>>16))
+	for i, x := range ip {
+		b = append(b, x^key[i])
+	}
+	return b
+}
+
+// Read understands both. For a question the address is not valid.
+func Read(p []byte) (id Txn, seen netip.AddrPort, question, ok bool) {
+	if len(p) < 20 || binary.BigEndian.Uint32(p[4:]) != stunCookie {
+		return
+	}
+	id = Txn(p[8:20])
+	switch binary.BigEndian.Uint16(p) {
+	case stunRequest:
+		return id, seen, true, true
+	case stunSuccess:
+		seen, ok = xorAddress(p)
+	}
+	return id, seen, false, ok
+}
+
 // Discover asks a STUN server for the external address of the shared port. The
 // question is repeated until the context ends.
 func (b *Bind) Discover(ctx context.Context, server netip.AddrPort) (netip.AddrPort, error) {
-	var id txn
-	if _, err := rand.Read(id[:]); err != nil {
-		return netip.AddrPort{}, err
-	}
-	q := binary.BigEndian.AppendUint16(nil, stunRequest)
-	q = binary.BigEndian.AppendUint16(q, 0)
-	q = binary.BigEndian.AppendUint32(q, stunCookie)
-	q = append(q, id[:]...)
+	q, id := Question()
 	ch := make(chan netip.AddrPort, 1)
 	b.askMu.Lock()
 	b.asked[id] = ch
@@ -234,7 +275,7 @@ func (b *Bind) answer(p []byte) bool {
 		return false
 	}
 	b.askMu.Lock()
-	ch := b.asked[txn(p[8:20])]
+	ch := b.asked[Txn(p[8:20])]
 	b.askMu.Unlock()
 	if a, ok := xorAddress(p); ok && ch != nil {
 		select {

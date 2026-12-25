@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pion/stun/v3"
+	"github.com/jehadbaeth/homemesh/udp"
 )
 
 // helper is a UDP socket behind the same NAT as the tunnel port. It answers
@@ -21,11 +21,11 @@ type helper struct {
 	conn *net.UDPConn
 	mu   sync.Mutex
 	ext  netip.AddrPort // this helper's own external address
-	wait map[[stun.TransactionIDSize]byte]chan netip.AddrPort
+	wait map[udp.Txn]chan netip.AddrPort
 }
 
 func newHelper() *helper {
-	h := &helper{conn: must(net.ListenUDP("udp4", nil)), wait: map[[stun.TransactionIDSize]byte]chan netip.AddrPort{}}
+	h := &helper{conn: must(net.ListenUDP("udp4", nil)), wait: map[udp.Txn]chan netip.AddrPort{}}
 	go h.read()
 	return h
 }
@@ -51,36 +51,27 @@ func (h *helper) read() {
 		if errors.Is(err, net.ErrClosed) {
 			return
 		}
-		m := &stun.Message{Raw: append([]byte(nil), buf[:max(n, 0)]...)}
-		if err != nil || !stun.IsMessage(m.Raw) || m.Decode() != nil {
+		if err != nil {
 			continue
 		}
-		switch m.Type {
-		case stun.BindingRequest:
+		id, seen, question, ok := udp.Read(buf[:n])
+		switch {
+		case !ok:
+		case question:
 			// Devices ask here for their external address too. The answer is about
 			// as small as the question, and a limit keeps strangers from using it.
 			if now := time.Now(); now.Sub(window) > time.Second {
 				window, answered = now, 0
 			}
-			if answered++; answered > 50 {
-				continue
+			if answered++; answered <= 50 {
+				_, _ = h.conn.WriteToUDPAddrPort(udp.Answer(id, src), src)
 			}
-			r, err := stun.Build(stun.NewTransactionIDSetter(m.TransactionID), stun.BindingSuccess,
-				&stun.XORMappedAddress{IP: src.Addr().AsSlice(), Port: int(src.Port())})
-			if err == nil {
-				_, _ = h.conn.WriteToUDPAddrPort(r.Raw, src)
-			}
-		case stun.BindingSuccess:
-			var x stun.XORMappedAddress
-			if x.GetFrom(m) != nil {
-				continue
-			}
-			ip, _ := netip.AddrFromSlice(x.IP)
+		default:
 			h.mu.Lock()
-			ch := h.wait[m.TransactionID]
+			ch := h.wait[id]
 			h.mu.Unlock()
 			select {
-			case ch <- netip.AddrPortFrom(ip.Unmap(), uint16(x.Port)):
+			case ch <- seen:
 			default:
 			}
 		}
@@ -90,19 +81,19 @@ func (h *helper) read() {
 // ask sends one request to all servers and returns the first answer. Several
 // servers are used to search the port range after the ports were lost.
 func (h *helper) ask(ctx context.Context, servers ...netip.AddrPort) (netip.AddrPort, error) {
-	m := must(stun.Build(stun.TransactionID, stun.BindingRequest))
+	q, id := udp.Question()
 	ch := make(chan netip.AddrPort, 1)
 	h.mu.Lock()
-	h.wait[m.TransactionID] = ch
+	h.wait[id] = ch
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
-		delete(h.wait, m.TransactionID)
+		delete(h.wait, id)
 		h.mu.Unlock()
 	}()
 	for {
 		for _, s := range servers {
-			_, _ = h.conn.WriteToUDPAddrPort(m.Raw, s)
+			_, _ = h.conn.WriteToUDPAddrPort(q, s)
 		}
 		select {
 		case e := <-ch:

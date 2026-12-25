@@ -101,8 +101,21 @@ func TestDiscover(t *testing.T) {
 	}
 }
 
+func TestQuestionAndAnswer(t *testing.T) {
+	for _, a := range []string{"198.51.100.7:42100", "[2001:db8::7]:51900"} {
+		q, id := Question()
+		if got, _, question, ok := Read(q); !ok || !question || got != id {
+			t.Fatal("question not understood")
+		}
+		got, seen, question, ok := Read(Answer(id, netip.MustParseAddrPort(a)))
+		if !ok || question || got != id || seen.String() != a {
+			t.Fatal(a, seen)
+		}
+	}
+}
+
 func FuzzAnswer(f *testing.F) {
 	f.Add(append([]byte{1, 1, 0, 12, 0x21, 0x12, 0xA4, 0x42}, make([]byte, 24)...))
 	b := New(nil)
-	f.Fuzz(func(_ *testing.T, p []byte) { b.answer(p) })
+	f.Fuzz(func(_ *testing.T, p []byte) { b.answer(p); Read(p) })
 }

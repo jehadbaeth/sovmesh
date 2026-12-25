@@ -24,9 +24,9 @@ import (
 // hub or a device on request. A command line, and later a GUI, talks to it over
 // a local socket. Everybody may ask for the status, only root may change things.
 type daemon struct {
-	dir     string
-	tunName string
-	quit    func() // ends the program, the service manager starts it again
+	dir  string
+	sys  System
+	quit func() // ends the program, the service manager starts it again
 
 	mu   sync.Mutex
 	hub  *hub
@@ -105,7 +105,7 @@ func (d *daemon) startHub() error {
 	if err != nil {
 		return err
 	}
-	s, err := newStation(HubID, k, "", d.tunName, d.conf.Port)
+	s, err := newStation(HubID, k, d.sys, d.conf.Port)
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func (d *daemon) startNode(st nodeState) error {
 	if err != nil {
 		return err
 	}
-	d.node, err = startNode(k, st, d.file("node.json"), "", d.tunName, "", nil)
+	d.node, err = startNodeOn(d.sys, k, st, d.file("node.json"), "", nil)
 	return err
 }
 
@@ -303,33 +303,39 @@ func (d *daemon) remove(name string) error {
 	return err
 }
 
-// join uses a one-time code. The device makes its own key, which never leaves it.
 func (d *daemon) join(text string) error {
-	c, err := parseCode(text)
-	if err != nil {
-		return err
-	}
 	done, err := d.claim()
 	if err != nil {
 		return err
 	}
 	defer done()
-	s, err := newStation(c.id, c.key(), "", "", 0)
+	st, err := d.pair(text)
 	if err != nil {
 		return err
 	}
-	closed := false
-	defer func() {
-		if !closed {
-			s.dev.Close()
-		}
-	}()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.startNode(st)
+}
+
+// pair uses a one-time code and stores the result. The device makes its own key,
+// which never leaves it.
+func (d *daemon) pair(text string) (st nodeState, err error) {
+	c, err := parseCode(text)
+	if err != nil {
+		return st, err
+	}
+	s, err := newStation(c.id, c.key(), System{Iface: d.sys.Iface, Prepare: d.sys.Prepare}, 0)
+	if err != nil {
+		return st, err
+	}
+	defer s.stop()
 	hubKey := base64.StdEncoding.EncodeToString(c.hubKey[:])
 	hk, _ := keyHex(hubKey)
 	s.bind.set(HubID, &attempt{now: c.addrs})
 	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
 		hk, unknownEndpoint(HubID), ctlIP(HubID), keepalive)); err != nil {
-		return err
+		return st, err
 	}
 	own := newPrivateKey()
 	body, _ := json.Marshal(map[string]string{"key": publicKey(own)})
@@ -341,23 +347,20 @@ func (d *daemon) join(text string) error {
 			msg, _ := io.ReadAll(io.LimitReader(res.Body, 200))
 			res.Body.Close()
 			if res.StatusCode != http.StatusOK {
-				return errors.New(strings.TrimSpace(string(msg)))
+				return st, errors.New(strings.TrimSpace(string(msg)))
 			}
 		}
 	}
 	if err != nil {
-		return errors.New("the hub did not answer. The code may be used up or older than 15 minutes, or this network blocks the way to the hub")
+		return st, errors.New("the hub did not answer. The code may be used up or older than 15 minutes, or this network blocks the way to the hub")
 	}
-	s.dev.Close()
-	closed = true
+	s.stop()
+	st = nodeState{ID: c.id, HubKey: hubKey, HubAddrs: c.addrs}
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	st := nodeState{ID: c.id, HubKey: hubKey, HubAddrs: c.addrs}
-	if err := errors.Join(d.saveKey(own), writeFile(d.file("node.json"), st)); err != nil {
-		return err
-	}
+	err = errors.Join(d.saveKey(own), writeFile(d.file("node.json"), st))
+	d.mu.Unlock()
 	time.Sleep(joinPause) // the hub changes to the new key
-	return d.startNode(st)
+	return st, err
 }
 
 func (d *daemon) leave() error {
@@ -466,7 +469,7 @@ func (d *daemon) serve(l net.Listener) error {
 }
 
 func RunDaemon(dir, socket, tunName string) error {
-	d := &daemon{dir: dir, tunName: tunName, quit: func() { os.Exit(3) }}
+	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }}
 	if err := d.resume(); err != nil {
 		return err
 	}

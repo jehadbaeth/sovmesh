@@ -41,7 +41,7 @@ func mask(s string) string {
 }
 
 func startHub(key []byte, devices, tunName string, port int) (*station, *hub, error) {
-	s, err := newStation(HubID, key, "", tunName, port)
+	s, err := newStation(HubID, key, Interface(tunName), port)
 	if err != nil {
 		return nil, nil, err
 	}

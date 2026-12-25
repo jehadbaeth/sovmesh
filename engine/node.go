@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jehadbaeth/homemesh/udp"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
 	"golang.zx2c4.com/wireguard/tun/netstack"
@@ -34,6 +35,8 @@ type station struct {
 	ctl   *netstack.Net // our own traffic with the hub
 	bind  *pathBind
 	route *router
+	done  chan struct{}
+	once  sync.Once
 }
 
 func keyHex(b64 string) (string, error) {
@@ -52,12 +55,34 @@ func builtInStack(ip netip.Addr) (tun.Device, *netstack.Net, error) {
 	return t, n, noRACK(n)
 }
 
-func newStation(id byte, key []byte, iface, tunName string, port int) (*station, error) {
-	s := &station{id: id}
+// System is what differs between a computer and a phone. The zero value works
+// without the system: apps are replaced by a built-in stack, as in tests.
+type System struct {
+	// Tun opens the network interface for apps.
+	Tun func(id byte) (tun.Device, error)
+	// Iface keeps our own packets on one network interface.
+	Iface string
+	// Prepare is called for each of our sockets.
+	Prepare udp.Prepare
+	// Addrs lists our LAN and IPv6 addresses. Set it where programs may not read
+	// them. Then the system also has to report network changes.
+	Addrs func(port uint16) []netip.AddrPort
+}
+
+// Interface is a System with a network interface that the program creates.
+func Interface(name string) (s System) {
+	if name != "" {
+		s.Tun = func(id byte) (tun.Device, error) { return openTun(name, id) }
+	}
+	return
+}
+
+func newStation(id byte, key []byte, sys System, port int) (*station, error) {
+	s := &station{id: id, done: make(chan struct{})}
 	var app, ctl tun.Device
 	var err error
-	if tunName != "" {
-		app, err = openTun(tunName, id)
+	if sys.Tun != nil {
+		app, err = sys.Tun(id)
 	} else {
 		app, s.net, err = builtInStack(MeshIP(id))
 	}
@@ -65,19 +90,41 @@ func newStation(id byte, key []byte, iface, tunName string, port int) (*station,
 		return nil, err
 	}
 	if ctl, s.ctl, err = builtInStack(ctlIP(id)); err != nil {
+		app.Close()
 		return nil, err
 	}
 	s.route = newRouter(app, ctl, id)
-	if iface != "" {
-		s.bind = newPathBind(bindIface(iface))
-	} else {
-		s.bind = newPathBind(nil)
+	prepare := sys.Prepare
+	if prepare == nil && sys.Iface != "" {
+		prepare = bindIface(sys.Iface)
 	}
+	s.bind = newPathBind(prepare)
 	s.dev = device.NewDevice(s.route, s.bind, device.NewLogger(device.LogLevelError, fmt.Sprintf("wg %d: ", id)))
 	if err := s.dev.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\n", hex.EncodeToString(key), port)); err != nil {
 		return nil, err
 	}
-	return s, s.dev.Up()
+	if err := s.dev.Up(); err != nil {
+		s.stop()
+		return nil, err
+	}
+	return s, nil
+}
+
+// stop ends the station and all its loops.
+func (s *station) stop() {
+	s.once.Do(func() { close(s.done); s.dev.Close() })
+}
+
+// pause waits. It returns false when the station has been stopped.
+func (s *station) pause(d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-s.done:
+		return false
+	}
 }
 
 // endpoints returns each peer's current endpoint by public key in hex.
@@ -173,7 +220,17 @@ type node struct {
 }
 
 func startNode(key []byte, st nodeState, file, iface, tunName, only string, locals func(uint16) []netip.AddrPort) (*node, error) {
-	s, err := newStation(st.ID, key, iface, tunName, 0)
+	sys := Interface(tunName)
+	sys.Iface = iface
+	return startNodeOn(sys, key, st, file, only, locals)
+}
+
+func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals func(uint16) []netip.AddrPort) (*node, error) {
+	iface := sys.Iface
+	if locals == nil {
+		locals = sys.Addrs
+	}
+	s, err := newStation(st.ID, key, sys, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +258,7 @@ func startNode(key []byte, st nodeState, file, iface, tunName, only string, loca
 		return nil, err
 	}
 	go n.hubLoop()
-	if iface == "" {
+	if iface == "" && sys.Addrs == nil {
 		go n.watchNetwork()
 	}
 	go n.pingLoop()
@@ -235,7 +292,7 @@ func (n *node) sources() (out []netip.Addr) {
 }
 
 func (n *node) watchNetwork() {
-	for old := n.sources(); ; time.Sleep(300 * time.Millisecond) {
+	for old := n.sources(); n.pause(300 * time.Millisecond); {
 		now := n.sources()
 		// The hub's list of addresses may have changed, not our network.
 		if len(now) == len(old) && !slices.Equal(now, old) && slices.ContainsFunc(now, netip.Addr.IsValid) {
@@ -274,7 +331,7 @@ func (n *node) hubLoop() {
 	c := n.hubClient(4 * time.Second)
 	lost := time.Now()
 	redial := time.Now()
-	for ; ; time.Sleep(time.Second) {
+	for ok := true; ok; ok = n.pause(time.Second) {
 		err := n.syncOnce(c)
 		n.mu.Lock()
 		if n.redialNow { // the search has just started
@@ -495,7 +552,7 @@ func (n *node) pong(from byte, id uint64) {
 // pingLoop checks direct paths. Traffic leaves a silent path after 1.5 s. The
 // checks go on for a while, so a short gap needs no new race.
 func (n *node) pingLoop() {
-	for ; ; time.Sleep(500 * time.Millisecond) {
+	for ok := true; ok; ok = n.pause(500 * time.Millisecond) {
 		n.mu.Lock()
 		for id, p := range n.peers {
 			if p.active && !p.direct && time.Since(p.pong) > raceFor+time.Second {
@@ -526,7 +583,7 @@ func (n *node) pingLoop() {
 // publicLoop asks the hub's reflector for our external IPv4. It is asked from
 // the tunnel port, which also keeps that port open when the hub is on IPv6.
 func (n *node) publicLoop() {
-	for wait := 200 * time.Millisecond; ; time.Sleep(wait) {
+	for wait := 200 * time.Millisecond; n.pause(wait); {
 		n.mu.Lock()
 		to := n.reflector
 		n.mu.Unlock()
