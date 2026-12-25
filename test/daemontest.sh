@@ -26,7 +26,7 @@ mesh b join $CA >/dev/null 2>err; [ $? != 0 ]; ok $? "the used code is refused: 
 mesh b join $CB >/dev/null; ok $? "b joins"
 until_ hub phone online; ok $? "hub sees both"
 reach a 10.77.0.1 && reach a 10.77.0.3; ok $? "a reaches the hub and b"
-until_ a phone direct; ok $? "a and b go direct"
+until_ a phone direct && until_ b laptop direct; ok $? "a and b go direct, both ways"
 stop hub; reach a 10.77.0.3; ok $? "hub stopped, direct path goes on"
 start hub; stop a; start a; until_ a phone direct; ok $? "hub and a restarted, all by itself direct again"
 [ -z "$(find hub a b -type f ! -perm 600)" ]; ok $? "keys and settings are private"
