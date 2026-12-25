@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	mtu       = 1280            // the smallest path seen carries 1452, WireGuard adds 60 to 80
+	MTU       = 1280            // the smallest path seen carries 1452, WireGuard adds 60 to 80
 	keepalive = 10              // seconds; 25 is too long for some home routers
 	keepEvery = 8 * time.Second // some providers close a mapping after 15 s
 	handshake = 1               // WireGuard message type: handshake initiation

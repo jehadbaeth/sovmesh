@@ -33,14 +33,24 @@ func openTun(name string, id byte) (tun.Device, error) {
 	if !slices.ContainsFunc(as, func(a net.Addr) bool { return a.String() == want }) {
 		return nil, fmt.Errorf("interface %s needs the address %s", name, want)
 	}
-	if i.MTU > mtu || i.Flags&net.FlagUp == 0 {
-		return nil, fmt.Errorf("interface %s must be up with an MTU of %d or less, it has %d", name, mtu, i.MTU)
+	if i.MTU > MTU || i.Flags&net.FlagUp == 0 {
+		return nil, fmt.Errorf("interface %s must be up with an MTU of %d or less, it has %d", name, MTU, i.MTU)
 	}
 	fd, err := attachTun(name)
 	if err != nil {
 		return nil, err
 	}
 	t, _, err := tun.CreateUnmonitoredTUNFromFD(fd)
+	return t, err
+}
+
+// TunFromFD uses an interface that is already open, such as the one of an
+// Android VPN service.
+func TunFromFD(fd int) (tun.Device, error) {
+	t, _, err := tun.CreateUnmonitoredTUNFromFD(fd)
+	if err != nil {
+		unix.Close(fd)
+	}
 	return t, err
 }
 
@@ -93,7 +103,7 @@ func configure(name string, id byte) error {
 	}{
 		{unix.SIOCSIFADDR, func(r *unix.Ifreq) error { return r.SetInet4Addr(ip[:]) }},
 		{unix.SIOCSIFNETMASK, func(r *unix.Ifreq) error { return r.SetInet4Addr([]byte{255, 255, 255, 0}) }},
-		{unix.SIOCSIFMTU, func(r *unix.Ifreq) error { r.SetUint32(mtu); return nil }},
+		{unix.SIOCSIFMTU, func(r *unix.Ifreq) error { r.SetUint32(MTU); return nil }},
 		{unix.SIOCSIFFLAGS, func(r *unix.Ifreq) error { r.SetUint16(unix.IFF_UP); return nil }},
 	} {
 		r, err := unix.NewIfreq(name)

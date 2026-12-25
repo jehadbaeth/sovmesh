@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"rsc.io/qr"
 	"strconv"
 	"strings"
 	"time"
@@ -131,7 +132,10 @@ func command(name string, args []string) {
 		n := one("a name")
 		c, err := ask(*socket, "POST", "/add", n)
 		fail(err)
-		fmt.Printf("Run this on %s within 15 minutes. It works once:\n\n  sudo mesh join %s\n\n", n, c)
+		if err := printQR(os.Stdout, c); err == nil {
+			fmt.Printf("On a phone: open homemesh and scan this code.\n\n")
+		}
+		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
 	case "remove":
 		n := one("a name")
 		_, err := ask(*socket, "POST", "/remove", n)
@@ -197,6 +201,33 @@ func printStatus(w io.Writer, s engine.Status) {
 	for _, d := range s.Devices {
 		fmt.Fprintf(w, "  %-20s %-12s %s\n", d.Name, d.Address, d.State)
 	}
+}
+
+// printQR draws two rows of the code in each line, always dark on white, so it
+// can be scanned from dark terminals too.
+func printQR(w io.Writer, text string) error {
+	q, err := qr.Encode(text, qr.L)
+	if err != nil {
+		return err
+	}
+	const border = 3
+	for y := -border; y < q.Size+border; y += 2 {
+		line := "\x1b[30;107m"
+		for x := -border; x < q.Size+border; x++ {
+			switch up, down := q.Black(x, y), q.Black(x, y+1); {
+			case up && down:
+				line += "█"
+			case up:
+				line += "▀"
+			case down:
+				line += "▄"
+			default:
+				line += " "
+			}
+		}
+		fmt.Fprintln(w, line+"\x1b[0m")
+	}
+	return nil
 }
 
 func main() {

@@ -196,6 +196,12 @@ func (c code) String() string {
 	return codePrefix + base64.RawURLEncoding.EncodeToString(append(b, sum[:3]...))
 }
 
+// LooksLikeCode tells whether a text is a complete one-time code.
+func LooksLikeCode(s string) bool {
+	_, err := parseCode(s)
+	return err == nil
+}
+
 func parseCode(s string) (c code, err error) {
 	bad := errors.New("this is not a complete code, please copy it again")
 	rest, ok := strings.CutPrefix(strings.Join(strings.Fields(s), ""), codePrefix)

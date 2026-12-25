@@ -48,7 +48,7 @@ func keyHex(b64 string) (string, error) {
 }
 
 func builtInStack(ip netip.Addr) (tun.Device, *netstack.Net, error) {
-	t, n, err := netstack.CreateNetTUN([]netip.Addr{ip}, nil, mtu)
+	t, n, err := netstack.CreateNetTUN([]netip.Addr{ip}, nil, MTU)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -152,6 +152,18 @@ func (s *station) port() uint16 {
 	return p
 }
 
+// UsefulAddr tells whether other devices could reach us at an address: private
+// IPv4 in the same network, or global IPv6.
+func UsefulAddr(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.Is4() && ip.IsPrivate() && !inMesh(ip) || ip.Is6() && ip.IsGlobalUnicast() && !ip.IsPrivate()
+}
+
+func inMesh(ip netip.Addr) bool {
+	b := ip.As4()
+	return b[0] == 10 && b[1] >= netDirDst && b[1] <= netCtl && b[2] == 0
+}
+
 // localAddrs lists this machine's LAN and global IPv6 addresses. Tunnels and
 // container networks are left out.
 func localAddrs(only string, port uint16) (out []netip.AddrPort) {
@@ -168,7 +180,7 @@ func localAddrs(only string, port uint16) (out []netip.AddrPort) {
 				continue
 			}
 			ip := p.Addr().Unmap()
-			if ip.Is4() && ip.IsPrivate() || ip.Is6() && ip.IsGlobalUnicast() && !ip.IsPrivate() {
+			if UsefulAddr(ip) {
 				out = append(out, netip.AddrPortFrom(ip, port))
 			}
 		}
