@@ -33,6 +33,7 @@ func TestCode(t *testing.T) {
 func newDaemon(t *testing.T) *daemon { return &daemon{dir: t.TempDir(), quit: func() {}} }
 
 func TestPairing(t *testing.T) {
+	t.Parallel()
 	hd, a := newDaemon(t), newDaemon(t)
 	if err := hd.becomeHub(InitRequest{Port: 0}); err == nil {
 		t.Fatal("accepted port 0")
