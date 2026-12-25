@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"os/user"
 	"rsc.io/qr"
 	"slices"
 	"strconv"
@@ -24,6 +25,8 @@ const usage = `mesh connects your own devices, without anybody else's server.
 
   mesh status               show this computer and the other devices
   mesh ping NAME            measure the way to a device, live
+  mesh on, mesh off         switch the connection of this device
+  sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
   sudo mesh install         set up the background service on this computer
   sudo mesh uninstall       remove it again
 
@@ -104,6 +107,19 @@ func command(name string, args []string) {
 		gap := f.Duration("i", time.Second, "time between two")
 		raw := f.Bool("json", false, "one JSON object per line, for programs")
 		fail(ping(*socket, one("a name"), count, gap, raw))
+	case "on", "off":
+		_ = f.Parse(args)
+		_, err := ask(*socket, "POST", "/"+name, "")
+		fail(err)
+	case "allow", "disallow":
+		who := one("a user")
+		u, err := user.Lookup(who)
+		if err != nil {
+			u, err = user.LookupId(who)
+		}
+		fail(err)
+		_, err = ask(*socket, "POST", "/"+name, u.Uid)
+		fail(err)
 	case "version":
 		fmt.Println(engine.Version)
 	case "init":
@@ -167,11 +183,23 @@ func command(name string, args []string) {
 		fail(err)
 		fmt.Println("This computer has left the mesh. Also run on the hub: sudo mesh remove NAME")
 	case "install", "uninstall":
+		manager := f.String("manager", "", "install: this user may manage the mesh without sudo")
 		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld)")
 		purge := f.Bool("purge", false, "uninstall: delete keys and settings too")
 		show := f.Bool("show", false, "only show what would be done")
 		_ = f.Parse(args)
 		fail(setup(name == "install", *in, *purge, *show))
+		if name == "install" && *manager != "" && !*show {
+			u, err := user.Lookup(*manager)
+			fail(err)
+			for range 50 { // the service has just been started
+				if _, err = ask(*socket, "POST", "/allow", u.Uid); err == nil {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			fail(err)
+		}
 	case "genkey":
 		engine.Genkey(one("a file"))
 	case "hub", "node": // in the foreground, for tests and special cases
@@ -198,6 +226,10 @@ func command(name string, args []string) {
 func printStatus(w io.Writer, s engine.Status) {
 	switch s.Role {
 	case "none":
+		if s.Off {
+			fmt.Fprintf(w, "This device is %s, switched off. Turn it on with: mesh on\n", s.Address)
+			return
+		}
 		fmt.Fprintln(w, "This computer is not in a mesh yet. See: mesh help")
 		return
 	case "hub":

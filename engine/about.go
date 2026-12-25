@@ -63,6 +63,7 @@ type DeviceStatus struct {
 	Address  string `json:"address"`
 	State    string `json:"state"`
 	Hub      bool   `json:"hub,omitempty"`
+	Waiting  int64  `json:"waiting,omitempty"`   // its code has not been used and ends then, Unix seconds
 	LastSeen int64  `json:"last_seen,omitempty"` // Unix seconds, only while offline
 	RTTms    int64  `json:"rtt_ms,omitempty"`    // of the direct path
 	Sent     uint64 `json:"sent"`                // bytes of apps since the start
@@ -71,12 +72,14 @@ type DeviceStatus struct {
 }
 
 type Status struct {
-	Role    string         `json:"role"` // none, hub or device
-	Address string         `json:"address,omitempty"`
-	HubOK   bool           `json:"hub_ok"`
-	Me      About          `json:"me"`
-	Hub     *DeviceStatus  `json:"hub,omitempty"` // on a device
-	Devices []DeviceStatus `json:"devices"`
+	Role      string         `json:"role"` // none, hub or device
+	Address   string         `json:"address,omitempty"`
+	HubOK     bool           `json:"hub_ok"`
+	Me        About          `json:"me"`
+	Hub       *DeviceStatus  `json:"hub,omitempty"` // on a device
+	Devices   []DeviceStatus `json:"devices"`
+	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
+	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
 }
 
 func (s *station) traffic(x *DeviceStatus, id byte) {
@@ -109,7 +112,7 @@ func (d *daemon) status() Status {
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
 				x.State = "online"
 			} else if !v.Until.IsZero() {
-				x.State = "waiting for its code, until " + v.Until.Format("15:04")
+				x.State, x.Waiting = "waiting for its code, until "+v.Until.Format("15:04"), v.Until.Unix()
 			} else if m != nil && !m.seen.IsZero() {
 				x.LastSeen = m.seen.Unix()
 			}
@@ -135,6 +138,14 @@ func (d *daemon) status() Status {
 			}
 			n.traffic(&x, id)
 			s.Devices = append(s.Devices, x)
+		}
+	}
+	if s.Role == "none" {
+		if b, err := os.ReadFile(d.file("node.json")); err == nil { // an app has its own switch
+			var st nodeState
+			if json.Unmarshal(b, &st) == nil {
+				s.Off, s.Address = true, MeshIP(st.ID).String()
+			}
 		}
 	}
 	slices.SortFunc(s.Devices, func(a, b DeviceStatus) int { return strings.Compare(a.Name, b.Name) })

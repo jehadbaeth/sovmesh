@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type daemon struct {
 	hub  *hub
 	node *node
 	conf hubConfig
+	set  settings
 	busy bool
 }
 
@@ -84,6 +86,9 @@ func (d *daemon) saveKey(k []byte) error {
 func (d *daemon) resume() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.loadSettings(); err != nil {
+		return fmt.Errorf("settings.json: %w", err)
+	}
 	if b, err := os.ReadFile(d.file("hub.json")); err == nil {
 		if err := json.Unmarshal(b, &d.conf); err != nil {
 			return fmt.Errorf("hub.json: %w", err)
@@ -94,6 +99,9 @@ func (d *daemon) resume() error {
 		var st nodeState
 		if err := json.Unmarshal(b, &st); err != nil {
 			return fmt.Errorf("node.json: %w", err)
+		}
+		if d.set.Off {
+			return nil
 		}
 		return d.startNode(st)
 	}
@@ -180,7 +188,7 @@ func (d *daemon) devices() []Device {
 func (d *daemon) claim() (func(), error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.hub != nil || d.node != nil || d.busy {
+	if _, err := os.Stat(d.file("node.json")); err == nil || d.hub != nil || d.node != nil || d.busy {
 		return nil, errors.New("this computer already belongs to a mesh, see mesh status")
 	}
 	d.busy = true
@@ -315,6 +323,13 @@ func (d *daemon) join(text string) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.set.Off {
+		s := d.set
+		s.Off = false
+		if err := d.changeSettings(s); err != nil {
+			return err
+		}
+	}
 	return d.startNode(st)
 }
 
@@ -378,12 +393,21 @@ func (d *daemon) leave() error {
 	return nil
 }
 
-type callerKey struct{}
+type callerKey struct{} // the caller's uint32 user ID
+
+func (d *daemon) permitted(r *http.Request) bool {
+	uid, ok := r.Context().Value(callerKey{}).(uint32)
+	return ok && d.mayManage(uid)
+}
 
 // serve answers local commands on the socket.
 func (d *daemon) serve(l net.Listener) error {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(d.status()) })
+	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+		s := d.status()
+		s.MayChange = d.permitted(r)
+		_ = json.NewEncoder(w).Encode(s)
+	})
 	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) {
 		p, err := d.ping(r.URL.Query().Get("to"))
 		if err != nil {
@@ -394,7 +418,7 @@ func (d *daemon) serve(l net.Listener) error {
 	})
 	change := func(path string, f func(r *http.Request) (string, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-			if ok, _ := r.Context().Value(callerKey{}).(bool); !ok {
+			if !d.permitted(r) {
 				http.Error(w, "this needs root, please use sudo", http.StatusForbidden)
 				return
 			}
@@ -418,10 +442,30 @@ func (d *daemon) serve(l net.Listener) error {
 	change("/add", func(r *http.Request) (string, error) { return d.add(text(r)) })
 	change("/remove", func(r *http.Request) (string, error) { return "", d.remove(text(r)) })
 	change("/join", func(r *http.Request) (string, error) { return "", d.join(text(r)) })
+	change("/on", func(*http.Request) (string, error) { return "", d.turn(true) })
+	change("/off", func(*http.Request) (string, error) { return "", d.turn(false) })
+	manager := func(yes bool) func(r *http.Request) (string, error) {
+		return func(r *http.Request) (string, error) {
+			// A manager must not be able to appoint others.
+			if uid, ok := r.Context().Value(callerKey{}).(uint32); !ok || !allowed(uid, uint32(os.Getuid())) {
+				return "", errors.New("this needs root, please use sudo")
+			}
+			uid, err := strconv.ParseUint(text(r), 10, 32)
+			if err != nil {
+				return "", errors.New("bad user number")
+			}
+			return "", d.allow(uint32(uid), yes)
+		}
+	}
+	change("/allow", manager(true))
+	change("/disallow", manager(false))
 	change("/leave", func(*http.Request) (string, error) { return "", d.leave() })
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		ConnContext: func(c context.Context, n net.Conn) context.Context {
-			return context.WithValue(c, callerKey{}, mayChange(n))
+			if uid, ok := callerID(n); ok {
+				return context.WithValue(c, callerKey{}, uid)
+			}
+			return c
 		}}
 	return srv.Serve(l)
 }
