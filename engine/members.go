@@ -34,6 +34,7 @@ type Device struct {
 	Key   string    `json:"key"`
 	Until time.Time `json:"until,omitzero"`
 	About About     `json:"about,omitzero"`
+	Admin bool      `json:"admin,omitempty"` // may add, remove and rename devices
 
 	joinedKey string // the device has sent its own key, the change is on its way
 }
@@ -85,7 +86,7 @@ func (h *hub) admit(d Device) error {
 		h.st.bind.probeKeys.Store(d.ID, p)
 	}
 	if d.Until.IsZero() {
-		h.members[d.ID] = &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}}
+		h.members[d.ID] = &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}, admin: d.Admin}
 	} else {
 		h.pending[d.ID] = &d
 	}

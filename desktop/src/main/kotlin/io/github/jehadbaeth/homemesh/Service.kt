@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.4.0"
+const val VERSION = "0.5.0"
 
 class ServiceError(message: String) : IOException(message)
 
@@ -25,6 +25,7 @@ class Service(private val socket: String = System.getenv("HOMEMESH_SOCKET") ?: "
     fun add(name: String): String = ask("POST", "/add", name)
     fun remove(name: String) { ask("POST", "/remove", name) }
     fun rename(old: String, name: String) { ask("POST", "/rename", "$old $name") }
+    fun allowManaging(name: String, yes: Boolean) { ask("POST", if (yes) "/admin" else "/noadmin", name) }
     fun join(code: String) { ask("POST", "/join", code) }
     fun turn(on: Boolean) { ask("POST", if (on) "/on" else "/off") }
     fun leave() { ask("POST", "/leave") }

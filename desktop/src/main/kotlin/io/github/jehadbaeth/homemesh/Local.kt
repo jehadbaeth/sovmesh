@@ -1,9 +1,5 @@
 package io.github.jehadbaeth.homemesh
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.common.BitMatrix
-import com.google.zxing.qrcode.QRCodeWriter
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
@@ -39,6 +35,4 @@ object Local {
                 autostart.writeText("[Desktop Entry]\nType=Application\nName=homemesh\nExec=\"$program\" --hidden\n")
             }
         }
-
-    fun qr(text: String): BitMatrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3))
 }

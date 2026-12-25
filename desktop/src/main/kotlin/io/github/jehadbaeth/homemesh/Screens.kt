@@ -1,6 +1,5 @@
 package io.github.jehadbaeth.homemesh
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,14 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** The state in a few words, one sentence about it, and its colour. */
@@ -173,8 +168,7 @@ private fun Mesh(app: AppState, s: Status) {
                 }
                 DeviceRow(s.me.copy(address = s.address), s.running, role = "This computer", onClick = null)
             }
-            if (s.isHub) Button({ adding = true }, Modifier.fillMaxWidth(), enabled = s.mayChange) { Text("Add a device") }
-            else Text("Add devices on the computer that is always on.", style = MaterialTheme.typography.bodySmall)
+            if (s.running) Button({ adding = true }, Modifier.fillMaxWidth(), enabled = s.mayChange) { Text("Add a device") }
             TextButton({ settings = true }) { Text("Settings") }
         }
         VerticalDivider()
@@ -188,7 +182,10 @@ private fun Mesh(app: AppState, s: Status) {
             }
         }
     }
-    if (adding) AddDevice(app, s) { adding = false }
+    if (adding) {
+        if (s.admin) AddDialog(s.devices, Local::copy, { adding = false }) { app.service.add(it) }
+        else HowToAllow(s.name) { adding = false }
+    }
 }
 
 @Composable
@@ -212,19 +209,24 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             }
             if (d.dns.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                 SelectionContainer(Modifier.weight(1f)) { Fact("Name", d.dns) }
-                if (s.isHub && d.waiting == 0L) TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
+                if (s.admin && d.waiting == 0L) TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
                 OutlinedButton({ Local.copy(d.dns) }) { Text("Copy") }
             }
             if (d.os.isNotEmpty()) Fact("System", d.os)
             if (d.version.isNotEmpty()) Fact("homemesh version", d.version)
             Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
+            if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("May add and remove devices")
+                    Text("For your own phone or laptop. Turn it off if you lose the device.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(d.admin, { on -> app.run { allowManaging(d.name, on) } }, enabled = s.mayChange && app.busy == null)
+            }
         }
     }
-    if (s.isHub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
-    if (renaming) Rename(app, d.name) { renaming = false }
-    if (removing) Confirm("Remove ${d.title}?", "It loses access to all your devices at once. To come back, it needs a new code.", "Remove", { removing = false }) {
-        app.run(done = gone) { remove(d.name) }
-    }
+    if (s.admin && !d.hub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
+    if (renaming) RenameDialog(d.name, { renaming = false }) { app.service.rename(d.name, it) }
+    if (removing) RemoveDialog(d, { removing = false }, gone) { app.service.remove(d.name) }
 }
 
 @Composable
@@ -232,19 +234,6 @@ private fun Confirm(title: String, text: String, yes: String, close: () -> Unit,
     onDismissRequest = close, title = { Text(title) }, text = { Text(text) },
     confirmButton = { Button({ close(); action() }) { Text(yes) } }, dismissButton = { TextButton(close) { Text("Cancel") } },
 )
-
-private val goodName = Regex("[a-z0-9][a-z0-9-]{0,30}")
-
-@Composable
-private fun Rename(app: AppState, old: String, close: () -> Unit) {
-    var name by remember { mutableStateOf(old) }
-    AlertDialog(
-        onDismissRequest = close, title = { Text("Rename") },
-        text = { OutlinedTextField(name, { name = it.lowercase().replace(' ', '-') }, singleLine = true, label = { Text("New name") }, suffix = { Text(".mesh") }) },
-        confirmButton = { Button({ close(); app.run { rename(old, name) } }, enabled = goodName.matches(name) && name != old) { Text("Save") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
-    )
-}
 
 @Composable
 private fun Settings(app: AppState, s: Status) {
@@ -270,57 +259,10 @@ private fun Settings(app: AppState, s: Status) {
         }
     }
     TextButton({ leaving = true }, enabled = s.mayChange) { Text("Leave this mesh", color = MaterialTheme.colorScheme.error) }
-    if (renaming) Rename(app, s.name) { renaming = false }
+    if (renaming) RenameDialog(s.name, { renaming = false }) { app.service.rename(s.name, it) }
     if (leaving) Confirm(
         "Leave this mesh?",
         if (s.isHub) "This computer is the meeting point. All your devices lose their connection and have to be added again." else "This computer loses access to your devices. To come back, it needs a new code.",
         "Leave", { leaving = false },
     ) { app.run { leave(); Thread.sleep(3500) } } // the service starts again
-}
-
-@Composable
-private fun AddDevice(app: AppState, s: Status, close: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf<String?>(null) }
-    val good = goodName
-    val d = s.devices.find { it.name == name }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(if (code == null) "Add a device" else if (d != null && d.waiting == 0L) "Done" else "Scan this code") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val c = code
-                if (c == null) {
-                    Text("Give it a short name, such as phone or laptop.")
-                    OutlinedTextField(name, { name = it.lowercase().replace(' ', '-') }, singleLine = true, label = { Text("Name") }, isError = name.isNotEmpty() && !good.matches(name))
-                    app.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                } else if (d != null && d.waiting == 0L) Text("${d.title} has joined.")
-                else AddCode(c, d)
-            }
-        },
-        confirmButton = {
-            if (code == null) Button({ app.run { code = add(name) } }, enabled = good.matches(name) && app.busy == null) { Text("Next") }
-            else Button(close) { Text("Close") }
-        },
-        dismissButton = { if (code == null) TextButton(close) { Text("Cancel") } },
-    )
-}
-
-@Composable
-fun AddCode(code: String, d: Device?) {
-    val m = remember(code) { Local.qr(code) }
-    var now by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000 } }
-    Text("On a phone, open homemesh and scan it:")
-    Canvas(Modifier.size(280.dp).background(Color.White)) {
-        val step = size.width / m.width
-        for (y in 0 until m.height) for (x in 0 until m.width)
-            if (m.get(x, y)) drawRect(Color.Black, Offset(x * step, y * step), Size(step + 0.5f, step + 0.5f))
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("On a computer, choose \"Join with a code\" and paste it.", Modifier.weight(1f))
-        TextButton({ Local.copy(code) }) { Text("Copy the code") }
-    }
-    val left = (d?.waiting ?: 0) - now
-    if (left > 0) Text("It works once, for ${left / 60}:${"%02d".format(left % 60)} more minutes.", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Default)
 }

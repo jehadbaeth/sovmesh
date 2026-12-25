@@ -59,7 +59,8 @@ type syncReply struct {
 	HeldMS    int64            `json:"held_ms"`
 	Hub       About            `json:"hub"`
 	HubName   string           `json:"hub_name,omitempty"`
-	Name      string           `json:"name,omitempty"` // of the asking device
+	Name      string           `json:"name,omitempty"`  // of the asking device
+	Admin     bool             `json:"admin,omitempty"` // whether it may manage the mesh
 }
 
 type member struct {
@@ -67,7 +68,8 @@ type member struct {
 	seen   time.Time
 	direct []byte
 	rest   []byte
-	asked  int            // number of the newest question
+	asked  int // number of the newest question
+	admin  bool
 	known  netip.AddrPort // last public address that was not empty
 }
 
@@ -89,7 +91,8 @@ type hub struct {
 	joined    func(d Device) error   // stores a device that has joined
 	about     func(id byte, a About) // stores what a device says about itself
 	me        About
-	name      string // of the hub itself
+	name      string                                // of the hub itself
+	manage    func(op, text string) (string, error) // changes the list for an admin
 	block     [2]uint16
 	seenAt    func(id byte) string
 	addrs     func() []netip.AddrPort
@@ -122,7 +125,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		me.known = q.Public
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
-	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name}
+	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin}
 	for _, m := range h.members {
 		if m.ID == id {
 			continue
@@ -173,7 +176,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil
@@ -217,6 +220,7 @@ func (h *hub) hold(ctx context.Context, id byte, q syncRequest) (syncReply, erro
 func (h *hub) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /join", h.serveJoin)
+	mux.HandleFunc("POST /manage/{op}", h.serveManage)
 	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {
 		// WireGuard has checked the source address, so it identifies the device.
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)

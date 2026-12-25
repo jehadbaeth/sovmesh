@@ -42,6 +42,7 @@ mesh status
 - `mesh remove NAME` shuts a device out. `mesh uninstall -purge` removes everything.
 - `mesh ping NAME` measures the way to a device and tells whether it is direct.
 - Every device has a name: `http://laptop.mesh`. On Linux these names are kept in `/etc/hosts`, `mesh install -names=false` leaves that file alone. Type `http://` in the browser, or it searches the web for the name.
+- Add devices from your phone or laptop too: allow it once on the hub with `sudo mesh admin phone laptop`, then choose “Add a device” in the app. `-remove` takes the right back.
 - `mesh rename hub homelab` gives the hub, or any device, another name.
 - `mesh help` and `mesh COMMAND -h` explain the rest.
 

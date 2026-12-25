@@ -29,6 +29,8 @@ type daemon struct {
 	sys  System
 	quit func() // ends the program, the service manager starts it again
 
+	managing sync.Mutex // one change to the list of devices at a time, taken before all others
+
 	mu   sync.Mutex
 	hub  *hub
 	node *node
@@ -120,7 +122,7 @@ func (d *daemon) startHub() error {
 	}
 	h := newHub(s)
 	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
-	h.name = d.conf.Name
+	h.name, h.manage = d.conf.Name, d.manageHere
 	for _, v := range d.conf.Devices {
 		if !v.Until.IsZero() && time.Now().After(v.Until) {
 			continue
@@ -174,7 +176,7 @@ func (d *daemon) expire() {
 	for ; ; time.Sleep(20 * time.Second) {
 		for _, v := range d.devices() {
 			if !v.Until.IsZero() && time.Now().After(v.Until) {
-				_ = d.remove(v.Name)
+				_, _ = d.manageHere("remove", v.Name)
 			}
 		}
 	}
@@ -247,12 +249,15 @@ func (d *daemon) add(name string) (string, error) {
 	if !goodName.MatchString(name) {
 		return "", errors.New("a name has up to 31 small letters, digits and dashes")
 	}
+	// Asking again for a device that has not joined yet: a new code replaces the old one.
+	if slices.ContainsFunc(d.devices(), func(v Device) bool { return v.Name == name && !v.Until.IsZero() }) {
+		if err := d.remove(name); err != nil {
+			return "", err
+		}
+	}
 	d.mu.Lock()
 	h, c := d.hub, d.conf
 	d.mu.Unlock()
-	if h == nil {
-		return "", errors.New("only the hub can add devices")
-	}
 	if name == "hub" || name == c.Name || slices.ContainsFunc(c.Devices, func(v Device) bool { return v.Name == name }) {
 		return "", fmt.Errorf("there is already a device called %s", name)
 	}
@@ -441,16 +446,12 @@ func (d *daemon) serve(l net.Listener) error {
 		}
 		return "", d.becomeHub(q)
 	})
-	change("/add", func(r *http.Request) (string, error) { return d.add(text(r)) })
-	change("/remove", func(r *http.Request) (string, error) { return "", d.remove(text(r)) })
+	for _, op := range []string{"add", "remove", "rename"} {
+		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r)) })
+	}
+	change("/admin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), true) })
+	change("/noadmin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), false) })
 	change("/join", func(r *http.Request) (string, error) { return "", d.join(text(r)) })
-	change("/rename", func(r *http.Request) (string, error) {
-		p := strings.Fields(text(r))
-		if len(p) != 2 {
-			return "", errors.New("please give the old and the new name")
-		}
-		return "", d.rename(p[0], p[1])
-	})
 	change("/on", func(*http.Request) (string, error) { return "", d.turn(true) })
 	change("/off", func(*http.Request) (string, error) { return "", d.turn(false) })
 	manager := func(yes bool) func(r *http.Request) (string, error) {

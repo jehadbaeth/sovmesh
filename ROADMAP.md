@@ -47,7 +47,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 |---|---|
 | Add a device by QR code | done |
 | Remove a device | done on the command line and on Linux |
-| Add, rename and remove devices from the phone, if the hub allows that phone | planned |
+| Add, rename and remove devices from the phone or another computer, if the hub allows it | done |
 | Allow or block incoming connections on a computer | done on the command line for firewalld |
 | Which device may reach which port | planned |
 | Limit a guest to one service and a number of days | idea |

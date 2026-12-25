@@ -93,5 +93,14 @@ func (m *Mesh) Ping(to string) (string, error) {
 	return string(b), err
 }
 
+// Add returns a one-time code for a new device. Like Remove and Rename it works
+// only if the hub allows it to this phone, and blocks for up to 12 s.
+func (m *Mesh) Add(name string) (string, error) { return m.c.Manage("add", name) }
+func (m *Mesh) Remove(name string) error        { _, err := m.c.Manage("remove", name); return err }
+func (m *Mesh) Rename(old, name string) error {
+	_, err := m.c.Manage("rename", old+" "+name)
+	return err
+}
+
 // LooksLikeCode helps the app to pick a code out of the clipboard or a QR code.
 func LooksLikeCode(s string) bool { return engine.LooksLikeCode(s) }

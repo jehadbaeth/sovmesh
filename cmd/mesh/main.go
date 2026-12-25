@@ -35,6 +35,7 @@ On the computer that is always on:
   sudo mesh add NAME        get a one-time code for a new device
   sudo mesh remove NAME     shut a device out
   sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
+  sudo mesh admin NAME      let that device do these three things too, -remove takes it back
 
 On every other device:
   sudo mesh join CODE       join with the code
@@ -164,6 +165,21 @@ func command(name string, args []string) {
 			fmt.Printf("On a phone: open homemesh and scan this code.\n\n")
 		}
 		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
+	case "admin":
+		no := f.Bool("remove", false, "take the right back")
+		_ = f.Parse(args)
+		if f.NArg() == 0 {
+			fail(errors.New("please give the names of the devices: mesh admin NAME..."))
+		}
+		for _, n := range f.Args() {
+			path, says := "/admin", " may add, remove and rename devices now."
+			if *no {
+				path, says = "/noadmin", " can no longer manage the mesh."
+			}
+			_, err := ask(*socket, "POST", path, n)
+			fail(err)
+			fmt.Println(n + says)
+		}
 	case "remove":
 		n := one("a name")
 		_, err := ask(*socket, "POST", "/remove", n)

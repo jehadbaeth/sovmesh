@@ -2,9 +2,9 @@
     <string name="app_name">homemesh</string>
     <string name="welcome_title">Your devices, together</string>
     <string name="welcome_text">Reach your computers at home from anywhere, as if you were sitting next to them. The connection is encrypted and goes through nobody else\'s server.</string>
-    <string name="step1">On your computer at home, run this:</string>
+    <string name="step1">On a device that is already in your mesh, choose “Add a device”. Or run this on your computer at home:</string>
     <string name="step1_command">sudo mesh add phone</string>
-    <string name="step2">It shows a code. Scan it here within 15 minutes.</string>
+    <string name="step2">Scan the code here within 15 minutes.</string>
     <string name="scan">Scan the code</string>
     <string name="scan_prompt">Point the camera at the code on your computer</string>
     <string name="type_code">Paste the code instead</string>
@@ -33,11 +33,14 @@
     <string name="share">Share</string>
     <string name="mesh_name">Name in the mesh</string>
     <string name="fixed_dns">Works on this phone only if Private DNS is set to Automatic in the system settings.</string>
+    <string name="add">Add a device</string>
+    <string name="rename">Rename</string>
+    <string name="remove">Remove this device</string>
     <string name="system">System</string>
     <string name="version">homemesh version</string>
     <string name="traffic">Traffic since the start</string>
     <string name="traffic_text">%1$s received, %2$s sent</string>
-    <string name="copied">Address copied</string>
+    <string name="copied">Copied</string>
     <string name="always_on">Keep it on all the time</string>
     <string name="always_on_text">Android starts it with the phone. Tap the gear next to homemesh and choose “Always-on VPN”. Leave “Block connections without VPN” off.</string>
     <string name="leave">Leave this mesh</string>

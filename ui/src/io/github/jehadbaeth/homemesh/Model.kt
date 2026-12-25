@@ -16,6 +16,7 @@ data class Device(
     val sent: Long = 0,
     val received: Long = 0,
     val dns: String = "",
+    val admin: Boolean = false,
 ) {
     val reachable get() = state == "online" || state == "direct" || state == "through the hub"
 
@@ -31,6 +32,7 @@ data class Status(
     val homeOk: Boolean,
     val me: Device,
     val name: String,
+    val admin: Boolean,
     val devices: List<Device>,
 ) {
     val running get() = role != "none"
@@ -42,7 +44,7 @@ data class Pong(val ms: Float?, val direct: Boolean)
 private fun device(d: JSONObject) = Device(
     d.optString("name"), d.optString("address"), d.optString("state"), d.optBoolean("hub"), d.optString("host"), d.optString("os"),
     d.optString("kind"), d.optString("version"), d.optLong("waiting"), d.optLong("last_seen"), d.optLong("sent"), d.optLong("received"),
-    d.optString("dns"),
+    d.optString("dns"), d.optBoolean("admin"),
 )
 
 fun parseStatus(json: String): Status {
@@ -58,6 +60,7 @@ fun parseStatus(json: String): Status {
         homeOk = j.optBoolean("hub_ok"),
         me = device(j.optJSONObject("me") ?: JSONObject()),
         name = j.optString("name"),
+        admin = j.optBoolean("admin"),
         devices = listOfNotNull(j.optJSONObject("hub")?.let { device(it) }) + all,
     )
 }

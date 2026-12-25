@@ -56,13 +56,20 @@ func TestPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := hd.add("laptop"); err == nil {
-		t.Fatal("same name twice")
+	lost := c // asked again before it was used: only the new code counts
+	if c, err = hd.add("laptop"); err != nil || len(hd.devices()) != 1 {
+		t.Fatal("no new code:", err)
 	}
 	if err := a.join(c); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.node.stop)
+	if _, err := hd.add("laptop"); err == nil {
+		t.Fatal("same name twice")
+	}
+	replaced := make(chan error, 1) // takes a while, so next to the rest
+	other := newDaemon(t)
+	go func() { replaced <- other.join(lost) }()
 	waitFor(t, "device online", 15*time.Second, func() bool { return hd.status().Devices[0].State == "online" && a.status().HubOK })
 	key, _ := os.ReadFile(a.file("key"))
 	conf, _ := os.ReadFile(hd.file("hub.json"))
@@ -73,13 +80,17 @@ func TestPairing(t *testing.T) {
 	if err := used.join(c); err == nil {
 		t.Error("the code worked twice")
 	}
+	if err := <-replaced; err == nil {
+		t.Error("the replaced code works")
+	}
 
 	old, err := hd.add("late")
 	if err != nil {
 		t.Fatal(err)
 	}
+	late, _ := parseCode(old)
 	hd.hub.mu.Lock()
-	hd.hub.pending[3].Until = time.Now().Add(-time.Second)
+	hd.hub.pending[late.id].Until = time.Now().Add(-time.Second)
 	hd.hub.mu.Unlock()
 	if err := used.join(old); err == nil || !strings.Contains(err.Error(), "too old") {
 		t.Error("old code:", err)
@@ -90,7 +101,7 @@ func TestPairing(t *testing.T) {
 	waitFor(t, "device cut off", 20*time.Second, func() bool { return !a.status().HubOK })
 	if n, err := hd.add("next"); err != nil {
 		t.Error(err)
-	} else if p, _ := parseCode(n); p.id != 4 {
+	} else if p, _ := parseCode(n); p.id != late.id+1 {
 		t.Error("number given out again:", p.id)
 	}
 }

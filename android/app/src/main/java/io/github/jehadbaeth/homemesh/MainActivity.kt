@@ -114,7 +114,7 @@ private fun App() {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {
             val d = s.devices.find { it.address == opened }
-            if (d != null) DeviceScreen(d, s.running) { opened = null }
+            if (d != null) DeviceScreen(d, s) { opened = null }
             else Home(s, message ?: Engine.lastError?.let { stringResource(R.string.failed, it) }, turnOn) { opened = it }
         }
     }
@@ -185,6 +185,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
     var menu by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var always by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val direct = s.devices.any { it.state == "direct" }
     val (color, title, text) = when {
         !s.running -> Triple(MaterialTheme.colorScheme.outline, R.string.off, R.string.off_text)
@@ -224,7 +225,12 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
             }
             DeviceRow(s.me.copy(address = s.address), s.running, role = stringResource(R.string.my_address), onClick = null)
         }
+        if (s.running) Button({ adding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add)) }
         Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+    }
+    if (adding) {
+        if (s.admin) AddDialog(s.devices, { copy(context, "homemesh", it) }, { adding = false }) { Engine.get(context).add(it) }
+        else HowToAllow(s.name) { adding = false }
     }
     if (always) AlertDialog(
         onDismissRequest = { always = false },

@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +27,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun copy(context: Context, label: String, text: String) {
+internal fun copy(context: Context, label: String, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
     // Newer versions of Android show it themselves.
     if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
@@ -35,7 +36,10 @@ private fun copy(context: Context, label: String, text: String) {
 private fun stored(context: Context) = context.getSharedPreferences("shortcuts", Context.MODE_PRIVATE)
 
 @Composable
-internal fun DeviceScreen(d: Device, running: Boolean, back: () -> Unit) {
+internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
+    val running = s.running
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     BackHandler(onBack = back)
@@ -73,10 +77,16 @@ internal fun DeviceScreen(d: Device, running: Boolean, back: () -> Unit) {
                     }) { Text(stringResource(R.string.share)) }
                 }
                 if (d.dns.isNotEmpty()) Fact(stringResource(R.string.mesh_name), d.dns + if (Engine.fixedDns(context)) "\n" + stringResource(R.string.fixed_dns) else "")
+                if (s.admin) TextButton({ renaming = true }, enabled = running) { Text(stringResource(R.string.rename)) }
                 if (d.os.isNotEmpty()) Fact(stringResource(R.string.system), d.os)
                 if (d.version.isNotEmpty()) Fact(stringResource(R.string.version), d.version)
                 Fact(stringResource(R.string.traffic), stringResource(R.string.traffic_text, size(d.received), size(d.sent)))
             }
         }
+        if (s.admin && !d.hub) TextButton({ removing = true }, enabled = running) {
+            Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
+        }
     }
+    if (renaming) RenameDialog(d.name, { renaming = false }) { Engine.get(context).rename(d.name, it) }
+    if (removing) RemoveDialog(d, { removing = false }, back) { Engine.get(context).remove(d.name) }
 }

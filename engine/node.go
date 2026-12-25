@@ -214,7 +214,8 @@ type nodeState struct {
 	BlockTo   uint16 `json:"block_to,omitempty"`
 	HubAbout  About  `json:"hub_about,omitzero"`
 	HubName   string `json:"hub_name,omitempty"`
-	Name      string `json:"name,omitempty"` // of this device in the mesh
+	Name      string `json:"name,omitempty"`  // of this device in the mesh
+	Admin     bool   `json:"admin,omitempty"` // may manage the mesh
 }
 
 type peerPath struct {
@@ -538,8 +539,8 @@ func (n *node) syncOnce(c *http.Client) error {
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
 	}
-	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout || r.HubName != n.st.HubName || r.Name != n.st.Name {
-		n.st.HubName, n.st.Name = r.HubName, r.Name
+	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout || r.HubName != n.st.HubName || r.Name != n.st.Name || r.Admin != n.st.Admin {
+		n.st.HubName, n.st.Name, n.st.Admin = r.HubName, r.Name, r.Admin
 		n.st.HubAbout = r.Hub.clean()
 		n.st.HubAddrs, n.st.BlockFrom, n.st.BlockTo = r.HubAddrs, r.Block[0], r.Block[1]
 		n.save()

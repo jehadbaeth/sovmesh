@@ -89,3 +89,7 @@ func (c *Client) NetworkChanged() {
 		n.moved()
 	}
 }
+
+// Manage adds, removes or renames a device, if the hub allows it to this one.
+// The answer to "add" is the code for the new device.
+func (c *Client) Manage(op, text string) (string, error) { return c.d.manage(op, text) }

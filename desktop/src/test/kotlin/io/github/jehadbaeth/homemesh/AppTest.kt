@@ -75,6 +75,34 @@ class AppTest {
             onNode(isToggleable()).performClick()
             until("You can reach your devices.")
         }
+        val laptop = Service("$dir/a.sock")
+        show("a") {
+            until("You can reach your devices.")
+            onNodeWithText("Add a device").performClick()
+            until("sudo mesh admin laptop"); shot("how-to-allow")
+            onNodeWithText("Close").performClick()
+        }
+        show("hub") {
+            until("10.77.0.2")
+            onNodeWithText("10.77.0.2", substring = true).performClick()
+            onNodeWithText("May add and remove devices").performScrollTo(); shot("right")
+            onNode(isToggleable()).performClick()
+            waitUntil("the laptop has the right", 8000) { laptop.status().admin }
+        }
+        show("a") {
+            until("You can reach your devices.")
+            onNodeWithText("Add a device").performClick()
+            onNodeWithText("Name").performTextInput("tablet")
+            onNodeWithText("Next").performClick()
+            until("There is already a device called tablet")
+            onNodeWithText("Name").performTextReplacement("tv")
+            onNodeWithText("Next").performClick()
+            until("Scan this code")
+            val seen = MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(BufferedImageLuminanceSource(shot("code-from-laptop"))))).text
+            assertTrue(seen.startsWith("mesh1-"))
+        }
+        assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
+        laptop.remove("tv")
         show("hub", dark = true) {
             until("tablet".let { "10.77.0.3" })
             onNodeWithText("10.77.0.3", substring = true).performClick()

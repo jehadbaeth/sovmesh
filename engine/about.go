@@ -17,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 // About is what a device tells the others about itself.
 type About struct {
@@ -70,6 +70,7 @@ type DeviceStatus struct {
 	RTTms    int64  `json:"rtt_ms,omitempty"`    // of the direct path
 	Sent     uint64 `json:"sent"`                // bytes of apps since the start
 	Received uint64 `json:"received"`
+	Admin    bool   `json:"admin,omitempty"` // may manage the mesh, only known on the hub
 	About
 }
 
@@ -82,6 +83,7 @@ type Status struct {
 	Hub       *DeviceStatus  `json:"hub,omitempty"`  // on a device
 	Devices   []DeviceStatus `json:"devices"`
 	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
+	Admin     bool           `json:"admin,omitempty"`      // this device may add, remove and rename devices
 	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
 }
 
@@ -108,11 +110,11 @@ func (d *daemon) status() Status {
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
-		s.Name = cmp.Or(c.Name, "hub")
+		s.Name, s.Admin = cmp.Or(c.Name, "hub"), true
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		for _, v := range c.Devices {
-			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About}
+			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
 				x.State = "online"
 			} else if !v.Until.IsZero() {
@@ -128,7 +130,7 @@ func (d *daemon) status() Status {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
-		s.Name = n.st.Name
+		s.Name, s.Admin = n.st.Name, n.st.Admin
 		hub := cmp.Or(n.st.HubName, "hub")
 		s.Hub = &DeviceStatus{Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
