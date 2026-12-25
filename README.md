@@ -13,6 +13,16 @@ go build ./cmd/mesh
 sudo ./mesh install
 ```
 
+### With a window
+
+```
+desktop/build.sh && desktop/install.sh
+```
+
+Then open homemesh from the application menu. It sets up everything and needs no terminal. Building needs Go and a JDK 17 or newer.
+
+### In a terminal
+
 On the computer that is always on:
 
 ```

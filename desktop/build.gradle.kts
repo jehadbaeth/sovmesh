@@ -1,0 +1,37 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.compose") version "2.5.0"
+    id("org.jetbrains.compose") version "1.13.0"
+}
+
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+sourceSets["main"].kotlin.srcDir("../ui/src") // shared with the Android app
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    implementation("org.json:json:20250517") // the same interface as on Android
+    implementation("com.google.zxing:core:3.5.4")
+    testImplementation(kotlin("test"))
+    testImplementation("org.jetbrains.compose.ui:ui-test:1.13.0")
+    testImplementation("com.google.zxing:javase:3.5.4")
+}
+
+tasks.test { useJUnitPlatform(); testLogging { showStandardStreams = true } }
+
+compose.desktop.application {
+    // Small: this window needs little, and it stays open in the tray all day.
+    jvmArgs("-Xmx192m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xss512k")
+    mainClass = "io.github.jehadbaeth.homemesh.MainKt"
+    nativeDistributions {
+        packageName = "homemesh"
+        packageVersion = "1.0.0" // some package formats refuse a leading 0
+        description = "Connects your own devices"
+        targetFormats(TargetFormat.Deb, TargetFormat.Rpm)
+        appResourcesRootDir.set(layout.projectDirectory.dir("resources")) // the mesh program, see build.sh
+        linux { iconFile.set(file("src/main/resources/icon.png")) }
+    }
+}

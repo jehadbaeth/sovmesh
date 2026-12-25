@@ -6,12 +6,12 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 
 | Feature | Android | Command line | Desktop app |
 |---|---|---|---|
-| Devices with their real name and system | done | done | planned |
-| Direct, through home, or offline, in plain words | done | done | planned |
-| When an offline device was last seen | done | done | planned |
-| Live latency with a graph, on request | done | done, `mesh ping` | planned |
-| Traffic per device | done | JSON only | planned |
-| Version of each device | done | shown when it differs | planned |
+| Devices with their real name and system | done | done | done on Linux |
+| Direct, through home, or offline, in plain words | done | done | done on Linux |
+| When an offline device was last seen | done | done | done on Linux |
+| Live latency with a graph, on request | done | done, `mesh ping` | done on Linux |
+| Traffic per device | done | JSON only | done on Linux |
+| Version of each device | done | shown when it differs | done on Linux |
 | Search and pinned devices | planned, useful from about ten devices | | planned |
 | Notice when a device needs an update | planned | | planned |
 | Notification when a chosen device goes offline | planned | | planned |
@@ -22,7 +22,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 
 | Feature | State |
 |---|---|
-| Shortcuts to web pages on a device | done on Android |
+| Shortcuts to web pages on a device | done on Android and Linux |
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
 | Names instead of addresses, such as `http://homelab.mesh:3010` | next. Needs a small DNS server in the engine, used for `.mesh` only |
@@ -46,7 +46,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Feature | State |
 |---|---|
 | Add a device by QR code | done |
-| Remove a device | done on the command line |
+| Remove a device | done on the command line and on Linux |
 | Add, rename and remove devices from the phone, if the hub allows that phone | planned |
 | Allow or block incoming connections on a computer | done on the command line for firewalld |
 | Which device may reach which port | planned |
@@ -66,12 +66,10 @@ One app for both systems. It only talks to the service over its local socket, so
 
 The service lets everybody read the status but only root change things. An app without a terminal needs a password window (polkit on Linux, a service right on Windows), or the installer names one user who may manage it.
 
-### Which toolkit
+### Toolkit
 
-| | For | Against |
-|---|---|---|
-| **Compose Multiplatform** | Shares screens with the Android app, so most features are built once. Makes installers for both systems | Brings its own Java, so it is the largest download |
-| Go with a web view (Wails) | One language with the engine, small | All screens a second time, in HTML. Depends on the web view of the system |
-| GTK, WinUI | Looks most native | Two more apps to write and maintain |
+Compose Multiplatform. `ui/src` holds what both apps show: models, device list, latency graph, shortcuts. Its price is size: about 145 MB installed.
 
-Suggested: Compose Multiplatform.
+### State on Linux
+
+Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings, files, a package for each distribution.

@@ -16,6 +16,18 @@ jobs:
       - run: sudo modprobe tcp_bbr; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: test/nettest.sh build/mesh
       - run: test/daemontest.sh build/mesh
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1
+      - run: xvfb-run desktop/test.sh build/mesh
   windows:
     runs-on: windows-latest
     timeout-minutes: 15

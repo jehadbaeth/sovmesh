@@ -9,29 +9,6 @@ import android.provider.Settings
 import mobile.Mesh
 import mobile.Mobile
 import mobile.Phone
-import org.json.JSONObject
-
-data class Device(
-    val name: String,
-    val address: String,
-    val state: String,
-    val hub: Boolean = false,
-    val host: String = "",
-    val os: String = "",
-    val kind: String = "",
-    val version: String = "",
-    val lastSeen: Long = 0,
-    val sent: Long = 0,
-    val received: Long = 0,
-) {
-    val reachable get() = state != "offline"
-    /** The name the device gives itself says more than the one from the invitation. */
-    val title get() = host.ifEmpty { name }
-}
-
-data class Status(val running: Boolean, val address: String, val homeOk: Boolean, val me: Device, val devices: List<Device>)
-
-data class Pong(val ms: Float?, val direct: Boolean)
 
 /** The one engine of this app. The screen and the service share it. */
 object Engine {
@@ -55,28 +32,12 @@ object Engine {
 
     fun status(context: Context): Status {
         val m = get(context)
-        val j = JSONObject(m.status())
-        val list = j.optJSONArray("devices")
-        val all = (0 until (list?.length() ?: 0)).map { device(list!!.getJSONObject(it)) }
-            .sortedWith(compareBy({ !it.reachable }, { it.title.lowercase() }))
-        return Status(
-            running = j.optString("role") == "device",
-            address = m.address(),
-            homeOk = j.optBoolean("hub_ok"),
-            me = device(j.optJSONObject("me") ?: JSONObject()),
-            devices = listOfNotNull(j.optJSONObject("hub")?.let { device(it) }) + all,
-        )
+        return parseStatus(m.status()).copy(address = m.address())
     }
-
-    private fun device(d: JSONObject) = Device(
-        d.optString("name"), d.optString("address"), d.optString("state"), d.optBoolean("hub"), d.optString("host"), d.optString("os"),
-        d.optString("kind"), d.optString("version"), d.optLong("last_seen"), d.optLong("sent"), d.optLong("received"),
-    )
 
     /** Takes up to 3 s. */
     fun ping(context: Context, address: String): Pong = try {
-        val j = JSONObject(get(context).ping(address))
-        Pong(j.getDouble("ms").toFloat(), j.getBoolean("direct"))
+        parsePong(get(context).ping(address))
     } catch (e: Exception) {
         Pong(null, false)
     }

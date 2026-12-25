@@ -33,6 +33,8 @@ Decided:
 | `cmd/mesh/` | Command line and Linux installer |
 | `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
 | `engine/about.go` | Names, systems, status and ping for every UI |
+| `ui/src` | Compose screens that the Android and the desktop app share |
+| `desktop/` | The app for Linux. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
 | `ROADMAP.md` | Features, their state, and the plan for the desktop app |
 | `test/` | Tests with the real kernel in private namespaces |
 
@@ -65,6 +67,8 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - When testing with a phone hotspot, compare the external address first. The phone may share its home Wi-Fi instead of mobile data.
 - A gVisor connection needs RACK turned off (`netstack.go`), or it crawls after a burst of losses.
 
+- In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
+
 ## Lock order
 
 `hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
@@ -77,6 +81,7 @@ GOOS=windows go vet ./...
 CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
 test/nettest.sh build/mesh
 test/daemontest.sh build/mesh
+desktop/test.sh build/mesh [FOLDER FOR PICTURES]
 ```
 
 The two scripts need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.

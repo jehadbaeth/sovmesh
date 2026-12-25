@@ -38,9 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mobile.Mobile
 
-internal val Green = Color(0xFF2E9E6B)
-internal val Amber = Color(0xFFE0A030)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -225,7 +222,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
                 DeviceRow(d, s.running) { open(d.address) }
                 HorizontalDivider()
             }
-            DeviceRow(s.me.copy(address = s.address), s.running, me = true, onClick = null)
+            DeviceRow(s.me.copy(address = s.address), s.running, role = stringResource(R.string.my_address), onClick = null)
         }
         Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
