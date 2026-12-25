@@ -71,6 +71,9 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 
 - The built-in stack holds a lock while it waits for us to take a packet. Whoever reads from it must go on until it is closed, or closing hangs.
 - On Android a VPN with a DNS server gets all questions of the phone, not only ours.
+- Java's own tray icon gets no clicks on KDE. `Tray.kt` talks to the desktop over D-Bus, which also keeps the app from running twice. Test it on a private bus (`test.sh` does), or it reaches the app of the person at the computer.
+- A hidden Compose window does not run its effects. What has to bring it back belongs outside of it.
+- The launcher that Arch's JDK 21 packs crashes in a short helper process at every start ("pure virtual method called"). The app itself is not affected.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 
 ## Lock order

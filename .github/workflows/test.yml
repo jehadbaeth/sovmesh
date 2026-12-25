@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 21}
       - run: CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 dbus-daemon
       - run: xvfb-run desktop/test.sh build/mesh
   windows:
     runs-on: windows-latest

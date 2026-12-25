@@ -15,6 +15,10 @@ dependencies {
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("org.json:json:20250517") // the same interface as on Android
     implementation("com.google.zxing:core:3.5.4")
+    // The icon near the clock, see Tray.kt.
+    implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
+    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
+    runtimeOnly("org.slf4j:slf4j-nop:2.0.17")
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.compose.ui:ui-test:1.13.0")
     testImplementation("com.google.zxing:javase:3.5.4")
@@ -28,6 +32,7 @@ compose.desktop.application {
     mainClass = "io.github.jehadbaeth.homemesh.MainKt"
     nativeDistributions {
         packageName = "homemesh"
+        modules("jdk.security.auth", "jdk.unsupported") // for the desktop bus
         packageVersion = "1.0.0" // some package formats refuse a leading 0
         description = "Connects your own devices"
         targetFormats(TargetFormat.Deb, TargetFormat.Rpm)

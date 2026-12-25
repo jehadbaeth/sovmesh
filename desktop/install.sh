@@ -2,8 +2,8 @@
 # Installs the built app for this user, without root. "install.sh remove" undoes it.
 set -e; cd "$(dirname "$0")"
 to="$HOME/.local/opt/homemesh"; entry="$HOME/.local/share/applications/homemesh.desktop"
-rm -rf "$to"; rm -f "$entry" "$HOME/.config/autostart/homemesh.desktop"
-[ "$1" = remove ] && exit
+rm -rf "$to"; rm -f "$entry"
+[ "$1" = remove ] && { rm -f "$HOME/.config/autostart/homemesh.desktop"; exit; }
 mkdir -p "$(dirname "$to")" "$(dirname "$entry")"
 cp -r build/compose/binaries/main/app/homemesh "$to"
 cat > "$entry" <<END

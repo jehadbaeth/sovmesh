@@ -13,8 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -30,35 +33,66 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
     MaterialTheme(colors) { Surface(content = content) }
 }
 
-fun main(args: Array<String>) = application {
-    val app = remember { AppState(Service()) }
-    val tray = remember { java.awt.SystemTray.isSupported() }
-    var visible by remember { mutableStateOf(!tray || "--hidden" !in args) }
-    val icon = painterResource("icon.png")
-    LaunchedEffect(visible) {
-        while (true) {
-            app.refresh()
-            delay(if (visible) 1000 else 5000)
-        }
-    }
-    if (tray) {
-        val s = app.status
-        Tray(icon, tooltip = "homemesh: " + headline(app).first, onAction = { visible = true }) {
-            Item(headline(app).first, enabled = false) {}
-            Item("Open homemesh") { visible = true }
-            if (s != null && !s.isHub && s.mayChange && s.address.isNotEmpty())
-                Item(if (s.running) "Turn off" else "Turn on") { app.run { turn(!s.running) } }
-            if (s != null && s.running) Menu("Copy an address") {
-                for (d in s.devices) Item(d.title.ifEmpty { T.HOME }) { Local.copy(d.address) }
+fun main(args: Array<String>) {
+    val wanted = MutableStateFlow(0) // counts the wishes to see the window
+    val desktop = Desktop.connect("--hidden" in args, running = ::end) { wanted.update { it + 1 } }
+    application {
+        val app = remember { AppState(Service()) }
+        var visible by remember { mutableStateOf("--hidden" !in args || desktop?.hasTray != true) }
+        val state = rememberWindowState(size = DpSize(980.dp, 720.dp))
+        val wish by wanted.collectAsState()
+        LaunchedEffect(visible) {
+            while (true) {
+                app.refresh()
+                delay(if (visible) 1000 else 5000)
+                // Without an icon there would be no way back to the window.
+                if (!visible && desktop?.hasTray != true) visible = true
             }
-            Separator()
-            Item("Close this app (the connection stays)") { exitApplication() }
+        }
+        var frame by remember { mutableStateOf<java.awt.Window?>(null) }
+        // Not inside the window: a hidden window does not run its effects.
+        LaunchedEffect(wish) {
+            if (wish == 0) return@LaunchedEffect
+            visible = true
+            state.isMinimized = false
+            withTimeoutOrNull(3000) { while (frame?.isShowing != true) delay(20) }
+            delay(150) // until the desktop has placed it
+            // Desktops do not let a window come forward by itself. This one was asked for.
+            frame?.run {
+                isAlwaysOnTop = true
+                toFront()
+                requestFocus()
+                delay(200)
+                isAlwaysOnTop = false
+            }
+        }
+        val s = app.status
+        val title = headline(app).first
+        SideEffect { desktop?.show(title, trayMenu(app, s, title, { wanted.update { it + 1 } }, ::exitApplication)) }
+        Window(
+            onCloseRequest = { if (desktop?.hasTray == true) visible = false else exitApplication() },
+            visible = visible, title = "homemesh", icon = painterResource("icon.png"), state = state,
+        ) {
+            SideEffect { frame = window }
+            Theme { App(app) }
         }
     }
-    Window(
-        onCloseRequest = { if (tray) visible = false else exitApplication() }, visible = visible, title = "homemesh", icon = icon,
-        state = rememberWindowState(size = DpSize(980.dp, 720.dp)),
-    ) { Theme { App(app) } }
+    desktop?.close()
+    end()
+}
+
+/** At once: the packaged program prints an alarming message when it ends the usual way. */
+private fun end() = Runtime.getRuntime().halt(0)
+
+private fun trayMenu(app: AppState, s: Status?, title: String, open: () -> Unit, exit: () -> Unit) = buildList {
+    add(Entry(title))
+    add(Entry("Open homemesh", action = open))
+    if (s != null && !s.isHub && s.mayChange && s.address.isNotEmpty())
+        add(Entry(if (s.running) "Turn off" else "Turn on") { app.run { turn(!s.running) } })
+    if (s != null && s.running && s.devices.isNotEmpty())
+        add(Entry("Copy a name", s.devices.map { d -> Entry(d.title.ifEmpty { T.HOME }) { Local.copy(d.dns.ifEmpty { d.address }) } }))
+    add(Entry())
+    add(Entry("Close this app (the connection stays)", action = exit))
 }
 
 /** What the window shows. Calls to the service never block the window. */
