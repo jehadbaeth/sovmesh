@@ -80,6 +80,9 @@ func (h *hub) admit(d Device) error {
 	if err := h.st.dev.IpcSet(allowed); err != nil {
 		return err
 	}
+	if p, err := newProbeKey(h.st.key, d.Key); err == nil {
+		h.st.bind.probeKeys.Store(d.ID, p)
+	}
 	if d.Until.IsZero() {
 		h.members[d.ID] = &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key}}
 	} else {
@@ -101,6 +104,7 @@ func (h *hub) expelLocked(id byte) {
 			_ = h.st.dev.IpcSet("public_key=" + k + "\nremove=true\n")
 		}
 	}
+	h.st.bind.probeKeys.Delete(id)
 	delete(h.members, id)
 	delete(h.pending, id)
 	for k := range h.pairs {

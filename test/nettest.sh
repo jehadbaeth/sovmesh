@@ -69,6 +69,16 @@ ok = c.recv(100).decode() == h.hexdigest(); s = time.time() - t
 print(f"{n/1e6:.0f} MB in {s:.1f} s, {n*8/1e6/s:.0f} Mbit/s, longest wait {worst:.1f} s, content {'ok' if ok else 'WRONG'}")
 sys.exit(not ok)
 PY
+until_way() { local i; for i in $(seq "$2"); do grep -aq "Using $1" a.log && return 0; sleep 0.1; done; return 1; }
+if in_ a tc qdisc add dev eth0 root netem loss 15% 2>/dev/null && in_ hub tc qdisc add dev eth0 root netem loss 15%; then
+  sleep 12; until_way eth1 200; ok $? "15 % loss on network 1, a goes to network 2: $(grep -ao 'eth0 loses.*' a.log | tail -1)"
+  in_ a ping -c 100 -i 0.02 -W 1 10.77.0.1 | grep -q ' 0% packet loss'; ok $? "no loss to the hub after that"
+  in_ a tc qdisc del dev eth0 root; in_ hub tc qdisc del dev eth0 root; : > a.log
+  in_ a ping -i 0.05 -W 1 10.77.0.1 > cut.out & P=$!
+  sleep 0.5; in_ hub ip link set eth1 down; until_way eth0 80; ok $? "network 2 goes silent: $(grep -ao 'eth1 loses.*' a.log | tail -1)"
+  sleep 1; kill -INT $P; wait $P; echo "      pings during that: $(grep transmitted cut.out)"
+  in_ hub ip link set eth1 up
+else echo "      no netem here, loss test skipped"; fi
 N=50000000; in_ b python3 srv.py $N & sleep 0.5
 r=$(in_ a python3 cli.py $N 0 2>&1 | tail -1; exit ${PIPESTATUS[0]}); ok $? "one TCP connection: $r"
 

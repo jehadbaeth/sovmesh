@@ -30,6 +30,7 @@ import (
 // station is what hub and node have in common: one WireGuard device.
 type station struct {
 	id    byte
+	key   []byte
 	dev   *device.Device
 	net   *netstack.Net // apps, nil when the system's interface is used
 	ctl   *netstack.Net // our own traffic with the hub
@@ -78,7 +79,7 @@ func Interface(name string) (s System) {
 }
 
 func newStation(id byte, key []byte, sys System, port int) (*station, error) {
-	s := &station{id: id, done: make(chan struct{})}
+	s := &station{id: id, key: key, done: make(chan struct{})}
 	var app, ctl tun.Device
 	var err error
 	if sys.Tun != nil {
@@ -164,13 +165,18 @@ func inMesh(ip netip.Addr) bool {
 	return b[0] == 10 && b[1] >= netDirDst && b[1] <= netCtl && b[2] == 0
 }
 
+// usable tells real network interfaces from tunnels and container networks.
+func usable(i net.Interface) bool {
+	return i.Flags&net.FlagUp != 0 && i.Flags&(net.FlagLoopback|net.FlagPointToPoint) == 0 &&
+		!slices.ContainsFunc([]string{"docker", "br-", "veth", "virbr", "tailscale", "wg", "tun", "mesh", "vethernet"}, func(p string) bool { return strings.HasPrefix(strings.ToLower(i.Name), p) })
+}
+
 // localAddrs lists this machine's LAN and global IPv6 addresses. Tunnels and
 // container networks are left out.
 func localAddrs(only string, port uint16) (out []netip.AddrPort) {
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
-		if only != "" && i.Name != only || i.Flags&net.FlagUp == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 ||
-			slices.ContainsFunc([]string{"docker", "br-", "veth", "virbr", "tailscale", "wg", "tun", "mesh", "vethernet"}, func(p string) bool { return strings.HasPrefix(strings.ToLower(i.Name), p) }) {
+		if only != "" && i.Name != only || !usable(i) {
 			continue
 		}
 		as, _ := i.Addrs()
@@ -229,6 +235,10 @@ type node struct {
 	redialNow  bool
 	pingNr     uint64
 	seenAt     string
+
+	probeKey probeKey
+	wayMu    sync.Mutex
+	ways     map[way]*wayStats
 }
 
 func startNode(key []byte, st nodeState, file, iface, tunName, only string, locals func(uint16) []netip.AddrPort) (*node, error) {
@@ -246,7 +256,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if err != nil {
 		return nil, err
 	}
-	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}}
+	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{}}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
 	}
@@ -263,6 +273,11 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if err != nil {
 		return nil, err
 	}
+	if n.probeKey, err = newProbeKey(key, st.HubKey); err != nil {
+		return nil, err
+	}
+	s.bind.onProbe = n.onProbe
+	s.bind.probeKeys.Store(st.ID, n.probeKey)
 	// Everything without a direct path goes to the hub.
 	n.bind.set(HubID, &attempt{now: st.HubAddrs})
 	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
@@ -272,6 +287,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	go n.hubLoop()
 	if iface == "" && sys.Addrs == nil {
 		go n.watchNetwork()
+		go n.waysLoop()
 	}
 	go n.pingLoop()
 	go n.publicLoop()
@@ -323,6 +339,7 @@ func (n *node) watchNetwork() {
 func (n *node) moved() {
 	log.Print("the network has changed, choosing the paths again")
 	n.mu.Lock()
+	n.bind.via.Store(nil)
 	n.bind.set(HubID, &attempt{now: slices.Clone(n.st.HubAddrs), fan: time.Now().Add(fanFor)})
 	for id, p := range n.peers {
 		p.direct, p.active, p.good = false, false, 0
@@ -379,6 +396,7 @@ func (n *node) hubLoop() {
 		}
 		log.Printf("hub not reachable (%v), trying %d known addresses and %d ports", err, len(a.now), len(a.search))
 		n.mu.Unlock()
+		n.bind.via.Store(nil)
 		n.bind.set(HubID, a)
 		hk, _ := keyHex(n.st.HubKey)
 		_ = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nupdate_only=true\nendpoint=%s\n", hk, unknownEndpoint(HubID)))

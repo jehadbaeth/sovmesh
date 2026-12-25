@@ -53,6 +53,10 @@ type pathBind struct {
 	seenAt int
 	// blocked makes a test cut the direct paths to one port.
 	blocked atomic.Pointer[func(netip.AddrPort) bool]
+
+	probeKeys sync.Map // device ID: probeKey
+	onProbe   func(nr [8]byte)
+	via       atomic.Pointer[via] // nil: the system's routing table decides
 }
 
 func newPathBind(p udp.Prepare) *pathBind {
@@ -76,6 +80,12 @@ func (b *pathBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 				if len(p) == 9 && p[0] == openerType {
 					if e, ok := eps[0].(*conn.StdNetEndpoint); ok {
 						b.learn([8]byte(p[1:]), e.AddrPort)
+					}
+					continue
+				}
+				if len(p) == probeSize && p[0] == probeType {
+					if e, ok := eps[0].(*conn.StdNetEndpoint); ok {
+						b.probe(p, e.AddrPort)
 					}
 					continue
 				}
@@ -143,6 +153,14 @@ func (b *pathBind) Send(bufs [][]byte, ep conn.Endpoint) error {
 			}
 			return nil
 		}
+		if v := b.via.Load(); v != nil && slices.Contains(v.hub, netip.AddrPortFrom(a4, e.Port())) {
+			for _, buf := range bufs {
+				if b.SendVia(v.to, buf, v.index) != nil { // the interface may be gone
+					_ = b.SendTo(e.AddrPort, buf)
+				}
+			}
+			return nil
+		}
 		return b.Bind.Send(bufs, ep)
 	}
 	id := a4.As4()[3]
@@ -200,6 +218,14 @@ func (b *pathBind) fanOut(to netip.AddrPort) []netip.AddrPort {
 		return nil
 	}
 	return slices.Clone(a.now)
+}
+
+// choosing tells whether fanOut is at work.
+func (b *pathBind) choosing(id byte) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	a := b.try[id]
+	return a != nil && time.Now().Before(a.fan)
 }
 
 func (b *pathBind) trying(id byte, a *attempt) bool {
