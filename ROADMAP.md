@@ -28,7 +28,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
 | Shortcuts found automatically: the hub looks for web pages on itself | planned |
 | Sending files between devices, also from the share menu | planned |
-| Rename a device or the hub | done on Linux |
+| Rename a device or the hub | done |
 | Home screen widget, and turning on by itself away from home | planned |
 | Wake a sleeping computer (Wake on LAN) through the hub | planned |
 
@@ -46,12 +46,14 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Feature | State |
 |---|---|
 | Add a device by QR code | done |
-| Remove a device | done on the command line and on Linux |
+| Remove a device | done |
 | Add, rename and remove devices from the phone or another computer, if the hub allows it | done |
 | Allow or block incoming connections on a computer | done on the command line for firewalld |
 | Which device may reach which port | planned |
 | Limit a guest to one service and a number of days | idea |
-| Signed packages and updates | planned before a first public release |
+| PIN for adding, renaming and removing from other devices | done |
+| Packages for Debian, Fedora and Arch, signed Android app | done |
+| Notice about a new version inside the app | planned |
 | Independent security review | needed before recommending it to others |
 
 ## Desktop app for Linux and Windows
@@ -72,4 +74,4 @@ Compose Multiplatform. `ui/src` holds what both apps show: models, device list, 
 
 ### State on Linux
 
-Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings, files, a package for each distribution.
+Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings, files.

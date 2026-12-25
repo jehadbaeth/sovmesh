@@ -39,6 +39,8 @@ Decided:
 | `engine/about.go` | Names, systems, status and ping for every UI |
 | `ui/src` | Compose screens that the Android and the desktop app share |
 | `desktop/` | The app for Linux. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
+| `packaging/` | Linux packages, licences, the Android signing key, the version check |
+| `docs/` | Design and security for readers. Keep them true when the code changes |
 | `ROADMAP.md` | Features, their state, and the plan for the desktop app |
 | `test/` | Tests with the real kernel in private namespaces |
 
@@ -97,10 +99,20 @@ The two scripts need no root and do not touch the system. They need unprivileged
 
 For a bug, write the failing test first. Several faults here looked like bad networks and were our own.
 
+## Releases
+
+1. Change the version in `engine/about.go`, `desktop/.../Service.kt` and `android/app/build.gradle.kts` (there also `versionCode`). `packaging/check-version.sh` compares them.
+2. Rehearse: start the workflow "release" by hand. It builds and tests everything, signs the Android app with a throwaway key and publishes nothing.
+3. Push a tag such as `v0.6.0`. The workflow makes a draft, and the owner publishes it.
+
+The Android key belongs to the owner, who makes it with `packaging/new-android-key.sh`. Never ask for it or its password.
+
+The project was called homemesh before 0.6. That name stays in three places on purpose: the key for probes (`ways.go`), reading old `/etc/hosts` blocks, and `desktop/install.sh`.
+
 ## Known limits
 
 - The hub cannot learn its external address if its router does not let it reach itself from inside.
-- When the home IPv4 address is unknown, the hub asks a public STUN server. This should go away.
+- When the home IPv4 address is unknown, the hub asks a public STUN server, unless its owner forbids it (`mesh stun none`).
 - A used code gives a vague message, because the hub no longer talks to its key.
 - Loss is only measured on the ways to the hub, and only on Linux. A direct path between two devices follows the routing table.
 - Android: routing options such as BBR are not available to apps.

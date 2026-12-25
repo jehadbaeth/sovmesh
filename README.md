@@ -1,58 +1,109 @@
 # sovmesh
 
-Connects your own computers and phones into one private, encrypted network. No account, no rented server, nobody in between.
+**Your own devices, your own network.** sovmesh connects your computers and phones into one private, encrypted network, wherever they are. No account, no rented server, nobody in between.
 
-One device at home that is always on is the **hub**. The others find it from anywhere, then connect directly to each other when the networks between them allow it. If they do not, traffic goes through your hub.
+> **Beta.** Linux and Android work and are in daily use by the author. Windows is not ready. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
-> **Early version.** It works on Linux. Android works and is being tested, Windows compiles but is not tested on a real machine yet. Nobody has reviewed the security. The encryption itself is WireGuard.
+<p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
 
-## Linux
+## What it does
+
+- Your phone reaches your home server, your laptop reaches your desktop, from any network.
+- Every device has a name: `http://laptop.mesh`.
+- Devices talk directly to each other whenever the networks between them allow it. The app shows whether they do, and how fast it is.
+- A new device joins with a QR code that works once.
+
+You need one computer at home that is always on, such as a small server or an old laptop. sovmesh calls it the **hub**, or in the app the meeting point.
+
+## How it works
+
+```mermaid
+flowchart LR
+    phone["📱 Phone<br/>on mobile data"]
+    laptop["💻 Laptop<br/>in a café"]
+    subgraph home["Your home"]
+        router["Router"] --- hub["🏠 Hub<br/>always on"]
+    end
+    phone -. "1. where is the laptop?" .-> router
+    laptop -. "1. where is the phone?" .-> router
+    phone <== "2. direct, encrypted" ==> laptop
+```
+
+1. Each device keeps in touch with your hub, which knows where the others are at the moment.
+2. The hub tells two devices to call each other at the same moment. That opens the way through both routers, and from then on they talk directly.
+3. If a network does not allow that, the traffic goes through your hub instead. Slower, but it works.
+
+The encryption is [WireGuard](https://www.wireguard.com). [How it works](docs/HOW-IT-WORKS.md) explains the details.
+
+## Install
+
+Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/releases).
+
+| System | File |
+|---|---|
+| Debian, Ubuntu, Mint | `.deb` |
+| Fedora, openSUSE | `.rpm` |
+| Arch, EndeavourOS, Manjaro | `.pkg.tar.zst`, with `sudo pacman -U FILE` |
+| A server without a screen, also ARM | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` |
+| Android 8 or newer | `.apk` |
+
+1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
+2. **There**, choose “Add a device”. It shows a QR code.
+3. **On your phone**, open sovmesh and scan it. On another computer, paste the code.
+
+`SHA256SUMS` lists the checksums of all files.
+
+### Without a window
 
 ```
-go build ./cmd/mesh
-sudo ./mesh install
-```
-
-### With a window
-
-```
-desktop/build.sh && desktop/install.sh
-```
-
-Then open sovmesh from the application menu. It sets up everything and needs no terminal. Building needs Go and a JDK 17 or newer.
-
-### In a terminal
-
-On the computer that is always on:
-
-```
-sudo mesh init -block FIRST-LAST
-sudo mesh add laptop
-```
-
-`add` prints a code that works once, for 15 minutes. On the laptop:
-
-```
-sudo mesh join CODE
+sudo ./mesh install          # sets up the background service
+sudo mesh init               # on the computer that is always on
+sudo mesh add laptop         # prints a code, works once, for 15 minutes
+sudo mesh join CODE          # on the laptop
 mesh status
 ```
 
-- `mesh install -show` lists what the installer would do, without doing it.
-- `mesh install -allow-incoming` lets your other devices reach the services of this computer. It changes firewalld.
-- `mesh remove NAME` shuts a device out. `mesh uninstall -purge` removes everything.
-- `mesh ping NAME` measures the way to a device and tells whether it is direct.
-- Every device has a name: `http://laptop.mesh`. On Linux these names are kept in `/etc/hosts`, `mesh install -names=false` leaves that file alone. Type `http://` in the browser, or it searches the web for the name.
-- Add devices from your phone or laptop too: allow it once on the hub with `sudo mesh admin phone laptop`, then choose “Add a device” in the app. `-remove` takes the right back.
-- `mesh rename hub homelab` gives the hub, or any device, another name.
-- `mesh help` and `mesh COMMAND -h` explain the rest.
+`mesh help` lists everything else, and `mesh install -show` tells what the installer would do without doing it.
 
-## What the hub needs
+### Adding devices from your phone
 
-- The devices must be able to reach it. IPv6 needs a rule in the router for UDP port 51900 to the hub. IPv4 works behind provider NAT if the router lets answers from any address in.
-- `-block` is the range of external ports your provider gives your home, for example `42100-42225`. It lets devices find the hub again after its port has changed. It is optional.
+The hub has to allow it once, and you choose a PIN that the phone asks for each time:
 
-If the hub does not know its public IPv4 address, for example at the very first start, it asks `stun.cloudflare.com` once. This is the only contact with somebody else's server.
+```
+sudo mesh pin
+sudo mesh admin phone
+```
+
+In the app on the hub, both are in the settings and on the page of the device.
+
+## What your home needs
+
+- **A way in.** The devices must be able to reach the hub. For IPv6, allow UDP port 51900 to it in your router. For IPv4 behind a provider that shares addresses, it works if the router lets answers in from any address. Some routers do not, and then only IPv6 helps.
+- **Optional: the port range** your provider gives your home, for example `mesh init -block 42100-42225`. It helps your devices find the hub again after its port has changed.
+
+## Does it really need nobody else?
+
+Your internet provider, yes. Apart from that there is one exception, and you can turn it off: if the hub cannot find out your home's IPv4 address by itself, mostly at the very first start, it asks a public server, `stun.cloudflare.com`. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
+
+## Limits
+
+- The hub has to be on. While it is off, devices cannot find each other.
+- Every device may reach every other one. There are no rules for single devices or ports yet.
+- Up to 253 devices, one hub.
+- Windows, macOS and iPhone are missing. Windows is next.
+
+The [roadmap](ROADMAP.md) has the rest.
+
+## Where the name comes from
+
+**Sov** is short for *sovereign*: ruling yourself, with nobody above you. **Mesh** is a network in which every device can talk to every other one directly. So a sovmesh is a network that belongs to you alone. You own the devices, you own the keys, and there is no company that could close your account, read along or raise the price.
+
+The command is just `mesh`, because it is shorter to type.
+
+## Build it yourself
+
+`packaging/build.sh` makes the files for Linux and needs Go and a JDK 17 or newer. [AGENTS.md](AGENTS.md) has the map of the code, the tests and what we learned the hard way.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). It builds on [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT) and [gVisor](https://gvisor.dev) (Apache 2.0).
+MIT, see [LICENSE](LICENSE). It builds on [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT), [gVisor](https://gvisor.dev) (Apache 2.0) and others, whose licences come with every release. WireGuard is a registered trademark of Jason A. Donenfeld. This project is not connected to WireGuard.
