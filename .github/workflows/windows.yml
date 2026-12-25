@@ -1,8 +1,6 @@
 # Builds the setup program for Windows and tries it out on a fresh machine.
 name: windows
 on:
-  push:
-    branches: [windows]
   workflow_call:
   workflow_dispatch:
 permissions:

@@ -52,7 +52,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Which device may reach which port | planned |
 | Limit a guest to one service and a number of days | idea |
 | PIN for adding, renaming and removing from other devices | done |
-| Packages for Debian, Fedora and Arch, signed Android app | done |
+| Packages for Debian, Fedora and Arch, setup program for Windows, signed Android app | done |
 | Notice about a new version inside the app | planned |
 | Independent security review | needed before recommending it to others |
 
