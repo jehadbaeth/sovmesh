@@ -1,3 +1,3 @@
 pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }
 dependencyResolutionManagement { repositories { mavenCentral(); google() } }
-rootProject.name = "homemesh-desktop"
+rootProject.name = "sovmesh-desktop"

@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import org.json.JSONObject
 

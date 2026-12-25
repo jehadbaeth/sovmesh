@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh;
+package io.github.jehadbaeth.sovmesh;
 
 import java.util.List;
 import java.util.Map;
@@ -18,7 +18,7 @@ public final class Bus {
     private Bus() {}
 
     /** Lets a second start of the app reach the first one. */
-    @DBusInterfaceName("io.github.jehadbaeth.homemesh.App")
+    @DBusInterfaceName("io.github.jehadbaeth.sovmesh.App")
     public interface App extends DBusInterface {
         void Open();
     }

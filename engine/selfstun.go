@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jehadbaeth/homemesh/udp"
+	"github.com/jehadbaeth/sovmesh/udp"
 )
 
 // helper is a UDP socket behind the same NAT as the tunnel port. It answers

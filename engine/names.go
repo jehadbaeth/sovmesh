@@ -128,8 +128,8 @@ func (d *daemon) publishNames(path string) {
 }
 
 const (
-	hostsBegin = "# homemesh begin, written by the program"
-	hostsEnd   = "# homemesh end"
+	hostsBegin = "# sovmesh begin, written by the program"
+	hostsEnd   = "# sovmesh end"
 )
 
 var hostsLine = regexp.MustCompile(`^10\.77\.0\.[0-9]{1,3}( [a-z0-9][a-z0-9-]{0,30}\.mesh){1,4}$`)
@@ -164,7 +164,8 @@ func ApplyHosts(from, hosts string) error {
 	if err != nil {
 		return err
 	}
-	text := string(old)
+	// The project had another name first. Its block becomes ours.
+	text := strings.NewReplacer("# homemesh begin,", "# sovmesh begin,", "# homemesh end", "# sovmesh end").Replace(string(old))
 	if i := strings.Index(text, hostsBegin); i >= 0 {
 		j := strings.Index(text[i:], hostsEnd)
 		if j < 0 {

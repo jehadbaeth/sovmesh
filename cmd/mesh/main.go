@@ -6,7 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/jehadbaeth/homemesh/engine"
+	"github.com/jehadbaeth/sovmesh/engine"
 	"io"
 	"net"
 	"net/http"
@@ -208,7 +208,7 @@ func command(name string, args []string) {
 		c, err := change(*socket, "/add", n)
 		fail(err)
 		if err := printQR(os.Stdout, c); err == nil {
-			fmt.Printf("On a phone: open homemesh and scan this code.\n\n")
+			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
 		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
 	case "stun":

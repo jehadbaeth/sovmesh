@@ -1,5 +1,7 @@
 /mesh
 /build/
+/dist/
+*.p12
 *.exe
 *.aar
 *.apk
@@ -20,3 +22,4 @@ desktop/build/
 desktop/resources/
 desktop/.kotlin/
 android/.kotlin/
+android/app/src/main/assets/THIRD-PARTY-LICENCES.txt

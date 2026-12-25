@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"os"
@@ -190,4 +191,17 @@ func question(name string) ([]byte, error) {
 	_ = b.StartQuestions()
 	_ = b.Question(dnsmessage.Question{Name: dnsmessage.MustNewName(name), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
 	return b.Finish()
+}
+
+func TestHostsFromFirstName(t *testing.T) {
+	dir := t.TempDir()
+	hosts, from := filepath.Join(dir, "hosts"), filepath.Join(dir, "names")
+	old := "127.0.0.1 localhost\n# homemesh begin, written by the program\n10.77.0.1 hub.mesh\n# homemesh end\n192.0.2.1 other\n"
+	if err := errors.Join(os.WriteFile(hosts, []byte(old), 0o644), os.WriteFile(from, []byte("10.77.0.2 pc.mesh\n"), 0o644), ApplyHosts(from, hosts)); err != nil {
+		t.Fatal(err)
+	}
+	want := "127.0.0.1 localhost\n192.0.2.1 other\n" + hostsBegin + "\n10.77.0.2 pc.mesh\n" + hostsEnd + "\n"
+	if got := string(must(os.ReadFile(hosts))); got != want {
+		t.Errorf("got %q", got)
+	}
 }

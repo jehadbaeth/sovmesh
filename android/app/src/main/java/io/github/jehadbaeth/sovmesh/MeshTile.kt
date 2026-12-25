@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent

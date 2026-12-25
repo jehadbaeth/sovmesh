@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">homemesh</string>
+    <string name="app_name">sovmesh</string>
     <string name="welcome_title">Your devices, together</string>
     <string name="welcome_text">Reach your computers at home from anywhere, as if you were sitting next to them. The connection is encrypted and goes through nobody else\'s server.</string>
     <string name="step1">On a device that is already in your mesh, choose “Add a device”. Or run this on your computer at home:</string>
@@ -12,9 +12,9 @@
     <string name="join">Join</string>
     <string name="cancel">Cancel</string>
     <string name="joining">Connecting to your home…</string>
-    <string name="not_a_code">This is not a complete homemesh code. Please copy the whole code.</string>
+    <string name="not_a_code">This is not a complete sovmesh code. Please copy the whole code.</string>
     <string name="permission_title">One more step</string>
-    <string name="permission_text">Android will ask whether homemesh may set up a VPN. Only traffic between your own devices uses it. Everything else stays as it is.</string>
+    <string name="permission_text">Android will ask whether sovmesh may set up a VPN. Only traffic between your own devices uses it. Everything else stays as it is.</string>
     <string name="ok">Continue</string>
     <string name="permission_denied">Without this permission the phone cannot connect to your devices.</string>
     <string name="on">Connected</string>
@@ -37,12 +37,12 @@
     <string name="rename">Rename</string>
     <string name="remove">Remove this device</string>
     <string name="system">System</string>
-    <string name="version">homemesh version</string>
+    <string name="version">sovmesh version</string>
     <string name="traffic">Traffic since the start</string>
     <string name="traffic_text">%1$s received, %2$s sent</string>
     <string name="copied">Copied</string>
     <string name="always_on">Keep it on all the time</string>
-    <string name="always_on_text">Android starts it with the phone. Tap the gear next to homemesh and choose “Always-on VPN”. Leave “Block connections without VPN” off.</string>
+    <string name="always_on_text">Android starts it with the phone. Tap the gear next to sovmesh and choose “Always-on VPN”. Leave “Block connections without VPN” off.</string>
     <string name="leave">Leave this mesh</string>
     <string name="leave_text">This phone loses access to your devices. To come back, you need a new code.</string>
     <string name="menu">More</string>

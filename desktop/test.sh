@@ -6,10 +6,13 @@ grep -rq "VERSION = \"$("$mesh" version)\"" src/main || { echo "app and mesh hav
 export MESH_TEST_DIR=$(mktemp -d) MESH_TEST_PORT=${MESH_TEST_PORT:-51977} XDG_CONFIG_HOME
 XDG_CONFIG_HOME=$MESH_TEST_DIR/config
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$MESH_TEST_DIR"' EXIT
+# With MESH_TEST_NAMES=1 each service sees its own host name, for pictures.
+declare -A host=([hub]=home-server [a]=laptop [b]=living-room)
 for n in hub a b; do
+  as=(); [ -z "$MESH_TEST_NAMES" ] || as=(unshare -Uru sh -c 'hostname "$0"; exec "$@"' "${host[$n]}")
   mkdir -m 700 "$MESH_TEST_DIR/$n"
   # The service manager would start it again after "leave".
-  (trap 'kill $p' TERM; while :; do "$mesh" run -tun "" -dir "$MESH_TEST_DIR/$n" -socket "$MESH_TEST_DIR/$n.sock" 2>"$MESH_TEST_DIR/$n.log" & p=$!; wait $p; done) &
+  (trap 'kill $p' TERM; while :; do "${as[@]}" "$mesh" run -tun "" -dir "$MESH_TEST_DIR/$n" -socket "$MESH_TEST_DIR/$n.sock" 2>"$MESH_TEST_DIR/$n.log" & p=$!; wait $p; done) &
 done
 # On a desktop bus of its own, or it would talk to the app of the person testing.
 r=0; dbus-run-session -- ./gradlew --no-daemon test --rerun --console=plain -q || r=$?

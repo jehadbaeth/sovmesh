@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -221,7 +221,7 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
                 OutlinedButton({ Local.copy(d.dns) }) { Text("Copy") }
             }
             if (d.os.isNotEmpty()) Fact("System", d.os)
-            if (d.version.isNotEmpty()) Fact("homemesh version", d.version)
+            if (d.version.isNotEmpty()) Fact("sovmesh version", d.version)
             Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
             if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

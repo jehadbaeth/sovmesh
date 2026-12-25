@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -8,7 +8,7 @@ import org.json.JSONObject
 /** What this app keeps for itself, and how it uses the desktop. */
 object Local {
     private val config = File(System.getenv("XDG_CONFIG_HOME") ?: (System.getProperty("user.home") + "/.config"))
-    private val file = File(config, "homemesh/shortcuts.json")
+    private val file = File(config, "sovmesh/shortcuts.json")
 
     private fun all() = try { JSONObject(file.readText()) } catch (e: Exception) { JSONObject() }
 
@@ -23,7 +23,7 @@ object Local {
 
     fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 
-    private val autostart = File(config, "autostart/homemesh.desktop")
+    private val autostart = File(config, "autostart/sovmesh.desktop")
     private val program: String? get() = System.getProperty("jpackage.app-path")
     val canAutostart get() = program != null
     var startsWithDesktop: Boolean
@@ -32,7 +32,7 @@ object Local {
             if (!on) autostart.delete()
             else {
                 autostart.parentFile.mkdirs()
-                autostart.writeText("[Desktop Entry]\nType=Application\nName=homemesh\nExec=\"$program\" --hidden\n")
+                autostart.writeText("[Desktop Entry]\nType=Application\nName=sovmesh\nExec=\"$program\" --hidden\n")
             }
         }
 }

@@ -29,9 +29,9 @@ tasks.test { useJUnitPlatform(); testLogging { showStandardStreams = true } }
 compose.desktop.application {
     // Small: this window needs little, and it stays open in the tray all day.
     jvmArgs("-Xmx192m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xss512k")
-    mainClass = "io.github.jehadbaeth.homemesh.MainKt"
+    mainClass = "io.github.jehadbaeth.sovmesh.MainKt"
     nativeDistributions {
-        packageName = "homemesh"
+        packageName = "sovmesh"
         modules("jdk.security.auth", "jdk.unsupported") // for the desktop bus
         packageVersion = "1.0.0" // some package formats refuse a leading 0
         description = "Connects your own devices"

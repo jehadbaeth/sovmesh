@@ -1,4 +1,4 @@
-module github.com/jehadbaeth/homemesh
+module github.com/jehadbaeth/sovmesh
 
 go 1.26.0
 

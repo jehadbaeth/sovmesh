@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -110,7 +110,7 @@ private fun Code(code: String, ends: Long, copy: (String) -> Unit) {
         Text("This code is too old. Close this and add the device again.")
         return
     }
-    Text("On the new phone, open homemesh and scan it:")
+    Text("On the new phone, open sovmesh and scan it:")
     Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).background(Color.White).semantics { contentDescription = "Code to scan" }) {
         val step = size.width / m.width
         for (y in 0 until m.height) for (x in 0 until m.width)

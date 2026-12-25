@@ -1,0 +1,25 @@
+# Packages for Linux. build.sh fills in the version.
+name: sovmesh
+arch: amd64
+version: ${VERSION}
+maintainer: jehadbaeth <https://github.com/jehadbaeth/sovmesh/issues>
+description: Connects your own computers and phones into one private network
+homepage: https://github.com/jehadbaeth/sovmesh
+license: MIT
+section: net
+contents:
+  - {src: desktop/build/compose/binaries/main/app/sovmesh/, dst: /opt/sovmesh, type: tree}
+  - {src: packaging/sovmesh.desktop, dst: /usr/share/applications/sovmesh.desktop}
+  - {src: desktop/src/main/resources/icon.png, dst: /usr/share/pixmaps/sovmesh.png}
+  - {src: LICENSE, dst: /usr/share/licenses/sovmesh/LICENSE}
+  - {src: dist/THIRD-PARTY-LICENCES.txt, dst: /usr/share/licenses/sovmesh/THIRD-PARTY-LICENCES.txt}
+scripts:
+  postinstall: packaging/after-install.sh
+  preremove: packaging/before-remove.sh
+overrides:
+  deb:
+    depends: [libgl1, libx11-6, libxext6, libxi6, libxrender1, libxtst6, libfontconfig1, pkexec | policykit-1]
+  rpm:
+    depends: ["libGL.so.1()(64bit)", "libX11.so.6()(64bit)", "libXext.so.6()(64bit)", "libXi.so.6()(64bit)", "libXrender.so.1()(64bit)", "libXtst.so.6()(64bit)", "libfontconfig.so.1()(64bit)", polkit]
+  archlinux:
+    depends: [libgl, libx11, libxext, libxi, libxrender, libxtst, fontconfig, polkit]

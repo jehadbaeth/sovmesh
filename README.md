@@ -1,4 +1,4 @@
-# homemesh
+# sovmesh
 
 Connects your own computers and phones into one private, encrypted network. No account, no rented server, nobody in between.
 
@@ -19,7 +19,7 @@ sudo ./mesh install
 desktop/build.sh && desktop/install.sh
 ```
 
-Then open homemesh from the application menu. It sets up everything and needs no terminal. Building needs Go and a JDK 17 or newer.
+Then open sovmesh from the application menu. It sets up everything and needs no terminal. Building needs Go and a JDK 17 or newer.
 
 ### In a terminal
 

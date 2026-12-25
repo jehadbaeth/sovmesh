@@ -37,7 +37,7 @@ func TestPinLock(t *testing.T) {
 		t.Error("the PIN is stored readably")
 	}
 	says(2, "408216", "")
-	says(2, "", "update homemesh")
+	says(2, "", "update sovmesh")
 	for range 3 {
 		says(2, "999111", "wrong PIN")
 	}

@@ -108,7 +108,7 @@ func (d *daemon) checkPin(id byte, pin string) error {
 		return err
 	}
 	if pin == "" {
-		return errors.New("this needs the PIN. If you were not asked for one, please update homemesh on this device")
+		return errors.New("this needs the PIN. If you were not asked for one, please update sovmesh on this device")
 	}
 	wrong := 0
 	p, err := note(func(v *Device) {

@@ -11,7 +11,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jehadbaeth/homemesh/udp"
+	"github.com/jehadbaeth/sovmesh/udp"
 	"golang.org/x/crypto/curve25519"
 )
 
@@ -42,6 +42,7 @@ func newProbeKey(private []byte, public string) (k probeKey, err error) {
 	if err != nil {
 		return k, err
 	}
+	// The first name of this project. Both sides must agree, so it stays.
 	return sha256.Sum256(append([]byte("homemesh probe "), s...)), nil
 }
 

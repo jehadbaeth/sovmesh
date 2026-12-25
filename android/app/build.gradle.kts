@@ -4,16 +4,24 @@ plugins {
 }
 
 android {
-    namespace = "io.github.jehadbaeth.homemesh"
+    namespace = "io.github.jehadbaeth.sovmesh"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.jehadbaeth.homemesh"
+        applicationId = "io.github.jehadbaeth.sovmesh"
         minSdk = 26
         targetSdk = 36
         versionCode = 5
         versionName = "0.6.0"
     }
-    buildTypes { release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
+    // The key stays with the person who publishes, see packaging/new-android-key.sh.
+    val key = System.getenv("ANDROID_KEYSTORE_FILE")
+    if (key != null) signingConfigs.create("release") {
+        storeFile = file(key)
+        storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias = "sovmesh"
+        keyPassword = storePassword
+    }
+    buildTypes { release { signingConfig = signingConfigs.findByName("release"); isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
     sourceSets["main"].kotlin.directories.add("../../ui/src") // shared with the desktop app

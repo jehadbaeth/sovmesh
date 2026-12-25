@@ -1,0 +1,70 @@
+# A tag such as v0.6.0 runs all tests, builds everything and prepares a draft.
+# A person publishes it. Started by hand it is a rehearsal without a release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: {distribution: temurin, java-version: 21}
+      - run: packaging/check-version.sh ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - run: packaging/build.sh
+      - run: packaging/test-packages.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: linux, path: dist/*, if-no-files-found: error}
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: {distribution: temurin, java-version: 21}
+      - run: go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
+      - run: android/build-go.sh
+      - run: mkdir -p android/app/src/main/assets && packaging/licences.sh > android/app/src/main/assets/THIRD-PARTY-LICENCES.txt
+      - name: Build and sign
+        env:
+          KEYSTORE: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_PASSWORD || 'only-a-rehearsal' }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/key.p12
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ -n "$KEYSTORE" ] || { echo "no signing key, run packaging/new-android-key.sh first"; exit 1; }
+            printf %s "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          else
+            keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -alias sovmesh -keyalg RSA -keysize 2048 -validity 2 -dname CN=rehearsal
+          fi
+          (cd android && ./gradlew --console=plain -q assembleRelease)
+          rm "$ANDROID_KEYSTORE_FILE"
+          mkdir dist; cp android/app/build/outputs/apk/release/app-release.apk "dist/sovmesh-$(packaging/check-version.sh)-android.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs dist/*.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: android, path: dist/*, if-no-files-found: error}
+  draft:
+    if: github.ref_type == 'tag'
+    needs: [test, linux, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {path: dist, merge-multiple: true}
+      - run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --prerelease --verify-tag --generate-notes --title "sovmesh $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

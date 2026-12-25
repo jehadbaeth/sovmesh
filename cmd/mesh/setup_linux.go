@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/jehadbaeth/homemesh/engine"
+	"github.com/jehadbaeth/sovmesh/engine"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jehadbaeth/homemesh/udp"
+	"github.com/jehadbaeth/sovmesh/udp"
 	"golang.zx2c4.com/wireguard/conn"
 )
 

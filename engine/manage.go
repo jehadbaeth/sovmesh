@@ -106,7 +106,7 @@ func (n *node) manage(op, text, pin string) (string, error) {
 	b, err := io.ReadAll(io.LimitReader(res.Body, 4<<10))
 	switch {
 	case res.StatusCode == http.StatusNotFound:
-		return "", errors.New("the computer at home needs a newer version of homemesh for this")
+		return "", errors.New("the computer at home needs a newer version of sovmesh for this")
 	case res.StatusCode != http.StatusOK:
 		return "", errors.New(strings.TrimSpace(string(b)))
 	}

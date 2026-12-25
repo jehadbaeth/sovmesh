@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import java.io.File
 import java.io.IOException
@@ -14,7 +14,7 @@ const val VERSION = "0.6.0"
 class ServiceError(message: String) : IOException(message)
 
 /** The background service, reached over its local socket. All calls block. */
-class Service(private val socket: String = System.getenv("HOMEMESH_SOCKET") ?: "/run/mesh/mesh.sock") {
+class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: "/run/mesh/mesh.sock") {
 
     fun status(): Status = parseStatus(ask("GET", "/status"))
     fun ping(to: String): Pong = try {

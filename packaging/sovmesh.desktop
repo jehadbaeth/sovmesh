@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=sovmesh
+Comment=Connects your own devices
+Exec=/opt/sovmesh/bin/sovmesh
+Icon=sovmesh
+Categories=Network;
+StartupWMClass=io-github-jehadbaeth-sovmesh-MainKt

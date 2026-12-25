@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -16,8 +16,8 @@ import org.freedesktop.dbus.types.Variant
 /** One line of the menu. Without a text it is a separating line. */
 data class Entry(val text: String = "", val inside: List<Entry> = emptyList(), val action: (() -> Unit)? = null)
 
-private const val NAME = "io.github.jehadbaeth.homemesh"
-private const val APP = "/io/github/jehadbaeth/homemesh"
+private const val NAME = "io.github.jehadbaeth.sovmesh"
+private const val APP = "/io/github/jehadbaeth/sovmesh"
 private const val ITEM = "/StatusNotifierItem"
 private const val MENU = "/MenuBar"
 private const val WATCHER = "org.kde.StatusNotifierWatcher"
@@ -27,7 +27,7 @@ private const val WATCHER = "org.kde.StatusNotifierWatcher"
  * the app runs only once. Java's own tray icon gets no clicks on KDE.
  */
 class Desktop private constructor(private val bus: DBusConnection, private val open: () -> Unit) {
-    @Volatile private var tip = "homemesh"
+    @Volatile private var tip = "sovmesh"
     @Volatile private var entries = listOf<Entry>()
     @Volatile private var nodes = mapOf<Int, Entry>()
     @Volatile private var revision = 1L
@@ -53,9 +53,9 @@ class Desktop private constructor(private val bus: DBusConnection, private val o
         private val pictures = Variant(listOf(22, 32, 48, 64).map(::picture), "a(iiay)")
         override fun getObjectPath() = ITEM
         override fun all() = mapOf(
-            "Category" to Variant("ApplicationStatus"), "Id" to Variant("homemesh"), "Title" to Variant("homemesh"),
+            "Category" to Variant("ApplicationStatus"), "Id" to Variant("sovmesh"), "Title" to Variant("sovmesh"),
             "Status" to Variant("Active"), "IconName" to Variant(""), "IconPixmap" to pictures,
-            "ToolTip" to Variant(Bus.ToolTip("", listOf(), "homemesh", tip), "(sa(iiay)ss)"),
+            "ToolTip" to Variant(Bus.ToolTip("", listOf(), "sovmesh", tip), "(sa(iiay)ss)"),
             "ItemIsMenu" to Variant(false), "Menu" to Variant(DBusPath(MENU)),
         )
         override fun Activate(x: Int, y: Int) = open()

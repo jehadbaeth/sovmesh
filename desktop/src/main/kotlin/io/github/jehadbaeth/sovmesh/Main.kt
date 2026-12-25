@@ -1,4 +1,4 @@
-package io.github.jehadbaeth.homemesh
+package io.github.jehadbaeth.sovmesh
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
@@ -71,7 +71,7 @@ fun main(args: Array<String>) {
         SideEffect { desktop?.show(title, trayMenu(app, s, title, { wanted.update { it + 1 } }, ::exitApplication)) }
         Window(
             onCloseRequest = { if (desktop?.hasTray == true) visible = false else exitApplication() },
-            visible = visible, title = "homemesh", icon = painterResource("icon.png"), state = state,
+            visible = visible, title = "sovmesh", icon = painterResource("icon.png"), state = state,
         ) {
             SideEffect { frame = window }
             Theme { App(app) }
@@ -86,7 +86,7 @@ private fun end() = Runtime.getRuntime().halt(0)
 
 private fun trayMenu(app: AppState, s: Status?, title: String, open: () -> Unit, exit: () -> Unit) = buildList {
     add(Entry(title))
-    add(Entry("Open homemesh", action = open))
+    add(Entry("Open sovmesh", action = open))
     if (s != null && !s.isHub && s.mayChange && s.address.isNotEmpty())
         add(Entry(if (s.running) "Turn off" else "Turn on") { app.run { turn(!s.running) } })
     if (s != null && s.running && s.devices.isNotEmpty())
