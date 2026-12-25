@@ -32,6 +32,7 @@
     <string name="copy">Copy</string>
     <string name="share">Share</string>
     <string name="mesh_name">Name in the mesh</string>
+    <string name="fixed_dns">Works on this phone only if Private DNS is set to Automatic in the system settings.</string>
     <string name="system">System</string>
     <string name="version">homemesh version</string>
     <string name="traffic">Traffic since the start</string>

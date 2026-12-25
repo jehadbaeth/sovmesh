@@ -76,7 +76,7 @@ fun DeviceRow(d: Device, running: Boolean, role: String? = null, selected: Boole
         Dot(if (on) Green else MaterialTheme.colorScheme.outline)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(d.title.ifEmpty { T.HOME }, style = MaterialTheme.typography.bodyLarge)
-            val what = listOfNotNull(role ?: if (d.hub) T.HOME else null, d.os.ifEmpty { null }).joinToString("  ·  ")
+            val what = listOfNotNull(role ?: if (d.hub) T.HOME else null, d.dns.ifEmpty { null }, d.os.ifEmpty { null }).joinToString("  ·  ")
             if (what.isNotEmpty()) Text(what, style = MaterialTheme.typography.bodySmall)
             Text(d.address + if (role != null || !running) "" else "  ·  " + stateText(d), style = MaterialTheme.typography.bodySmall)
         }

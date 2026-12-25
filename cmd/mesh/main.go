@@ -34,6 +34,7 @@ On the computer that is always on:
   sudo mesh init            make it the hub, the meeting point of all devices
   sudo mesh add NAME        get a one-time code for a new device
   sudo mesh remove NAME     shut a device out
+  sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
 
 On every other device:
   sudo mesh join CODE       join with the code
@@ -168,6 +169,16 @@ func command(name string, args []string) {
 		_, err := ask(*socket, "POST", "/remove", n)
 		fail(err)
 		fmt.Println(n + " can no longer connect.")
+	case "rename":
+		_ = f.Parse(args)
+		if f.NArg() != 2 {
+			fail(errors.New("please give both names: mesh rename OLD NEW"))
+		}
+		_, err := ask(*socket, "POST", "/rename", f.Arg(0)+" "+f.Arg(1))
+		fail(err)
+		fmt.Println("It can be reached as " + f.Arg(1) + ".mesh now.")
+	case "apply-names": // called by the system as root, see setup_linux.go
+		fail(engine.ApplyHosts("/run/mesh/hosts", "/etc/hosts"))
 	case "join":
 		_, err := ask(*socket, "POST", "/join", one("the code"))
 		fail(err)
@@ -184,11 +195,12 @@ func command(name string, args []string) {
 		fmt.Println("This computer has left the mesh. Also run on the hub: sudo mesh remove NAME")
 	case "install", "uninstall":
 		manager := f.String("manager", "", "install: this user may manage the mesh without sudo")
+		names := f.Bool("names", true, "write names such as laptop.mesh to /etc/hosts")
 		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld)")
 		purge := f.Bool("purge", false, "uninstall: delete keys and settings too")
 		show := f.Bool("show", false, "only show what would be done")
 		_ = f.Parse(args)
-		fail(setup(name == "install", *in, *purge, *show))
+		fail(setup(name == "install", *in, *purge, *show, *names))
 		if name == "install" && *manager != "" && !*show {
 			u, err := user.Lookup(*manager)
 			fail(err)

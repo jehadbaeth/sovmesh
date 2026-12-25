@@ -194,6 +194,7 @@ private fun Mesh(app: AppState, s: Status) {
 @Composable
 private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
     var removing by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Dot(if (s.running && d.reachable) Green else MaterialTheme.colorScheme.outline)
         Column(Modifier.padding(start = 14.dp)) {
@@ -209,13 +210,18 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
                 SelectionContainer(Modifier.weight(1f)) { Fact("Address", d.address) }
                 OutlinedButton({ Local.copy(d.address) }) { Text("Copy") }
             }
-            if (!d.hub) Fact("Name in the mesh", d.name)
+            if (d.dns.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                SelectionContainer(Modifier.weight(1f)) { Fact("Name", d.dns) }
+                if (s.isHub && d.waiting == 0L) TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
+                OutlinedButton({ Local.copy(d.dns) }) { Text("Copy") }
+            }
             if (d.os.isNotEmpty()) Fact("System", d.os)
             if (d.version.isNotEmpty()) Fact("homemesh version", d.version)
             Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
         }
     }
     if (s.isHub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
+    if (renaming) Rename(app, d.name) { renaming = false }
     if (removing) Confirm("Remove ${d.title}?", "It loses access to all your devices at once. To come back, it needs a new code.", "Remove", { removing = false }) {
         app.run(done = gone) { remove(d.name) }
     }
@@ -227,9 +233,23 @@ private fun Confirm(title: String, text: String, yes: String, close: () -> Unit,
     confirmButton = { Button({ close(); action() }) { Text(yes) } }, dismissButton = { TextButton(close) { Text("Cancel") } },
 )
 
+private val goodName = Regex("[a-z0-9][a-z0-9-]{0,30}")
+
+@Composable
+private fun Rename(app: AppState, old: String, close: () -> Unit) {
+    var name by remember { mutableStateOf(old) }
+    AlertDialog(
+        onDismissRequest = close, title = { Text("Rename") },
+        text = { OutlinedTextField(name, { name = it.lowercase().replace(' ', '-') }, singleLine = true, label = { Text("New name") }, suffix = { Text(".mesh") }) },
+        confirmButton = { Button({ close(); app.run { rename(old, name) } }, enabled = goodName.matches(name) && name != old) { Text("Save") } },
+        dismissButton = { TextButton(close) { Text("Cancel") } },
+    )
+}
+
 @Composable
 private fun Settings(app: AppState, s: Status) {
     var leaving by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf(Local.startsWithDesktop) }
     Title("Settings")
     Card(Modifier.fillMaxWidth()) {
@@ -241,11 +261,16 @@ private fun Settings(app: AppState, s: Status) {
                 }
                 Switch(start, { Local.startsWithDesktop = it; start = it }, enabled = Local.canAutostart)
             }
+            if (s.isHub) Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Fact("Name of this computer", s.name + ".mesh") }
+                TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
+            }
             Fact("Version of the service", s.me.version)
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)
         }
     }
     TextButton({ leaving = true }, enabled = s.mayChange) { Text("Leave this mesh", color = MaterialTheme.colorScheme.error) }
+    if (renaming) Rename(app, s.name) { renaming = false }
     if (leaving) Confirm(
         "Leave this mesh?",
         if (s.isHub) "This computer is the meeting point. All your devices lose their connection and have to be added again." else "This computer loses access to your devices. To come back, it needs a new code.",
@@ -257,7 +282,7 @@ private fun Settings(app: AppState, s: Status) {
 private fun AddDevice(app: AppState, s: Status, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var code by remember { mutableStateOf<String?>(null) }
-    val good = Regex("[a-z0-9][a-z0-9-]{0,30}")
+    val good = goodName
     val d = s.devices.find { it.name == name }
     AlertDialog(
         onDismissRequest = close,

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -16,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // About is what a device tells the others about itself.
 type About struct {
@@ -61,6 +62,7 @@ func (a About) clean() About {
 type DeviceStatus struct {
 	Name     string `json:"name"`
 	Address  string `json:"address"`
+	DNS      string `json:"dns,omitempty"` // such as laptop.mesh
 	State    string `json:"state"`
 	Hub      bool   `json:"hub,omitempty"`
 	Waiting  int64  `json:"waiting,omitempty"`   // its code has not been used and ends then, Unix seconds
@@ -76,7 +78,8 @@ type Status struct {
 	Address   string         `json:"address,omitempty"`
 	HubOK     bool           `json:"hub_ok"`
 	Me        About          `json:"me"`
-	Hub       *DeviceStatus  `json:"hub,omitempty"` // on a device
+	Name      string         `json:"name,omitempty"` // of this device in the mesh
+	Hub       *DeviceStatus  `json:"hub,omitempty"`  // on a device
 	Devices   []DeviceStatus `json:"devices"`
 	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
 	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
@@ -105,10 +108,11 @@ func (d *daemon) status() Status {
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
+		s.Name = cmp.Or(c.Name, "hub")
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		for _, v := range c.Devices {
-			x := DeviceStatus{Name: v.Name, Address: MeshIP(v.ID).String(), State: "offline", About: v.About}
+			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About}
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
 				x.State = "online"
 			} else if !v.Until.IsZero() {
@@ -124,13 +128,15 @@ func (d *daemon) status() Status {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
-		s.Hub = &DeviceStatus{Name: "hub", Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
+		s.Name = n.st.Name
+		hub := cmp.Or(n.st.HubName, "hub")
+		s.Hub = &DeviceStatus{Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
 			s.Hub.State = "online"
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
-			x := DeviceStatus{Name: p.info.Name, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, About: p.info.About}
+			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, About: p.info.About}
 			if p.direct {
 				x.State, x.RTTms = "direct", p.rtt.Milliseconds()
 			} else if p.info.Online {
@@ -216,6 +222,7 @@ func (d *daemon) find(what string) (byte, *station, error) {
 	if h == nil && n == nil {
 		return 0, nil, errors.New("this device is not connected to a mesh")
 	}
+	what = strings.TrimSuffix(what, nameSuffix)
 	a, err := netip.ParseAddr(what)
 	ip := err == nil && a.Is4()
 	match := func(id byte, name string) bool { return name == what || ip && a == MeshIP(id) }
@@ -236,7 +243,7 @@ func (d *daemon) find(what string) (byte, *station, error) {
 			return id, n.station, nil
 		}
 	}
-	if match(HubID, "hub") || what != "" && what == n.st.HubAbout.Host {
+	if match(HubID, "hub") || match(HubID, n.st.HubName) || what != "" && what == n.st.HubAbout.Host {
 		return HubID, n.station, nil
 	}
 	return 0, nil, fmt.Errorf("there is no device called %s", what)

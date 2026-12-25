@@ -41,6 +41,8 @@ mesh status
 - `mesh install -allow-incoming` lets your other devices reach the services of this computer. It changes firewalld.
 - `mesh remove NAME` shuts a device out. `mesh uninstall -purge` removes everything.
 - `mesh ping NAME` measures the way to a device and tells whether it is direct.
+- Every device has a name: `http://laptop.mesh`. On Linux these names are kept in `/etc/hosts`, `mesh install -names=false` leaves that file alone. Type `http://` in the browser, or it searches the web for the name.
+- `mesh rename hub homelab` gives the hub, or any device, another name.
 - `mesh help` and `mesh COMMAND -h` explain the rest.
 
 ## What the hub needs

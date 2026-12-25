@@ -72,7 +72,7 @@ internal fun DeviceScreen(d: Device, running: Boolean, back: () -> Unit) {
                         context.startActivity(Intent.createChooser(send, null))
                     }) { Text(stringResource(R.string.share)) }
                 }
-                if (!d.hub) Fact(stringResource(R.string.mesh_name), d.name)
+                if (d.dns.isNotEmpty()) Fact(stringResource(R.string.mesh_name), d.dns + if (Engine.fixedDns(context)) "\n" + stringResource(R.string.fixed_dns) else "")
                 if (d.os.isNotEmpty()) Fact(stringResource(R.string.system), d.os)
                 if (d.version.isNotEmpty()) Fact(stringResource(R.string.version), d.version)
                 Fact(stringResource(R.string.traffic), stringResource(R.string.traffic_text, size(d.received), size(d.sent)))

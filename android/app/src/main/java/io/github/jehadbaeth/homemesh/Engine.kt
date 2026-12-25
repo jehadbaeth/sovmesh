@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
+import java.net.Inet6Address
 import mobile.Mesh
 import mobile.Mobile
 import mobile.Phone
@@ -21,10 +22,11 @@ object Engine {
         val app = context.applicationContext
         val dir = app.noBackupFilesDir.resolve("mesh").apply { mkdirs() }
         Mobile.new_(dir.path, object : Phone {
-            override fun openTun(address: String, prefix: Long, mtu: Long): Long =
-                (service?.open(address, prefix.toInt(), mtu.toInt()) ?: -1).toLong()
+            override fun openTun(address: String, prefix: Long, mtu: Long, dns: String): Long =
+                (service?.open(address, prefix.toInt(), mtu.toInt(), dns) ?: -1).toLong()
             override fun protect(fd: Long): Boolean = service?.protect(fd.toInt()) ?: false
             override fun addresses(): String = addresses(app)
+            override fun servers(): String = servers(app)
             override fun name(): String = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
             override fun system(): String = "Android " + Build.VERSION.RELEASE
         }).also { mesh = it }
@@ -57,6 +59,21 @@ object Engine {
                     else -> 1
                 }
             }?.first
+    }
+
+    /** A person has chosen one fixed private DNS server. Android would then not ask ours. */
+    fun fixedDns(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 28) return false
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        return best(context)?.let { cm.getLinkProperties(it) }?.privateDnsServerName != null
+    }
+
+    fun servers(context: Context): String {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        return best(context)?.let { cm.getLinkProperties(it) }?.dnsServers?.mapNotNull { a ->
+            val ip = a.hostAddress?.substringBefore('%')
+            if (a is Inet6Address && a.isLinkLocalAddress) "$ip%${a.scopeId}" else ip
+        }?.joinToString(" ") ?: ""
     }
 
     fun addresses(context: Context): String {

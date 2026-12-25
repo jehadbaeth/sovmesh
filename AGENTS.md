@@ -27,6 +27,8 @@ Decided:
 | `engine/node.go` | A device: contact with the hub, races, checks, network changes |
 | `engine/ways.go` | A computer with several network cards: probes every way to the hub and leaves a bad one |
 | `engine/idle.go` | What an unused phone does not send |
+| `engine/names.go` | Names such as `laptop.mesh`, and the root helper that writes them to `/etc/hosts` |
+| `engine/dns.go` | On phones: answers `.mesh` names and passes all other questions on |
 | `engine/selfstun.go` | How the hub learns and keeps its own external port |
 | `engine/daemon.go` | The background service and its local socket, which every UI uses |
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
@@ -67,6 +69,8 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - When testing with a phone hotspot, compare the external address first. The phone may share its home Wi-Fi instead of mobile data.
 - A gVisor connection needs RACK turned off (`netstack.go`), or it crawls after a burst of losses.
 
+- The built-in stack holds a lock while it waits for us to take a packet. Whoever reads from it must go on until it is closed, or closing hangs.
+- On Android a VPN with a DNS server gets all questions of the phone, not only ours.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 
 ## Lock order

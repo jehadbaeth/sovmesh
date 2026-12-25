@@ -69,6 +69,9 @@ type System struct {
 	// Addrs lists our LAN and IPv6 addresses. Set it where programs may not read
 	// them. Then the system also has to report network changes.
 	Addrs func(port uint16) []netip.AddrPort
+	// DNS lists the name servers of the network in use. Set it where the system
+	// sends us all its questions, see dns.go.
+	DNS func() []netip.AddrPort
 	// Saving is for devices with a battery, see idle.go.
 	Saving bool
 	// About describes this device to the others. Set it where the usual
@@ -210,6 +213,8 @@ type nodeState struct {
 	BlockFrom uint16 `json:"block_from,omitempty"`
 	BlockTo   uint16 `json:"block_to,omitempty"`
 	HubAbout  About  `json:"hub_about,omitzero"`
+	HubName   string `json:"hub_name,omitempty"`
+	Name      string `json:"name,omitempty"` // of this device in the mesh
 }
 
 type peerPath struct {
@@ -307,6 +312,15 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
 		hk, unknownEndpoint(HubID), netMesh, ctlIP(HubID), n.keepalive())); err != nil {
 		return nil, err
+	}
+	if sys.DNS != nil {
+		d, err := newNameServer(n.names, sys)
+		if err != nil {
+			s.stop()
+			return nil, err
+		}
+		s.route.dns.Store(d)
+		go s.route.toPhone(d.tun)
 	}
 	go n.hubLoop()
 	if iface == "" && sys.Addrs == nil {
@@ -524,7 +538,8 @@ func (n *node) syncOnce(c *http.Client) error {
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
 	}
-	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout {
+	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout || r.HubName != n.st.HubName || r.Name != n.st.Name {
+		n.st.HubName, n.st.Name = r.HubName, r.Name
 		n.st.HubAbout = r.Hub.clean()
 		n.st.HubAddrs, n.st.BlockFrom, n.st.BlockTo = r.HubAddrs, r.Block[0], r.Block[1]
 		n.save()

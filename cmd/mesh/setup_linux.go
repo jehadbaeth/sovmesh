@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/jehadbaeth/homemesh/engine"
 )
 
 const (
@@ -61,7 +63,51 @@ UMask=0077
 WantedBy=multi-user.target
 `
 
-func setup(install, incoming, purge, show bool) error {
+// The names go through a second, short program run, because the service itself
+// may not write to /etc. It runs only when they have changed.
+const (
+	namesUnit = "/etc/systemd/system/mesh-names.service"
+	namesPath = "/etc/systemd/system/mesh-names.path"
+)
+
+const namesUnitText = unitMark + `
+[Unit]
+Description=Names of your own devices for /etc/hosts
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=` + program + ` apply-names
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/hosts
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=none
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+`
+
+const namesPathText = unitMark + `
+[Unit]
+Description=Watches for new names of your own devices
+
+[Path]
+PathChanged=/run/mesh/hosts
+
+[Install]
+WantedBy=multi-user.target
+`
+
+func setup(install, incoming, purge, show, names bool) error {
 	if !show && os.Geteuid() != 0 {
 		return errors.New("this needs root, please use sudo. To see what it does, add -show")
 	}
@@ -75,6 +121,28 @@ func setup(install, incoming, purge, show bool) error {
 		}
 		return nil
 	}
+	write := func(path, text string) error {
+		fmt.Println("  write " + path)
+		if show {
+			return nil
+		}
+		return os.WriteFile(path, []byte(text), 0o644)
+	}
+	removeNames := func() error {
+		if _, err := os.Stat(namesPath); err != nil {
+			return nil
+		}
+		if err := run("systemctl", "disable", "--now", "mesh-names.path"); err != nil {
+			return err
+		}
+		fmt.Println("  remove the names from /etc/hosts")
+		if !show {
+			if err := engine.ApplyHosts("", "/etc/hosts"); err != nil {
+				return err
+			}
+		}
+		return run("rm", "-f", namesPath, namesUnit)
+	}
 	firewall := exec.Command("firewall-cmd", "--state").Run() == nil
 	old, err := os.ReadFile(unitFile)
 	ours := err == nil && strings.HasPrefix(string(old), unitMark)
@@ -86,6 +154,9 @@ func setup(install, incoming, purge, show bool) error {
 			return errors.New("the service is not installed")
 		}
 		if err := run("systemctl", "disable", "--now", "mesh.service"); err != nil {
+			return err
+		}
+		if err := removeNames(); err != nil {
 			return err
 		}
 		if firewall {
@@ -125,14 +196,25 @@ func setup(install, incoming, purge, show bool) error {
 			return err
 		}
 	}
-	fmt.Println("  write " + unitFile)
-	if !show {
-		if err := os.WriteFile(unitFile, []byte(unit), 0o644); err != nil {
+	if err := write(unitFile, unit); err != nil {
+		return err
+	}
+	steps := [][]string{}
+	if names {
+		if err := errors.Join(write(namesUnit, namesUnitText), write(namesPath, namesPathText)); err != nil {
 			return err
 		}
+		// Before the service, which writes the names as it starts.
+		steps = append(steps, []string{"systemctl", "enable", "--now", "mesh-names.path"})
+	} else if err := removeNames(); err != nil {
+		return err
 	}
-	for _, a := range [][]string{{"daemon-reload"}, {"enable", "mesh.service"}, {"restart", "mesh.service"}} {
-		if err := run(append([]string{"systemctl"}, a...)...); err != nil {
+	if err := run("systemctl", "daemon-reload"); err != nil {
+		return err
+	}
+	steps = append(steps, []string{"systemctl", "enable", "mesh.service"}, []string{"systemctl", "restart", "mesh.service"})
+	for _, a := range steps {
+		if err := run(a...); err != nil {
 			return err
 		}
 	}

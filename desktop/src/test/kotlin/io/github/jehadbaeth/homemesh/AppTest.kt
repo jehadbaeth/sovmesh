@@ -78,7 +78,11 @@ class AppTest {
         show("hub", dark = true) {
             until("tablet".let { "10.77.0.3" })
             onNodeWithText("10.77.0.3", substring = true).performClick()
-            onNodeWithText("Measure").performClick()
+            onNodeWithText("Rename").performScrollTo().performClick()
+            onNodeWithText("New name").performTextReplacement("my-tablet")
+            onNodeWithText("Save").performClick()
+            until("my-tablet.mesh")
+            onNodeWithText("Measure").performScrollTo().performClick()
             until("of 3", 10); shot("hub-dark")
             onNodeWithText("Remove this device").performScrollTo().performClick()
             onNodeWithText("Remove").performClick()

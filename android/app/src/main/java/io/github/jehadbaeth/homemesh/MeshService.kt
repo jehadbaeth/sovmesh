@@ -67,13 +67,15 @@ class MeshService : VpnService() {
         return START_STICKY
     }
 
-    fun open(address: String, prefix: Int, mtu: Int): Int {
+    fun open(address: String, prefix: Int, mtu: Int, dns: String): Int {
         val b = Builder().setSession(getString(R.string.app_name)).addAddress(address, prefix)
             .addRoute(address.substringBeforeLast('.') + ".0", prefix).setMtu(mtu)
             // Without this Android blocks all IPv6 traffic of the phone.
             .allowFamily(OsConstants.AF_INET6)
             .setConfigureIntent(screen())
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
+        // From here on the phone asks us for all names, see dns.go in the engine.
+        if (!Engine.fixedDns(this) && Engine.servers(this).isNotEmpty()) b.addDnsServer(dns).addRoute(dns, 32).addSearchDomain("mesh")
         return b.establish()?.detachFd() ?: -1
     }
 

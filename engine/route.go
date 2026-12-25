@@ -44,6 +44,7 @@ func inNet(b []byte, n byte) bool { return b[0] == 10 && b[1] == n && b[2] == 0 
 type router struct {
 	tun.Device
 	ctl    tun.Device
+	dns    atomic.Pointer[nameServer] // only on phones
 	me     byte
 	direct [256]atomic.Bool
 	onPing func(from byte) // the direct path delivers packets to us
@@ -82,6 +83,10 @@ func (r *router) pump(from tun.Device, network byte) {
 			return
 		}
 		p := append([]byte(nil), bufs[0][:sizes[0]]...)
+		if d := r.dns.Load(); d != nil && network == netMesh && len(p) >= 20 && p[0]>>4 == 4 && [4]byte(p[16:20]) == NameServer.As4() {
+			_, _ = d.tun.Write([][]byte{p}, 0)
+			continue
+		}
 		if len(p) < 20 || p[0]>>4 != 4 || !inNet(p[12:], network) || p[15] != r.me || !inNet(p[16:], network) || p[19] == r.me {
 			continue
 		}
@@ -230,6 +235,12 @@ func (r *router) sendCheck(to, kind byte, id uint64, direct bool) {
 }
 
 func (r *router) Close() error {
-	r.closed.Do(func() { close(r.done); _ = r.ctl.Close() })
+	r.closed.Do(func() {
+		close(r.done)
+		if d := r.dns.Load(); d != nil {
+			_ = d.tun.Close()
+		}
+		_ = r.ctl.Close()
+	})
 	return r.Device.Close()
 }

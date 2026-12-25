@@ -31,6 +31,11 @@ mesh a ping -c 3 -i 0.2s phone > ping.out; ok $? "mesh ping: $(tail -1 ping.out)
 mesh a ping -c 2 -i 0.2s hub >/dev/null && mesh hub ping -c 2 -i 0.2s laptop | grep -q " direct "; ok $? "ping to and from the hub"
 mesh a ping -c 1 nobody 2>&1 | grep -q 'no device called'; ok $? "ping to an unknown name"
 mesh a status -json | python3 -c 'import json,sys; s=json.load(sys.stdin); d=s["devices"][0]; sys.exit(not (d["host"] and d["os"] and d["version"] and s["hub"]["os"]))'; ok $? "devices know each other's system"
+mesh hub rename hub homelab >/dev/null && mesh hub rename phone mobile >/dev/null; ok $? "renamed the hub and a device"
+for _ in {1..40}; do grep -q 'mobile.mesh' hosts 2>/dev/null && break; sleep 0.1; done
+until_ a mobile direct; mesh a ping -c 1 homelab >/dev/null && mesh a ping -c 1 mobile.mesh >/dev/null; ok $? "ping by the new names, the direct path has stayed"
+mesh hub rename mobile laptop 2>&1 | grep -q taken && mesh hub rename mobile phone >/dev/null; ok $? "a taken name is refused"
+until_ a phone direct
 mesh a off; sleep 0.5; ! reach a 10.77.0.1; ok $? "switched off"
 stop a; start a; mesh a status | grep -q 'switched off'; ok $? "still off after a restart"
 mesh a join $CB 2>&1 | grep -q 'already belongs'; ok $? "and cannot join a second mesh"

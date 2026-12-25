@@ -25,10 +25,10 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Shortcuts to web pages on a device | done on Android and Linux |
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
-| Names instead of addresses, such as `http://homelab.mesh:3010` | next. Needs a small DNS server in the engine, used for `.mesh` only |
+| Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
 | Shortcuts found automatically: the hub looks for web pages on itself | planned |
 | Sending files between devices, also from the share menu | planned |
-| Rename a device | planned |
+| Rename a device or the hub | done on Linux |
 | Home screen widget, and turning on by itself away from home | planned |
 | Wake a sleeping computer (Wake on LAN) through the hub | planned |
 

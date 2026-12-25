@@ -19,12 +19,15 @@ import (
 type Phone interface {
 	// OpenTun opens the VPN interface with this address and returns its file
 	// descriptor, which then belongs to the engine. Negative means failure.
-	OpenTun(address string, prefix, mtu int) int
+	// dns is the server for all names, unless Servers is empty.
+	OpenTun(address string, prefix, mtu int, dns string) int
 	// Protect keeps a socket out of every VPN.
 	Protect(fd int) bool
 	// Addresses returns the phone's own IP addresses, separated by spaces.
 	// Android does not let programs read them directly.
 	Addresses() string
+	// Servers returns the DNS servers of the network in use, separated by spaces.
+	Servers() string
 	// Name and System are for people, such as "Galaxy S20" and "Android 13".
 	Name() string
 	System() string
@@ -39,7 +42,7 @@ func New(dir string, p Phone) *Mesh {
 			return engine.About{Host: p.Name(), OS: p.System(), Kind: "android", Version: engine.Version}
 		},
 		Tun: func(id byte) (tun.Device, error) {
-			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU)
+			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU, engine.NameServer.String())
 			if fd < 0 {
 				return nil, errors.New("Android did not open the VPN interface")
 			}
@@ -48,6 +51,14 @@ func New(dir string, p Phone) *Mesh {
 		Prepare: func(fd uintptr) error {
 			p.Protect(int(fd)) // fails while no VPN runs, which is harmless then
 			return nil
+		},
+		DNS: func() (out []netip.AddrPort) {
+			for _, s := range strings.Fields(p.Servers()) {
+				if a, err := netip.ParseAddr(s); err == nil {
+					out = append(out, netip.AddrPortFrom(a, 53))
+				}
+			}
+			return
 		},
 		Addrs: func(port uint16) (out []netip.AddrPort) {
 			for _, s := range strings.Fields(p.Addresses()) {
