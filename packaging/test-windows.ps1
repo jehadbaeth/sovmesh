@@ -8,7 +8,7 @@ $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 $script:bad = 0
 function Check($text, [scriptblock]$what, $seconds = 10) {
   $end = (Get-Date).AddSeconds($seconds)
-  do { $r = try { & $what } catch { $_ | Out-String; $false }; if ($r -and $r[-1] -ne $false -and $r -ne $false) { "ok    $text"; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end)
+  do { $r = try { & $what 2>$null } catch { $_ | Out-String; $false }; if ($r -and $r[-1] -ne $false -and $r -ne $false) { "ok    $text"; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end)
   "FAIL  $text"; $script:bad++
 }
 function Setup { $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="incoming,path" /LOG=setup.log' -Wait -PassThru; $p.ExitCode }
@@ -25,14 +25,15 @@ Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.
 
 # A second device on the same machine, without an interface of its own.
 $d = "$env:TEMP\m2"; New-Item -ItemType Directory $d -Force | Out-Null
-$second = Start-Process $mesh "run -tun `"`" -dir $d -socket $d\s" -PassThru -WindowStyle Hidden -RedirectStandardError "$d\log"
+Copy-Item $mesh "$d\second.exe" # the setup program closes every mesh.exe
+$second = Start-Process "$d\second.exe" "run -tun `"`" -dir $d -socket $d\s" -PassThru -WindowStyle Hidden -RedirectStandardError "$d\log"
 $invite = (& $mesh add laptop | Select-String -Pattern 'mesh1-[A-Za-z0-9_-]+' | ForEach-Object { $_.Matches[0].Value } | Select-Object -First 1)
 Check "a device joins with the code" { (& $mesh join -socket "$d\s" $invite) -match 'Joined' } 40
 Check "the hub sees it" { (& $mesh status) -match 'laptop.*online' } 30
 Check "ping by name inside the mesh" { (& $mesh ping -c 1 laptop) -match ' ms ' } 20
 
 # Somebody without administrator rights.
-$pw = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12); net user guest2 $pw /add | Out-Null
+$pw = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 10); net user guest2 $pw /add # Windows asks a question above 14 letters
 $cred = [pscredential]::new('guest2', (ConvertTo-SecureString $pw -AsPlainText -Force))
 $pub = "$env:PUBLIC\t"; New-Item -ItemType Directory $pub -Force | Out-Null; icacls $pub /grant 'Users:(OI)(CI)M' | Out-Null
 function AsGuest($arguments) {
@@ -61,11 +62,12 @@ $again = Start-Process "$env:ProgramFiles\sovmesh\sovmesh.exe" -PassThru
 Check "a second start ends by itself" { $again.HasExited } 20
 
 # An update over the running version, and a crash.
+$busy = Start-Process $mesh "ping laptop" -PassThru -WindowStyle Hidden # must not stop the update
 $code = Setup
 Check "the update ends well" { $code -eq 0 }
 Check "it is still the hub" { (& $mesh status) -match 'is the hub' } 20
 Check "the device comes back" { (& $mesh status) -match 'laptop.*online' } 60
-Get-Process mesh | Where-Object { $_.Id -ne $second.Id } | Stop-Process -Force
+Get-Process mesh | Stop-Process -Force
 Start-Sleep 1
 Check "Windows starts it again after a crash" { (& $mesh status) -match 'is the hub' } 30
 

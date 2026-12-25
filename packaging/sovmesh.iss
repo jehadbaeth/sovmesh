@@ -80,6 +80,8 @@ var
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im sovmesh.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\net.exe'), 'stop sovmesh', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  { A "mesh ping" in some terminal would lock the file, and then the update fails. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im mesh.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

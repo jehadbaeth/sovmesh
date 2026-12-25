@@ -1,9 +1,11 @@
 #!/bin/bash
 # Prints the licences of everything that the released files contain.
-set -e; cd "$(dirname "$0")/.."
+set -eo pipefail; cd "$(dirname "$0")/.."
 echo "sovmesh contains the following work of others. Our own licence is in LICENSE."
 line() { printf '\n%s\n%s\n' "================================================================" "$1"; }
-for m in $(CGO_ENABLED=0 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}' ./cmd/mesh ./mobile | sort -u); do
+parts="./cmd/mesh ./mobile"; [ "$(go env GOOS)" != windows ] || parts=./cmd/mesh
+modules=$(CGO_ENABLED=0 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}' $parts | sort -u)
+for m in $modules; do
   dir=$(go list -m -f '{{.Dir}}' "$m"); found=
   for f in "$dir"/LICENSE* "$dir"/COPYING* "$dir"/NOTICE*; do
     [ -f "$f" ] || continue
