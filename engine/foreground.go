@@ -43,7 +43,7 @@ func RunHub(key, devices, tunName string, port, lo, hi int) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	holdHub(s, h, key+".external", port, lo, hi)
+	holdHub(s, h, func() string { return DefaultStun }, key+".external", port, lo, hi)
 	if s.net != nil {
 		go s.echo()
 	}

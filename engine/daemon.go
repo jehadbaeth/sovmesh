@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -45,7 +46,8 @@ type hubConfig struct {
 	Port      int      `json:"port"`
 	BlockFrom int      `json:"block_from,omitempty"`
 	BlockTo   int      `json:"block_to,omitempty"`
-	LastID    byte     `json:"last_id"` // numbers are not given out again soon
+	LastID    byte     `json:"last_id"`        // numbers are not given out again soon
+	Stun      string   `json:"stun,omitempty"` // empty: the default server
 	Pin       *pinHash `json:"pin,omitempty"`
 	Devices   []Device `json:"devices"`
 }
@@ -135,7 +137,7 @@ func (d *daemon) startHub() error {
 			return err
 		}
 	}
-	holdHub(s, h, d.file("external"), d.conf.Port, d.conf.BlockFrom, d.conf.BlockTo)
+	holdHub(s, h, d.stun, d.file("external"), d.conf.Port, d.conf.BlockFrom, d.conf.BlockTo)
 	// Last, because a joining device locks the hub first and then us.
 	if err := h.listen(); err != nil {
 		return err
@@ -143,6 +145,28 @@ func (d *daemon) startHub() error {
 	d.hub = h
 	go d.expire()
 	return nil
+}
+
+// stun runs in the background while the hub works.
+func (d *daemon) stun() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return cmp.Or(d.conf.Stun, DefaultStun)
+}
+
+func (d *daemon) setStun(server string) error {
+	server, err := cleanStun(server)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.hub == nil {
+		return errors.New("only the hub asks such a server")
+	}
+	c := d.conf
+	c.Stun = server
+	return d.save(c)
 }
 
 func (d *daemon) startNode(st nodeState) error {
@@ -209,6 +233,7 @@ type InitRequest struct {
 	BlockTo   int      `json:"block_to"`
 	Key       string   `json:"key,omitempty"`      // keep the identity of an older hub
 	External  string   `json:"external,omitempty"` // its last external address
+	Stun      string   `json:"stun,omitempty"`     // server that tells the home's IPv4 address, or none
 	Devices   []Device `json:"devices,omitempty"`
 }
 
@@ -221,6 +246,9 @@ func (d *daemon) becomeHub(q InitRequest) error {
 	if q.Port < 1 || q.Port > 65535 || q.BlockFrom < 0 || q.BlockTo > 65535 || q.BlockFrom > q.BlockTo {
 		return errors.New("bad port")
 	}
+	if q.Stun, err = cleanStun(q.Stun); err != nil {
+		return err
+	}
 	k := newPrivateKey()
 	if q.Key != "" {
 		if k, err = base64.StdEncoding.DecodeString(q.Key); err != nil || len(k) != 32 {
@@ -229,7 +257,7 @@ func (d *daemon) becomeHub(q InitRequest) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	c := hubConfig{Port: q.Port, BlockFrom: q.BlockFrom, BlockTo: q.BlockTo, LastID: HubID, Devices: q.Devices}
+	c := hubConfig{Port: q.Port, BlockFrom: q.BlockFrom, BlockTo: q.BlockTo, Stun: q.Stun, LastID: HubID, Devices: q.Devices}
 	for _, v := range q.Devices {
 		c.LastID = max(c.LastID, v.ID)
 	}
@@ -453,6 +481,7 @@ func (d *daemon) serve(l net.Listener) error {
 	for _, op := range []string{"add", "remove", "rename"} {
 		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r), r.Header.Get(pinHeader)) })
 	}
+	change("/stun", func(r *http.Request) (string, error) { return "", d.setStun(text(r)) })
 	change("/pin", func(r *http.Request) (string, error) { return "", d.setPin(text(r)) })
 	change("/admin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), true) })
 	change("/noadmin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), false) })

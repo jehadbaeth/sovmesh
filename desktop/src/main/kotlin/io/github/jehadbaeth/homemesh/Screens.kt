@@ -91,6 +91,9 @@ private fun Permission(app: AppState, s: Status) {
     }
 }
 
+private const val ASK_SERVER = "If this computer cannot find out your home's IPv4 address by itself, it asks a server of Cloudflare. " +
+    "That server sees the address, but none of your traffic. Without it, your devices may need IPv6 to find your home."
+
 @Composable
 private fun Setup(app: AppState, s: Status) = Page {
     var choice by remember { mutableStateOf("") }
@@ -98,6 +101,7 @@ private fun Setup(app: AppState, s: Status) = Page {
     var port by remember { mutableStateOf("51900") }
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
+    var askServer by remember { mutableStateOf(true) }
     val free = app.busy == null && s.mayChange
     Title("What is this computer?")
     Permission(app, s)
@@ -128,11 +132,15 @@ private fun Setup(app: AppState, s: Status) = Page {
                     OutlinedTextField(from, { from = it }, Modifier.weight(1f), singleLine = true, label = { Text("First") })
                     OutlinedTextField(to, { to = it }, Modifier.weight(1f), singleLine = true, label = { Text("Last") })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(askServer, { askServer = it })
+                    Text(ASK_SERVER, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                }
                 val p = port.toIntOrNull()?.takeIf { it in 1..65535 }
                 val lo = if (from.isBlank() && to.isBlank()) 0 else from.toIntOrNull()
                 val hi = if (from.isBlank() && to.isBlank()) 0 else to.toIntOrNull()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button({ app.run { becomeHub(p!!, lo!!, hi!!) } }, enabled = free && p != null && lo != null && hi != null && lo <= hi) { Text("Start") }
+                    Button({ app.run { becomeHub(p!!, lo!!, hi!!, askServer) } }, enabled = free && p != null && lo != null && hi != null && lo <= hi) { Text("Start") }
                     TextButton({ choice = "" }) { Text("Cancel") }
                 }
             }
@@ -261,6 +269,13 @@ private fun Settings(app: AppState, s: Status) {
                     Text(if (s.pinSet) "Set. Devices need it to add, rename or remove others." else "Not set. Only this computer can add devices.", style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton({ newPin = true }, enabled = s.mayChange) { Text(if (s.pinSet) "Change" else "Set a PIN") }
+            }
+            if (s.isHub) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Ask a public server for the address")
+                    Text(ASK_SERVER, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(s.stun != "none", { on -> app.run { askServer(on) } }, enabled = s.mayChange && app.busy == null)
             }
             Fact("Version of the service", s.me.version)
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)

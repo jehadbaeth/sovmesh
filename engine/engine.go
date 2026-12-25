@@ -67,7 +67,7 @@ func startHub(key []byte, devices, tunName string, port int) (*station, *hub, er
 
 // holdHub keeps the hub reachable from outside. The last external address is
 // kept in the file state.
-func holdHub(s *station, h *hub, state string, port, lo, hi int) {
+func holdHub(s *station, h *hub, stun func() string, state string, port, lo, hi int) {
 	var last netip.AddrPort
 	if b, err := os.ReadFile(state); err == nil {
 		last, _ = netip.ParseAddrPort(strings.TrimSpace(string(b)))
@@ -76,7 +76,7 @@ func holdHub(s *station, h *hub, state string, port, lo, hi int) {
 	if last.IsValid() {
 		public.Store(&last)
 	}
-	ref := holdPort(s.bind.Discover, last, uint16(lo), uint16(hi), func(e netip.AddrPort, how string) {
+	ref := holdPort(stun, s.bind.Discover, last, uint16(lo), uint16(hi), func(e netip.AddrPort, how string) {
 		log.Printf("EXTERNAL %s (from %s)", e, how)
 		public.Store(&e)
 		_ = os.WriteFile(state, []byte(e.String()+"\n"), 0o600)

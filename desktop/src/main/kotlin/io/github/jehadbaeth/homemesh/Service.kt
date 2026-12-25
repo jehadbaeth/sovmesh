@@ -25,13 +25,14 @@ class Service(private val socket: String = System.getenv("HOMEMESH_SOCKET") ?: "
     fun add(name: String, pin: String = ""): String = ask("POST", "/add", name, pin)
     fun remove(name: String, pin: String = "") { ask("POST", "/remove", name, pin) }
     fun rename(old: String, name: String, pin: String = "") { ask("POST", "/rename", "$old $name", pin) }
+    fun askServer(yes: Boolean) { ask("POST", "/stun", if (yes) "" else "none") }
     fun setPin(pin: String) { ask("POST", "/pin", pin) }
     fun allowManaging(name: String, yes: Boolean) { ask("POST", if (yes) "/admin" else "/noadmin", name) }
     fun join(code: String) { ask("POST", "/join", code) }
     fun turn(on: Boolean) { ask("POST", if (on) "/on" else "/off") }
     fun leave() { ask("POST", "/leave") }
-    fun becomeHub(port: Int, blockFrom: Int, blockTo: Int) {
-        ask("POST", "/init", """{"port":$port,"block_from":$blockFrom,"block_to":$blockTo}""")
+    fun becomeHub(port: Int, blockFrom: Int, blockTo: Int, askServer: Boolean) {
+        ask("POST", "/init", """{"port":$port,"block_from":$blockFrom,"block_to":$blockTo,"stun":"${if (askServer) "" else "none"}"}""")
     }
 
     /** One request in HTTP 1.0, so the answer simply ends with the connection. */

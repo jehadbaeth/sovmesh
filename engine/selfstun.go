@@ -6,6 +6,9 @@ import (
 	"log"
 	"net"
 	"net/netip"
+	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,17 +114,41 @@ func within(d time.Duration, f func(context.Context) (netip.AddrPort, error)) (n
 	return f(ctx)
 }
 
+// The hub asks a public server for the home's IPv4 address only when it cannot
+// find it out by itself. The server sees that address, but never any traffic.
+const (
+	DefaultStun = "stun.cloudflare.com:3478"
+	NoStun      = "none"
+)
+
+// cleanStun checks what a person has typed. Empty means the default.
+func cleanStun(s string) (string, error) {
+	switch s = strings.ToLower(strings.TrimSpace(s)); {
+	case s == "" || s == NoStun:
+		return s, nil
+	case !strings.Contains(s, ":"):
+		s += ":3478"
+	}
+	host, port, err := net.SplitHostPort(s)
+	if nr, e := strconv.ParseUint(port, 10, 16); err != nil || e != nil || nr == 0 || !stunHost.MatchString(host) {
+		return "", errors.New("please give a server such as stun.example.org:3478, or none")
+	}
+	return s, nil
+}
+
+var stunHost = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?$`)
+
 // holdPort keeps the tunnel port's mapping open and reports every change.
 // last is the last known external address, or invalid on the very first start.
 // lo to hi is the port block the provider gives this home. Ports outside it can
 // belong to other customers and are never searched.
-func holdPort(discover func(context.Context, netip.AddrPort) (netip.AddrPort, error), last netip.AddrPort, lo, hi uint16, changed func(netip.AddrPort, string)) (reflector func() netip.AddrPort) {
+func holdPort(stun func() string, discover func(context.Context, netip.AddrPort) (netip.AddrPort, error), last netip.AddrPort, lo, hi uint16, changed func(netip.AddrPort, string)) (reflector func() netip.AddrPort) {
 	a, b := newHelper(), newHelper()
-	go keepPorts(a, b, discover, last, lo, hi, changed)
+	go keepPorts(a, b, stun, discover, last, lo, hi, changed)
 	return a.external
 }
 
-func keepPorts(a, b *helper, discover func(context.Context, netip.AddrPort) (netip.AddrPort, error), last netip.AddrPort, lo, hi uint16, changed func(netip.AddrPort, string)) {
+func keepPorts(a, b *helper, stun func() string, discover func(context.Context, netip.AddrPort) (netip.AddrPort, error), last netip.AddrPort, lo, hi uint16, changed func(netip.AddrPort, string)) {
 	how := "own ports"
 	// learn finds the helpers' external addresses: search the known port block
 	// first, and use a public server only when the home IPv4 is not known.
@@ -146,13 +173,25 @@ func keepPorts(a, b *helper, discover func(context.Context, netip.AddrPort) (net
 				}
 			}
 		}
+		server := stun()
+		if server == NoStun {
+			return false // the hub is reachable over IPv6 only, until a port in the block answers
+		}
 		for _, h := range []*helper{a, b} {
 			e, err := within(6*time.Second, func(c context.Context) (netip.AddrPort, error) {
-				ips, err := net.DefaultResolver.LookupNetIP(c, "ip4", "stun.cloudflare.com")
+				host, port, err := net.SplitHostPort(server)
 				if err != nil {
 					return netip.AddrPort{}, err
 				}
-				return h.ask(c, netip.AddrPortFrom(ips[0].Unmap(), 3478))
+				nr, err := strconv.ParseUint(port, 10, 16)
+				if err != nil {
+					return netip.AddrPort{}, err
+				}
+				ips, err := net.DefaultResolver.LookupNetIP(c, "ip4", host)
+				if err != nil {
+					return netip.AddrPort{}, err
+				}
+				return h.ask(c, netip.AddrPortFrom(ips[0].Unmap(), uint16(nr)))
 			})
 			if err != nil {
 				log.Print("no address yet: ", err)

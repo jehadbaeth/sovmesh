@@ -34,6 +34,7 @@ data class Status(
     val name: String,
     val admin: Boolean,
     val pinSet: Boolean,
+    val stun: String,
     val devices: List<Device>,
 ) {
     val running get() = role != "none"
@@ -63,6 +64,7 @@ fun parseStatus(json: String): Status {
         name = j.optString("name"),
         admin = j.optBoolean("admin"),
         pinSet = j.optBoolean("pin_set"),
+        stun = j.optString("stun"),
         devices = listOfNotNull(j.optJSONObject("hub")?.let { device(it) }) + all,
     )
 }

@@ -38,6 +38,7 @@ On the computer that is always on:
   sudo mesh remove NAME     shut a device out
   sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
   sudo mesh admin NAME      let that device do these three things too, -remove takes it back
+  sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
   sudo mesh pin             set the PIN that these devices need for it
 
 On every other device:
@@ -172,6 +173,7 @@ func command(name string, args []string) {
 		q := engine.InitRequest{}
 		f.IntVar(&q.Port, "port", 51900, "UDP port, the one your router lets through")
 		block := f.String("block", "", "external ports your provider uses for you, such as 42100-42225")
+		f.StringVar(&q.Stun, "stun", "", "public server that tells your home's IPv4 address when the hub cannot find it out, or none (default "+engine.DefaultStun+")")
 		old := f.String("import", "", "take over the key file of an older hub")
 		devices := f.String("devices", "", "with -import: id=name=key, comma separated")
 		_ = f.Parse(args)
@@ -209,6 +211,21 @@ func command(name string, args []string) {
 			fmt.Printf("On a phone: open homemesh and scan this code.\n\n")
 		}
 		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
+	case "stun":
+		_ = f.Parse(args)
+		if f.NArg() == 0 {
+			out, err := ask(*socket, "GET", "/status", "")
+			fail(err)
+			var s engine.Status
+			fail(json.Unmarshal([]byte(out), &s))
+			if s.Stun == "" {
+				fail(errors.New("only the hub asks such a server"))
+			}
+			fmt.Println(s.Stun)
+			break
+		}
+		_, err := ask(*socket, "POST", "/stun", f.Arg(0))
+		fail(err)
 	case "pin":
 		no := f.Bool("remove", false, "take the PIN away, then only the hub can manage the mesh")
 		_ = f.Parse(args)

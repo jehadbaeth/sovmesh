@@ -85,6 +85,7 @@ type Status struct {
 	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
 	Admin     bool           `json:"admin,omitempty"`      // this device may add, remove and rename devices
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
+	Stun      string         `json:"stun,omitempty"`       // on the hub: the server that tells its IPv4 address, or none
 	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
 }
 
@@ -112,7 +113,7 @@ func (d *daemon) status() Status {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
 		s.Name, s.Admin = cmp.Or(c.Name, "hub"), true
-		s.PinSet = c.Pin != nil
+		s.PinSet, s.Stun = c.Pin != nil, cmp.Or(c.Stun, DefaultStun)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		for _, v := range c.Devices {
