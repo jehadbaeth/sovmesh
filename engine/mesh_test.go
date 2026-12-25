@@ -98,6 +98,16 @@ func startMeshHub(t *testing.T, addrsA, addrsB func(uint16) []netip.AddrPort, re
 	return start(2, k2, addrsA), start(3, k3, addrsB), h
 }
 
+func loopbackOf(a []netip.AddrPort) func() []netip.AddrPort {
+	return func() []netip.AddrPort { return a }
+}
+
+func online(h *hub, id byte) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.members[id] != nil && time.Since(h.members[id].seen) < onlineFor
+}
+
 func (n *node) isDirect(to *node) bool { return n.route.direct[to.id].Load() }
 
 func (n *node) get(to *node, what string) (int64, error) {

@@ -25,6 +25,8 @@ Decided:
 | `engine/hub.go` | What devices ask the hub once a second. Orders races |
 | `engine/members.go` | Devices, one-time codes, joining and removal |
 | `engine/node.go` | A device: contact with the hub, races, checks, network changes |
+| `engine/ways.go` | A computer with several network cards: probes every way to the hub and leaves a bad one |
+| `engine/idle.go` | What an unused phone does not send |
 | `engine/selfstun.go` | How the hub learns and keeps its own external port |
 | `engine/daemon.go` | The background service and its local socket, which every UI uses |
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
@@ -41,7 +43,11 @@ The hub behind provider NAT: two extra sockets ask each other and the tunnel por
 
 A network change: for 2 s every packet goes to all addresses of the hub. The first copy to arrive wins, the others are dropped as repeated.
 
+Battery: an unused phone asks the hub one question, which the hub holds until there is news (`hub.hold`). After 2 minutes without traffic its direct paths rest, and the first packet of an app wakes them.
+
 ## Lessons that cost time
+
+- The routing table prefers the network that a target is directly in, even over bad Wi-Fi next to a good cable. Hence `ways.go`.
 
 - Two WireGuard handshakes at the same moment cancel each other and cost 10 s.
 - wireguard-go checks for repeated handshakes before it takes its lock. Copies that arrive together break the session, so `pathBind.Open` filters them.
@@ -79,5 +85,5 @@ For a bug, write the failing test first. Several faults here looked like bad net
 - The hub cannot learn its external address if its router does not let it reach itself from inside.
 - When the home IPv4 address is unknown, the hub asks a public STUN server. This should go away.
 - A used code gives a vague message, because the hub no longer talks to its key.
-- Path choice looks at speed of the first answer, not at packet loss.
+- Loss is only measured on the ways to the hub, and only on Linux. A direct path between two devices follows the routing table.
 - Android: routing options such as BBR are not available to apps.

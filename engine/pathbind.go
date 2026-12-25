@@ -53,6 +53,7 @@ type pathBind struct {
 	seenAt int
 	// blocked makes a test cut the direct paths to one port.
 	blocked atomic.Pointer[func(netip.AddrPort) bool]
+	packets atomic.Int64 // sent and received, for tests
 
 	probeKeys sync.Map // device ID: probeKey
 	onProbe   func(nr [8]byte)
@@ -76,6 +77,7 @@ func (b *pathBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 				if err != nil || n != 1 {
 					return n, err
 				}
+				b.packets.Add(1)
 				p := bufs[0][:sizes[0]]
 				if len(p) == 9 && p[0] == openerType {
 					if e, ok := eps[0].(*conn.StdNetEndpoint); ok {
@@ -138,6 +140,7 @@ func (b *pathBind) sendAll(to []netip.AddrPort, pkt []byte) {
 }
 
 func (b *pathBind) Send(bufs [][]byte, ep conn.Endpoint) error {
+	b.packets.Add(int64(len(bufs)))
 	e, ok := ep.(*conn.StdNetEndpoint)
 	if !ok {
 		return conn.ErrWrongEndpointType

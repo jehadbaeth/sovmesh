@@ -1,8 +1,12 @@
 package engine
 
 import (
+	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -14,9 +18,14 @@ import (
 )
 
 type syncRequest struct {
-	Addrs  []netip.AddrPort `json:"addrs"`  // LAN and IPv6
-	Public netip.AddrPort   `json:"public"` // external IPv4
-	Direct []byte           `json:"direct"` // peers with a working direct path
+	Addrs  []netip.AddrPort `json:"addrs"`          // LAN and IPv6
+	Public netip.AddrPort   `json:"public"`         // external IPv4
+	Direct []byte           `json:"direct"`         // peers with a working direct path
+	Rest   []byte           `json:"rest,omitempty"` // peers this phone needs no direct path to now
+	// A phone in a pocket lets the hub hold the answer until there is news,
+	// compared with the state Tag, or until this time is over.
+	WaitMS int64  `json:"wait_ms,omitempty"`
+	Tag    string `json:"tag,omitempty"`
 }
 
 type peerInfo struct {
@@ -26,6 +35,7 @@ type peerInfo struct {
 	Online bool             `json:"online"`
 	Addrs  []netip.AddrPort `json:"addrs"`
 	Public netip.AddrPort   `json:"public"`
+	Rest   bool             `json:"rest,omitempty"` // no direct path wanted now
 }
 
 type raceOrder struct {
@@ -42,12 +52,16 @@ type syncReply struct {
 	Peers     []peerInfo       `json:"peers"`
 	Races     []raceOrder      `json:"races"`
 	Block     [2]uint16        `json:"block"` // ports the home's provider uses
+	Tag       string           `json:"tag"`
+	HeldMS    int64            `json:"held_ms"`
 }
 
 type member struct {
 	peerInfo
 	seen   time.Time
 	direct []byte
+	rest   []byte
+	asked  int            // number of the newest question
 	known  netip.AddrPort // last public address that was not empty
 }
 
@@ -94,14 +108,16 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if q.Public.IsValid() {
 		me.known = q.Public
 	}
-	me.Addrs, me.Public, me.direct, me.seen = q.Addrs, q.Public, q.Direct, now
+	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block}
 	for _, m := range h.members {
 		if m.ID == id {
 			continue
 		}
 		m.Online = now.Sub(m.seen) < onlineFor
-		r.Peers = append(r.Peers, m.peerInfo)
+		i := m.peerInfo
+		i.Rest = slices.Contains(m.rest, id) || slices.Contains(q.Rest, m.ID)
+		r.Peers = append(r.Peers, i)
 		k := [2]byte{min(id, m.ID), max(id, m.ID)}
 		p := h.pairs[k]
 		if p == nil {
@@ -112,6 +128,10 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 			p.fails, p.start, p.notUntil = 0, time.Time{}, time.Time{} // the old race is worthless
 		} else if fresh {
 			p.fails, p.notUntil = 0, p.start.Add(raceFor) // new addresses, new chance
+		}
+		if i.Rest {
+			p.fails, p.start, p.notUntil = 0, time.Time{}, time.Time{} // race at once when it is needed
+			continue
 		}
 		if !m.Online {
 			continue
@@ -137,7 +157,45 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block})
+	sum := sha256.Sum256(b)
+	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil
+}
+
+const maxHold = 2 * time.Minute
+
+// hold answers when there is news for the device. A newer question of the same
+// device ends an older one, whose addresses may be out of date.
+func (h *hub) hold(ctx context.Context, id byte, q syncRequest) (syncReply, error) {
+	h.mu.Lock()
+	nr := 0
+	if m := h.members[id]; m != nil {
+		m.asked++
+		nr = m.asked
+	}
+	h.mu.Unlock()
+	start := time.Now()
+	wait := min(time.Duration(q.WaitMS)*time.Millisecond, maxHold)
+	for {
+		r, err := h.sync(id, q)
+		r.HeldMS = time.Since(start).Milliseconds()
+		if err != nil || len(r.Races) > 0 || r.Tag != q.Tag || time.Since(start) >= wait {
+			return r, err
+		}
+		select {
+		case <-ctx.Done():
+			return r, ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
+		h.mu.Lock()
+		m := h.members[id]
+		old := m != nil && m.asked != nr
+		h.mu.Unlock()
+		if old {
+			return r, errors.New("replaced by a newer question")
+		}
+	}
 }
 
 func (h *hub) handler() http.Handler {
@@ -155,7 +213,7 @@ func (h *hub) handler() http.Handler {
 		if len(q.Addrs) > 16 {
 			q.Addrs = q.Addrs[:16]
 		}
-		rep, err := h.sync(a.As4()[3], q)
+		rep, err := h.hold(r.Context(), a.As4()[3], q)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusForbidden)
 			return

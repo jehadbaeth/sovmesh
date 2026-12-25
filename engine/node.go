@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -68,6 +69,10 @@ type System struct {
 	// Addrs lists our LAN and IPv6 addresses. Set it where programs may not read
 	// them. Then the system also has to report network changes.
 	Addrs func(port uint16) []netip.AddrPort
+	// Saving is for devices with a battery, see idle.go.
+	Saving bool
+	// restAfter is how long a direct path stays without traffic, 0 for 2 minutes.
+	restAfter time.Duration
 }
 
 // Interface is a System with a network interface that the program creates.
@@ -210,6 +215,8 @@ type peerPath struct {
 	active  bool // race running, or path in use
 	started time.Time
 	pong    time.Time
+	asked   time.Time // oldest check without an answer
+	pinged  time.Time
 	good    int
 	rtt     time.Duration
 	sent    map[uint64]time.Time
@@ -235,6 +242,15 @@ type node struct {
 	redialNow  bool
 	pingNr     uint64
 	seenAt     string
+	tag        string        // state of the newest answer
+	held       time.Duration // how long the hub may take for the question under way
+
+	saver     bool
+	restAfter time.Duration
+	start     time.Time
+	looked    time.Time     // when a person last looked at the status
+	news      chan struct{} // ask the hub now
+	check     chan struct{} // check the direct paths now
 
 	probeKey probeKey
 	wayMu    sync.Mutex
@@ -256,17 +272,20 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if err != nil {
 		return nil, err
 	}
-	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{}}
+	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
+		saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
 	}
 	n.locals = func() []netip.AddrPort { return locals(n.port()) }
 	s.route.onPong = n.pong
+	s.route.onApp = func(byte) { poke(n.news); poke(n.check) }
 	s.route.onPing = func(from byte) { // the passive side starts checking now
 		n.mu.Lock()
 		defer n.mu.Unlock()
-		if p := n.peers[from]; p != nil && p.added && !p.active {
-			p.active, p.pong = true, time.Now()
+		if p := n.peers[from]; p != nil && p.added && !p.active && !p.info.Rest && !n.resting(from) {
+			p.active, p.pong, p.asked = true, time.Now(), time.Time{}
+			poke(n.check)
 		}
 	}
 	hk, err := keyHex(st.HubKey)
@@ -281,7 +300,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	// Everything without a direct path goes to the hub.
 	n.bind.set(HubID, &attempt{now: st.HubAddrs})
 	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
-		hk, unknownEndpoint(HubID), netMesh, ctlIP(HubID), keepalive)); err != nil {
+		hk, unknownEndpoint(HubID), netMesh, ctlIP(HubID), n.keepalive())); err != nil {
 		return nil, err
 	}
 	go n.hubLoop()
@@ -350,7 +369,8 @@ func (n *node) moved() {
 	hk, _ := keyHex(n.st.HubKey)
 	_ = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nupdate_only=true\nendpoint=%s\npersistent_keepalive_interval=0\n", hk, unknownEndpoint(HubID)))
 	// Changing it from 0 sends a packet at once.
-	_ = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nupdate_only=true\npersistent_keepalive_interval=%d\n", hk, keepalive))
+	_ = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nupdate_only=true\npersistent_keepalive_interval=%d\n", hk, n.keepalive()))
+	poke(n.news)
 }
 
 const fanFor = 2 * time.Second
@@ -362,12 +382,19 @@ func (n *node) hubLoop() {
 	redial := time.Now()
 	for ok := true; ok; ok = n.pause(time.Second) {
 		err := n.syncOnce(c)
+		if errors.Is(err, errPoked) {
+			// Not lost, only interrupted. The next answer has a moment to arrive.
+			n.mu.Lock()
+			n.synced = time.Now().Add(4*time.Second - onlineFor)
+			n.mu.Unlock()
+			continue
+		}
 		n.mu.Lock()
 		if n.redialNow { // the search has just started
 			n.redialNow, redial = false, time.Now()
 		}
 		if err == nil {
-			if n.synced.IsZero() || time.Since(n.synced) > onlineFor {
+			if n.synced.IsZero() || !n.hubOK() {
 				log.Printf("hub connected after %s", time.Since(lost).Round(time.Millisecond))
 			}
 			n.synced, lost, redial = time.Now(), time.Now(), time.Now()
@@ -421,6 +448,10 @@ func (n *node) greetHub() {
 
 func (n *node) syncOnce(c *http.Client) error {
 	q := syncRequest{Direct: []byte{}}
+	select { // this question carries all the news there is
+	case <-n.news:
+	default:
+	}
 	for _, a := range n.locals() {
 		v6 := a.Addr().Is6()
 		if n.only == "" || n.only == "v6" && v6 || n.only == "lan" && !v6 {
@@ -435,13 +466,41 @@ func (n *node) syncOnce(c *http.Client) error {
 		if p.direct {
 			q.Direct = append(q.Direct, id)
 		}
+		if n.resting(id) {
+			q.Rest = append(q.Rest, id)
+		}
 	}
+	slices.Sort(q.Direct)
+	slices.Sort(q.Rest)
+	if n.idle() && n.tag != "" {
+		q.WaitMS, q.Tag = holdFor.Milliseconds(), n.tag
+	}
+	n.held = time.Duration(q.WaitMS) * time.Millisecond
 	n.mu.Unlock()
 	b, _ := json.Marshal(q)
 	sent := time.Now()
-	defer time.AfterFunc(1500*time.Millisecond, n.greetHub).Stop()
-	res, err := c.Post("http://"+ctlIP(HubID).String()+"/sync", "application/json", bytes.NewReader(b))
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	if q.WaitMS > 0 {
+		c = n.hubClient(holdFor + 6*time.Second)
+		go func() {
+			select {
+			case <-n.news:
+				cancel(errPoked)
+			case <-n.done:
+				cancel(errPoked)
+			case <-ctx.Done():
+			}
+		}()
+	} else {
+		defer time.AfterFunc(1500*time.Millisecond, n.greetHub).Stop()
+	}
+	ask, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+ctlIP(HubID).String()+"/sync", bytes.NewReader(b))
+	res, err := c.Do(ask)
 	if err != nil {
+		if errors.Is(context.Cause(ctx), errPoked) {
+			return errPoked
+		}
 		return err
 	}
 	defer res.Body.Close()
@@ -452,11 +511,11 @@ func (n *node) syncOnce(c *http.Client) error {
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&r); err != nil {
 		return err
 	}
-	back := time.Since(sent) / 2 // the answer was on its way for about this long
+	back := (time.Since(sent) - time.Duration(r.HeldMS)*time.Millisecond) / 2 // the answer was on its way for about this long
 
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.reflector, n.seenAt = r.Reflector, r.SeenAt
+	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
 	}
@@ -483,6 +542,10 @@ func (n *node) syncOnce(c *http.Client) error {
 			n.peers[i.ID] = p
 		}
 		p.info = i
+		if i.Rest && (p.direct || p.active) {
+			p.direct, p.active, p.good = false, false, 0
+			n.route.direct[i.ID].Store(false)
+		}
 		n.bind.update(i.ID, i)
 		if k, err := keyHex(i.Key); err == nil && !p.added {
 			// Known to WireGuard before the first race, or it drops the handshake.
@@ -533,7 +596,8 @@ func (n *node) race(id byte, token [8]byte) {
 	// One side has asked for a new path, so ours does not count any more.
 	p.direct = false
 	n.route.direct[id].Store(false)
-	p.active, p.started, p.pong, p.good = !a.passive, time.Now(), time.Now(), 0
+	p.active, p.started, p.pong, p.good, p.asked = !a.passive, time.Now(), time.Now(), 0, time.Time{}
+	poke(n.check)
 	n.mu.Unlock()
 	n.bind.set(i.ID, a)
 	// The passive side keeps its endpoint: the handshake may already be here, and
@@ -570,43 +634,78 @@ func (n *node) pong(from byte, id uint64) {
 		return
 	}
 	delete(p.sent, id)
-	p.pong, p.rtt = time.Now(), time.Since(t)
+	p.pong, p.rtt, p.asked = time.Now(), time.Since(t), time.Time{}
 	p.good++
 	if !p.direct && p.good >= 2 { // answered twice, so it works both ways
 		p.direct, p.active, p.upAfter = true, true, time.Since(p.started)
 		n.route.direct[from].Store(true)
 		log.Printf("direct path to %s after %s", p.info.Name, p.upAfter.Round(time.Millisecond))
+		n.tellHub()
 	}
 }
 
-// pingLoop checks direct paths. Traffic leaves a silent path after 1.5 s. The
-// checks go on for a while, so a short gap needs no new race.
+// pingLoop checks direct paths. Traffic leaves a path 1.5 s after a check got no
+// answer. The checks go on for a while, so a short gap needs no new race.
 func (n *node) pingLoop() {
-	for ok := true; ok; ok = n.pause(500 * time.Millisecond) {
+	for {
 		n.mu.Lock()
+		now, fast := time.Now(), false
 		for id, p := range n.peers {
-			if p.active && !p.direct && time.Since(p.pong) > raceFor+time.Second {
+			if p.direct && n.resting(id) {
+				p.direct, p.active, p.good = false, false, 0
+				n.route.direct[id].Store(false)
+				log.Printf("direct path to %s rests", p.info.Name)
+				n.tellHub()
+			}
+			if p.active && !p.direct && now.Sub(p.pong) > raceFor+time.Second {
 				p.active = false
 			}
-			if p.direct && time.Since(p.pong) > 1500*time.Millisecond {
+			if p.direct && !p.asked.IsZero() && now.Sub(p.asked) > 1500*time.Millisecond {
 				p.direct, p.good = false, 0
 				p.drops++
 				n.route.direct[id].Store(false)
 				log.Printf("direct path to %s lost, using the hub", p.info.Name)
+				n.tellHub()
 			}
 			if !p.active {
 				continue
 			}
 			for k, t := range p.sent {
-				if time.Since(t) > 5*time.Second {
+				if now.Sub(t) > 5*time.Second {
 					delete(p.sent, k)
 				}
 			}
+			// An unused path that works is only kept open.
+			if p.direct && p.asked.IsZero() && n.route.quiet(id) > busyFor {
+				if now.Sub(p.pinged) < pingIdle {
+					continue
+				}
+			}
+			fast = true
 			n.pingNr++
-			p.sent[n.pingNr] = time.Now()
+			p.sent[n.pingNr], p.pinged = now, now
+			if p.asked.IsZero() {
+				p.asked = now
+			}
 			n.route.sendPing(id, 0, n.pingNr)
 		}
+		wait := 500 * time.Millisecond
+		if !fast {
+			wait = 2 * time.Second
+			if n.saver && n.idle() {
+				wait = 10 * time.Second
+			}
+		}
 		n.mu.Unlock()
+		t := time.NewTimer(wait)
+		select {
+		case <-t.C:
+		case <-n.check:
+		case <-n.done:
+			t.Stop()
+			return
+		}
+		t.Stop()
 	}
 }
 
@@ -615,8 +714,12 @@ func (n *node) pingLoop() {
 func (n *node) publicLoop() {
 	for wait := 200 * time.Millisecond; n.pause(wait); {
 		n.mu.Lock()
-		to := n.reflector
+		to, idle := n.reflector, n.idle()
 		n.mu.Unlock()
+		if idle { // only needed for direct paths, and those rest
+			wait = time.Second
+			continue
+		}
 		if !to.IsValid() {
 			continue
 		}
@@ -648,6 +751,7 @@ type peerStatus struct {
 }
 
 func (n *node) status() map[string]any {
+	n.look()
 	eps := n.endpoints()
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -661,7 +765,7 @@ func (n *node) status() map[string]any {
 		}
 		ps = append(ps, s)
 	}
-	return map[string]any{"id": n.id, "hub_ok": time.Since(n.synced) < onlineFor, "hub": mask(eps[hk]),
+	return map[string]any{"id": n.id, "hub_ok": n.hubOK(), "hub": mask(eps[hk]),
 		"public": mask(n.public.String()), "hub_sees": mask(n.seenAt), "peers": ps}
 }
 

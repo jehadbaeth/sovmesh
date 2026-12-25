@@ -411,9 +411,10 @@ func (d *daemon) status() Status {
 			s.Devices = append(s.Devices, x)
 		}
 	case n != nil:
+		n.look()
 		n.mu.Lock()
 		defer n.mu.Unlock()
-		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), time.Since(n.synced) < onlineFor
+		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		for id, p := range n.peers {
 			x := DeviceStatus{p.info.Name, MeshIP(id).String(), "offline"}
 			if p.direct {

@@ -31,6 +31,7 @@ type Mesh struct{ c *engine.Client }
 
 func New(dir string, p Phone) *Mesh {
 	return &Mesh{engine.NewClient(dir, engine.System{
+		Saving: true,
 		Tun: func(id byte) (tun.Device, error) {
 			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU)
 			if fd < 0 {

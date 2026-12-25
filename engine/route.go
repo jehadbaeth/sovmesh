@@ -50,7 +50,9 @@ type router struct {
 	onPong func(from byte, id uint64)
 
 	forwarded, dropped atomic.Uint64
-	viaHub             atomic.Int64 // when the last packet came through the hub, Unix ms
+	app                [256]atomic.Int64 // when apps last exchanged a packet with a device, Unix ms
+	onApp              func(id byte)     // called when that starts after a rest
+	viaHub             atomic.Int64      // when the last packet came through the hub, Unix ms
 
 	out    chan []byte // to WireGuard
 	done   chan struct{}
@@ -77,8 +79,11 @@ func (r *router) pump(from tun.Device, network byte) {
 		if len(p) < 20 || p[0]>>4 != 4 || !inNet(p[12:], network) || p[15] != r.me || !inNet(p[16:], network) || p[19] == r.me {
 			continue
 		}
-		if network == netMesh && r.direct[p[19]].Load() {
-			p[13], p[17] = netDirSrc, netDirDst
+		if network == netMesh {
+			r.used(p[19])
+			if r.direct[p[19]].Load() {
+				p[13], p[17] = netDirSrc, netDirDst
+			}
 		}
 		select {
 		case r.out <- p:
@@ -140,6 +145,9 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		if !direct {
 			r.viaHub.Store(time.Now().UnixMilli())
 		}
+		if to == r.Device {
+			r.used(p[15])
+		}
 		if _, err := to.Write([][]byte{b}, offset); err != nil {
 			// A single refused packet, or an interface that is down, must not
 			// stop the rest.
@@ -147,6 +155,20 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		}
 	}
 	return len(bufs), nil
+}
+
+// used notes that apps talk to a device. The first packet after a rest is
+// reported, so that checks and direct paths wake up.
+func (r *router) used(id byte) {
+	now := time.Now().UnixMilli()
+	if old := r.app[id].Swap(now); now-old > busyFor.Milliseconds() && r.onApp != nil {
+		r.onApp(id)
+	}
+}
+
+// quiet tells how long apps have not talked to a device.
+func (r *router) quiet(id byte) time.Duration {
+	return time.Since(time.UnixMilli(r.app[id].Load()))
 }
 
 func (r *router) ping(p []byte) {
