@@ -4,14 +4,26 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 )
 
 // settings belong to this computer, not to its role in the mesh.
 type settings struct {
 	Managers []uint32 `json:"managers,omitempty"` // users who may change things without root
+	Users    []string `json:"users,omitempty"`    // the same on Windows, where users have no numbers
 	Off      bool     `json:"off,omitempty"`
 }
+
+// caller is who sent a command over the local socket: the number of a user, or
+// on Windows the SID. Root may do everything.
+type caller struct {
+	id   string
+	root bool
+}
+
+var goodUser = regexp.MustCompile(`^([0-9]{1,10}|S-1-[0-9-]{3,180})$`)
 
 func (d *daemon) loadSettings() error {
 	b, err := os.ReadFile(d.file("settings.json"))
@@ -33,23 +45,31 @@ func (d *daemon) changeSettings(s settings) error {
 	return nil
 }
 
-// allowed: root, and the user the service itself runs as.
-func allowed(caller, service uint32) bool { return caller == 0 || caller == service }
-
-func (d *daemon) mayManage(uid uint32) bool {
+func (d *daemon) mayManage(c caller) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return allowed(uid, uint32(os.Getuid())) || slices.Contains(d.set.Managers, uid)
+	nr, err := strconv.ParseUint(c.id, 10, 32)
+	return c.root || err == nil && slices.Contains(d.set.Managers, uint32(nr)) || slices.Contains(d.set.Users, c.id)
 }
 
 // allow lets one user manage the mesh from now on, or takes that back.
-func (d *daemon) allow(uid uint32, yes bool) error {
+func (d *daemon) allow(id string, yes bool) error {
+	if !goodUser.MatchString(id) {
+		return errors.New("bad user number")
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	s := d.set
-	s.Managers = slices.DeleteFunc(slices.Clone(s.Managers), func(u uint32) bool { return u == uid })
+	if nr, err := strconv.ParseUint(id, 10, 32); err == nil {
+		s.Managers = slices.DeleteFunc(slices.Clone(s.Managers), func(u uint32) bool { return u == uint32(nr) })
+		if yes {
+			s.Managers = append(s.Managers, uint32(nr))
+		}
+		return d.changeSettings(s)
+	}
+	s.Users = slices.DeleteFunc(slices.Clone(s.Users), func(u string) bool { return u == id })
 	if yes {
-		s.Managers = append(s.Managers, uid)
+		s.Users = append(s.Users, id)
 	}
 	return d.changeSettings(s)
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -122,6 +123,13 @@ func (d *daemon) publishNames(path string) {
 			continue
 		}
 		if os.Chmod(path+".new", 0o644) == nil && os.Rename(path+".new", path) == nil { // despite our umask
+			if writesHosts {
+				if err := ApplyHosts(path, HostsFile()); err != nil {
+					log.Print("names: ", err)
+					time.Sleep(10 * time.Second) // another program may hold the file
+					continue
+				}
+			}
 			last = t
 		}
 	}

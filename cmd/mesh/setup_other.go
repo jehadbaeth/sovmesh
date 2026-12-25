@@ -1,8 +1,10 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package main
 
 import "errors"
+
+func service(run func() error) error { return run() }
 
 func setup(_, _, _, _, _ bool) error {
 	return errors.New("the service is not available on this system yet")

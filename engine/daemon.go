@@ -16,7 +16,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -432,11 +431,11 @@ func (d *daemon) leave() error {
 	return nil
 }
 
-type callerKey struct{} // the caller's uint32 user ID
+type callerKey struct{} // holds a caller
 
 func (d *daemon) permitted(r *http.Request) bool {
-	uid, ok := r.Context().Value(callerKey{}).(uint32)
-	return ok && d.mayManage(uid)
+	c, ok := r.Context().Value(callerKey{}).(caller)
+	return ok && d.mayManage(c)
 }
 
 // serve answers local commands on the socket.
@@ -458,7 +457,7 @@ func (d *daemon) serve(l net.Listener) error {
 	change := func(path string, f func(r *http.Request) (string, error)) {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 			if !d.permitted(r) {
-				http.Error(w, "this needs root, please use sudo", http.StatusForbidden)
+				http.Error(w, needsRoot, http.StatusForbidden)
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
@@ -491,14 +490,10 @@ func (d *daemon) serve(l net.Listener) error {
 	manager := func(yes bool) func(r *http.Request) (string, error) {
 		return func(r *http.Request) (string, error) {
 			// A manager must not be able to appoint others.
-			if uid, ok := r.Context().Value(callerKey{}).(uint32); !ok || !allowed(uid, uint32(os.Getuid())) {
-				return "", errors.New("this needs root, please use sudo")
+			if c, ok := r.Context().Value(callerKey{}).(caller); !ok || !c.root {
+				return "", errors.New(needsRoot)
 			}
-			uid, err := strconv.ParseUint(text(r), 10, 32)
-			if err != nil {
-				return "", errors.New("bad user number")
-			}
-			return "", d.allow(uint32(uid), yes)
+			return "", d.allow(text(r), yes)
 		}
 	}
 	change("/allow", manager(true))
@@ -514,7 +509,8 @@ func (d *daemon) serve(l net.Listener) error {
 	return srv.Serve(l)
 }
 
-func RunDaemon(dir, socket, tunName string) error {
+// RunDaemon is the service. With names it tells the system names such as laptop.mesh.
+func RunDaemon(dir, socket, tunName string, names bool) error {
 	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }}
 	if err := d.resume(); err != nil {
 		return err
@@ -528,10 +524,10 @@ func RunDaemon(dir, socket, tunName string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Chmod(socket, 0o666); err != nil { // every change checks the caller
+	if err := openToAll(socket); err != nil { // every change checks the caller
 		return err
 	}
-	if tunName != "" {
+	if tunName != "" && names {
 		go d.publishNames(namesFile(socket))
 	}
 	log.Printf("READY as %s", d.status().Role)

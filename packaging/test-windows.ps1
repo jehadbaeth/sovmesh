@@ -1,0 +1,77 @@
+# Installs the setup program from dist\, uses it as a person would, updates and
+# removes it. It changes the system, so only for GitHub's throwaway machine.
+$ErrorActionPreference = 'Continue'
+if (-not $env:GITHUB_ACTIONS) { throw 'only on a throwaway machine' }
+$setup = (Get-ChildItem dist\sovmesh-*-windows-setup.exe).FullName
+$tools = "$env:ProgramFiles\sovmesh\app\resources"; $mesh = "$tools\mesh.exe"; $data = "$env:ProgramData\sovmesh"
+$hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+$script:bad = 0
+function Check($text, [scriptblock]$what, $seconds = 10) {
+  $end = (Get-Date).AddSeconds($seconds)
+  do { $r = try { & $what } catch { $_ | Out-String; $false }; if ($r -and $r[-1] -ne $false -and $r -ne $false) { "ok    $text"; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end)
+  "FAIL  $text"; $script:bad++
+}
+function Setup { $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="incoming,path" /LOG=setup.log' -Wait -PassThru; $p.ExitCode }
+
+$code = Setup
+Check "the setup program ends well" { $code -eq 0 }
+Check "the service runs" { (Get-Service sovmesh).Status -eq 'Running' }
+Check "it answers" { (& $mesh status) -match 'not in a mesh yet' }
+Check "the command is in the path" { [Environment]::GetEnvironmentVariable('Path', 'Machine') -like "*$tools*" }
+& $mesh init -stun none -port 51944
+Check "it is the hub" { (& $mesh status) -match 'is the hub' }
+Check "Wintun gives it an address" { (Get-NetIPAddress -IPAddress 10.77.0.1).InterfaceAlias -eq 'mesh0' } 20
+Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.0\.1 .*\.mesh' }
+
+# A second device on the same machine, without an interface of its own.
+$d = "$env:TEMP\m2"; New-Item -ItemType Directory $d -Force | Out-Null
+$second = Start-Process $mesh "run -tun `"`" -dir $d -socket $d\s" -PassThru -WindowStyle Hidden -RedirectStandardError "$d\log"
+$invite = (& $mesh add laptop | Select-String -Pattern 'mesh1-[A-Za-z0-9_-]+' | ForEach-Object { $_.Matches[0].Value } | Select-Object -First 1)
+Check "a device joins with the code" { (& $mesh join -socket "$d\s" $invite) -match 'Joined' } 40
+Check "the hub sees it" { (& $mesh status) -match 'laptop.*online' } 30
+Check "ping by name inside the mesh" { (& $mesh ping -c 1 laptop) -match ' ms ' } 20
+
+# Somebody without administrator rights.
+$pw = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 12); net user guest2 $pw /add | Out-Null
+$cred = [pscredential]::new('guest2', (ConvertTo-SecureString $pw -AsPlainText -Force))
+$pub = "$env:PUBLIC\t"; New-Item -ItemType Directory $pub -Force | Out-Null; icacls $pub /grant 'Users:(OI)(CI)M' | Out-Null
+function AsGuest($arguments) {
+  $p = Start-Process $mesh $arguments -Credential $cred -WorkingDirectory $pub -Wait -PassThru -RedirectStandardOutput "$pub\o" -RedirectStandardError "$pub\e"
+  "$($p.ExitCode) " + ((Get-Content "$pub\o", "$pub\e") -join ' ')
+}
+$r = AsGuest 'status'; $r
+Check "another user may look" { $r -match 'is the hub' } 1
+$r = AsGuest 'add thief'; $r
+Check "but not change anything" { $r -match 'administrator' } 1
+$r = AsGuest 'allow guest2'; $r
+Check "nor allow it to themselves" { $r -match 'administrator' } 1
+& $mesh allow guest2
+$r = AsGuest 'add tablet'; $r.Substring(0, [Math]::Min(80, $r.Length))
+Check "after being allowed they may" { $r -match 'mesh1-' } 1
+$p = Start-Process powershell "-NoProfile -Command `"try { Get-ChildItem $data\state -ErrorAction Stop; 'OPEN' } catch { 'CLOSED' }; try { Remove-Item $data\run\mesh.sock -Force -ErrorAction Stop; 'GONE' } catch { 'KEPT' }`"" -Credential $cred -WorkingDirectory $pub -Wait -PassThru -RedirectStandardOutput "$pub\o"
+$r = Get-Content "$pub\o"; "$r"
+Check "they cannot read the keys or replace the socket" { ($r -contains 'CLOSED') -and ($r -contains 'KEPT') } 1
+
+# The window starts and stays.
+$app = Start-Process "$env:ProgramFiles\sovmesh\sovmesh.exe" -PassThru; Start-Sleep 12
+Check "the app runs" { (Get-Process sovmesh).Count -ge 1 } 1
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+try { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\screen.png") } catch { "no picture: $_" }
+$again = Start-Process "$env:ProgramFiles\sovmesh\sovmesh.exe" -PassThru
+Check "a second start ends by itself" { $again.HasExited } 20
+
+# An update over the running version, and a crash.
+$code = Setup
+Check "the update ends well" { $code -eq 0 }
+Check "it is still the hub" { (& $mesh status) -match 'is the hub' } 20
+Check "the device comes back" { (& $mesh status) -match 'laptop.*online' } 60
+Get-Process mesh | Where-Object { $_.Id -ne $second.Id } | Stop-Process -Force
+Start-Sleep 1
+Check "Windows starts it again after a crash" { (& $mesh status) -match 'is the hub' } 30
+
+Stop-Process $second -Force
+$p = Start-Process "$env:ProgramFiles\sovmesh\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+Check "uninstalled" { -not (Test-Path $mesh) -and -not (Get-Service sovmesh -ErrorAction SilentlyContinue) } 30
+Check "names, path and firewall rules are gone" { -not ((Get-Content $hosts) -match 'mesh') -and [Environment]::GetEnvironmentVariable('Path', 'Machine') -notlike '*sovmesh*' -and -not (Get-NetFirewallRule -DisplayName 'sovmesh*' -ErrorAction SilentlyContinue) }
+Check "the key stays for the next time" { Test-Path "$data\state" }
+if ($script:bad) { Get-Content "$data\state\mesh.log" -Tail 40; Get-Content setup.log -Tail 25; Get-Content "$d\log" -Tail 10; exit 1 }

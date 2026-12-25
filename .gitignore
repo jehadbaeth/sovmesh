@@ -20,6 +20,9 @@ android/app/libs/*.jar
 desktop/.gradle/
 desktop/build/
 desktop/resources/
+*.exe.log
+setup.log
+screen.png
 desktop/.kotlin/
 android/.kotlin/
 android/app/src/main/assets/THIRD-PARTY-LICENCES.txt

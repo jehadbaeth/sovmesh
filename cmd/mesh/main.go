@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/jehadbaeth/sovmesh/engine"
 	"io"
 	"net"
 	"net/http"
@@ -14,11 +13,15 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
-	"rsc.io/qr"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"runtime"
+
+	"github.com/jehadbaeth/sovmesh/engine"
+	"rsc.io/qr"
 
 	"golang.org/x/term"
 )
@@ -48,6 +51,14 @@ On every other device:
 For special cases, in the foreground: mesh run, mesh hub, mesh node, mesh genkey.
 Every command explains its options with -h.
 `
+
+// forSystem leaves out what this system does not have.
+func forSystem(text string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ReplaceAll(text, "sudo ", "")
+	}
+	return text
+}
 
 func ask(socket, method, path, body string) (string, error) {
 	return askPin(socket, method, path, body, "")
@@ -116,7 +127,7 @@ func readPin(prompt string) (string, error) {
 
 func command(name string, args []string) {
 	f := flag.NewFlagSet("mesh "+name, flag.ExitOnError)
-	socket := f.String("socket", "/run/mesh/mesh.sock", "socket of the service")
+	socket := f.String("socket", engine.DefaultSocket(), "socket of the service")
 	fail := func(err error) {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "mesh:", err)
@@ -132,11 +143,12 @@ func command(name string, args []string) {
 	}
 	switch name {
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(forSystem(usage))
 	case "run": // the service itself
-		dir, tunName := f.String("dir", "/var/lib/mesh", "where keys and settings are kept"), f.String("tun", "mesh0", "network interface")
+		dir, tunName := f.String("dir", engine.DefaultDir(), "where keys and settings are kept"), f.String("tun", "mesh0", "network interface")
+		names := f.Bool("names", true, "offer names such as laptop.mesh to this system")
 		_ = f.Parse(args)
-		fail(engine.RunDaemon(*dir, *socket, *tunName))
+		fail(service(func() error { return engine.RunDaemon(*dir, *socket, *tunName, *names) }))
 	case "status":
 		raw := f.Bool("json", false, "for programs")
 		_ = f.Parse(args)
@@ -202,7 +214,7 @@ func command(name string, args []string) {
 		b, _ := json.Marshal(q)
 		_, err := ask(*socket, "POST", "/init", string(b))
 		fail(err)
-		fmt.Println("This computer is now the hub, its mesh address is " + engine.MeshIP(engine.HubID).String() + ".\nAdd a device with: sudo mesh add NAME")
+		fmt.Println(forSystem("This computer is now the hub, its mesh address is " + engine.MeshIP(engine.HubID).String() + ".\nAdd a device with: sudo mesh add NAME"))
 	case "add":
 		n := one("a name")
 		c, err := change(*socket, "/add", n)
@@ -210,7 +222,7 @@ func command(name string, args []string) {
 		if err := printQR(os.Stdout, c); err == nil {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
-		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
+		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
 	case "stun":
 		_ = f.Parse(args)
 		if f.NArg() == 0 {
@@ -267,7 +279,7 @@ func command(name string, args []string) {
 		}
 		var s engine.Status
 		if out, err := ask(*socket, "GET", "/status", ""); err == nil && json.Unmarshal([]byte(out), &s) == nil && !s.PinSet && !*no {
-			fmt.Println("They need a PIN for it. Set one now: sudo mesh pin")
+			fmt.Println(forSystem("They need a PIN for it. Set one now: sudo mesh pin"))
 		}
 	case "remove":
 		n := one("a name")
@@ -283,7 +295,7 @@ func command(name string, args []string) {
 		fail(err)
 		fmt.Println("It can be reached as " + f.Arg(1) + ".mesh now.")
 	case "apply-names": // called by the system as root, see setup_linux.go
-		fail(engine.ApplyHosts("/run/mesh/hosts", "/etc/hosts"))
+		fail(engine.ApplyHosts("/run/mesh/hosts", engine.HostsFile()))
 	case "join":
 		_, err := ask(*socket, "POST", "/join", one("the code"))
 		fail(err)
@@ -297,11 +309,11 @@ func command(name string, args []string) {
 		_ = f.Parse(args)
 		_, err := ask(*socket, "POST", "/leave", "")
 		fail(err)
-		fmt.Println("This computer has left the mesh. Also run on the hub: sudo mesh remove NAME")
+		fmt.Println(forSystem("This computer has left the mesh. Also run on the hub: sudo mesh remove NAME"))
 	case "install", "uninstall":
 		manager := f.String("manager", "", "install: this user may manage the mesh without sudo")
-		names := f.Bool("names", true, "write names such as laptop.mesh to /etc/hosts")
-		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld)")
+		names := f.Bool("names", true, "write names such as laptop.mesh to the hosts file")
+		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld or the Windows firewall)")
 		purge := f.Bool("purge", false, "uninstall: delete keys and settings too")
 		show := f.Bool("show", false, "only show what would be done")
 		_ = f.Parse(args)
@@ -335,7 +347,7 @@ func command(name string, args []string) {
 			engine.RunNode(*key, *state, *iface, *tunName, *only, *status)
 		}
 	default:
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, forSystem(usage))
 		os.Exit(2)
 	}
 }
@@ -458,7 +470,7 @@ func printQR(w io.Writer, text string) error {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Print(usage)
+		fmt.Print(forSystem(usage))
 		return
 	}
 	command(os.Args[1], os.Args[2:])

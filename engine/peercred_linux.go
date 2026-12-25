@@ -2,23 +2,28 @@ package engine
 
 import (
 	"net"
+	"os"
+	"strconv"
 
 	"golang.org/x/sys/unix"
 )
 
-// callerID is the user at the other end of the local socket.
-func callerID(c net.Conn) (uid uint32, ok bool) {
+const needsRoot = "this needs root, please use sudo"
+
+// callerID is the user at the other end of the local socket. Root is also the
+// user the service itself runs as.
+func callerID(c net.Conn) (caller, bool) {
 	u, ok := c.(*net.UnixConn)
 	if !ok {
-		return 0, false
+		return caller{}, false
 	}
 	raw, err := u.SyscallConn()
 	if err != nil {
-		return 0, false
+		return caller{}, false
 	}
 	var cred *unix.Ucred
 	if e := raw.Control(func(fd uintptr) { cred, err = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }); e != nil || err != nil {
-		return 0, false
+		return caller{}, false
 	}
-	return cred.Uid, true
+	return caller{id: strconv.FormatUint(uint64(cred.Uid), 10), root: cred.Uid == 0 || cred.Uid == uint32(os.Getuid())}, true
 }

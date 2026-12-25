@@ -22,16 +22,29 @@ private const val ITEM = "/StatusNotifierItem"
 private const val MENU = "/MenuBar"
 private const val WATCHER = "org.kde.StatusNotifierWatcher"
 
-/**
- * The connection to the desktop: the icon near the clock, and the promise that
- * the app runs only once. Java's own tray icon gets no clicks on KDE.
- */
-class Desktop private constructor(private val bus: DBusConnection, private val open: () -> Unit) {
+/** The connection to the desktop: the icon near the clock, and the promise that the app runs only once. */
+interface Desktop {
+    val hasTray: Boolean
+    fun show(tip: String, menu: List<Entry>)
+    fun close()
+
+    companion object {
+        /**
+         * Null if there is no connection. If the app runs already, that one
+         * opens its window (unless [quiet]) and [running] is called.
+         */
+        fun connect(quiet: Boolean, running: () -> Unit, open: () -> Unit): Desktop? =
+            if (WINDOWS) WindowsDesktop.connect(quiet, running, open) else BusDesktop.connect(quiet, running, open)
+    }
+}
+
+/** On Linux. Java's own tray icon gets no clicks on KDE. */
+class BusDesktop private constructor(private val bus: DBusConnection, private val open: () -> Unit) : Desktop {
     @Volatile private var tip = "sovmesh"
     @Volatile private var entries = listOf<Entry>()
     @Volatile private var nodes = mapOf<Int, Entry>()
     @Volatile private var revision = 1L
-    @Volatile var hasTray = false
+    @Volatile override var hasTray = false
         private set
     private val later = Executors.newSingleThreadExecutor { Thread(it, "desktop").apply { isDaemon = true } }
 
@@ -112,7 +125,7 @@ class Desktop private constructor(private val bus: DBusConnection, private val o
         } catch (e: Exception) { false }
     }
 
-    fun show(tip: String, menu: List<Entry>) = later.execute {
+    override fun show(tip: String, menu: List<Entry>) = later.execute {
         fun shape(l: List<Entry>): List<Any> = l.map { listOf(it.text, it.action != null, shape(it.inside)) }
         val changed = shape(menu) != shape(entries)
         if (changed || nodes.isEmpty()) {
@@ -131,18 +144,14 @@ class Desktop private constructor(private val bus: DBusConnection, private val o
         }
     }
 
-    fun close() { try { bus.disconnect() } catch (_: Exception) {} }
+    override fun close() { try { bus.disconnect() } catch (_: Exception) {} }
 
     companion object {
-        /**
-         * Null if there is no desktop bus. If the app runs already, that one
-         * opens its window (unless [quiet]) and [running] is called.
-         */
         fun connect(quiet: Boolean, running: () -> Unit, open: () -> Unit): Desktop? {
             val bus = try {
                 DBusConnectionBuilder.forSessionBus().withShared(false).build()
             } catch (e: Exception) { return null }
-            val d = Desktop(bus, open)
+            val d = BusDesktop(bus, open)
             try {
                 bus.exportObject(APP, d.Opener())
                 try {
@@ -161,7 +170,7 @@ class Desktop private constructor(private val bus: DBusConnection, private val o
         }
 
         private fun picture(size: Int): Bus.Picture {
-            val from = ImageIO.read(Desktop::class.java.getResource("/icon.png"))
+            val from = ImageIO.read(BusDesktop::class.java.getResource("/icon.png"))
             val to = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
             to.createGraphics().apply {
                 setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)

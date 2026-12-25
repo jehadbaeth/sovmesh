@@ -7,14 +7,19 @@ import java.net.URLEncoder
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
+import java.util.Base64
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.6.0"
+const val VERSION = "0.7.0"
+
+val WINDOWS = System.getProperty("os.name").startsWith("Windows")
+private val DATA = File(System.getenv("ProgramData") ?: "C:\\ProgramData", "sovmesh")
+private val SOCKET = if (WINDOWS) File(DATA, "run\\mesh.sock").path else "/run/mesh/mesh.sock"
 
 class ServiceError(message: String) : IOException(message)
 
 /** The background service, reached over its local socket. All calls block. */
-class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: "/run/mesh/mesh.sock") {
+class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SOCKET) {
 
     fun status(): Status = parseStatus(ask("GET", "/status"))
     fun ping(to: String): Pong = try {
@@ -59,14 +64,15 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: "/
 
     companion object {
         private const val INSTALLED = "/usr/local/bin/mesh"
-        val installed get() = File(INSTALLED).exists()
+        val installed get() = if (WINDOWS) File(SOCKET).parentFile.exists() else File(INSTALLED).exists()
 
         /** The program that came with this app, or the installed one. */
         private val bundled: String
-            get() = System.getProperty("compose.application.resources.dir")?.let { File(it, "mesh") }?.takeIf { it.exists() }?.path ?: INSTALLED
+            get() = System.getProperty("compose.application.resources.dir")?.let { File(it, if (WINDOWS) "mesh.exe" else "mesh") }?.takeIf { it.exists() }?.path ?: INSTALLED
 
         /** Runs with root rights. The system asks for the password, this app never sees it. */
         private fun asRoot(vararg command: String) {
+            if (WINDOWS) return asAdministrator(*command)
             val p = try {
                 ProcessBuilder("pkexec", *command).redirectErrorStream(true).start()
             } catch (e: IOException) {
@@ -81,12 +87,35 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: "/
             }
         }
 
-        private val user: String get() = System.getProperty("user.name")
+        /** Windows asks in its own window. The words after the program must not need quotes. */
+        private fun asAdministrator(vararg command: String) {
+            fun quoted(s: String) = "'" + s.replace("'", "''") + "'"
+            val script = "try { \$p = Start-Process -FilePath ${quoted(command[0])} -ArgumentList ${command.drop(1).joinToString(",", transform = ::quoted)} " +
+                "-Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit \$p.ExitCode } catch { exit 126 }"
+            val code = Base64.getEncoder().encodeToString(script.toByteArray(Charsets.UTF_16LE))
+            val p = ProcessBuilder(system("WindowsPowerShell\\v1.0\\powershell.exe"), "-NoProfile", "-NonInteractive", "-EncodedCommand", code)
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            when (p.waitFor()) {
+                0 -> {}
+                126 -> throw ServiceError("Cancelled, nothing was changed.")
+                else -> throw ServiceError("That did not work. The file ${File(DATA, "state\\mesh.log")} may say why.")
+            }
+        }
+
+        /** With the full path, so that no other program of this name is started. */
+        fun system(program: String) = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\$program").path
+
+        /** The name on Linux. On Windows the SID, because names can contain anything. */
+        private val user: String
+            get() = if (!WINDOWS) System.getProperty("user.name") else {
+                val out = ProcessBuilder(system("whoami.exe"), "/user", "/fo", "csv", "/nh").start().inputStream.bufferedReader().readText()
+                Regex("S-1-[0-9-]+").findAll(out).lastOrNull()?.value ?: throw ServiceError("Windows does not tell who you are")
+            }
 
         fun install(incoming: Boolean) =
             asRoot(*listOfNotNull(bundled, "install", "-manager", user, if (incoming) "-allow-incoming" else null).toTypedArray())
 
         /** Also brings an older service up to date. It does not touch the firewall. */
-        fun allowMe(version: String) = if (version == VERSION) asRoot(INSTALLED, "allow", user) else install(false)
+        fun allowMe(version: String) = if (version == VERSION) asRoot(if (WINDOWS) bundled else INSTALLED, "allow", user) else install(false)
     }
 }

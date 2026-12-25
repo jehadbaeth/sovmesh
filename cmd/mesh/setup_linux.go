@@ -107,6 +107,9 @@ PathChanged=/run/mesh/hosts
 WantedBy=multi-user.target
 `
 
+// service: systemd needs nothing special.
+func service(run func() error) error { return run() }
+
 func setup(install, incoming, purge, show, names bool) error {
 	if !show && os.Geteuid() != 0 {
 		return errors.New("this needs root, please use sudo. To see what it does, add -show")

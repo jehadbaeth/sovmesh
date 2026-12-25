@@ -37,6 +37,7 @@ compose.desktop.application {
         description = "Connects your own devices"
         targetFormats(TargetFormat.Deb, TargetFormat.Rpm)
         appResourcesRootDir.set(layout.projectDirectory.dir("resources")) // the mesh program, see build.sh
+        windows { iconFile.set(file("icon.ico")) }
         linux { iconFile.set(file("src/main/resources/icon.png")) }
     }
 }

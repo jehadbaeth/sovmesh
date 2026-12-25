@@ -65,7 +65,7 @@ private fun Install(app: AppState) = Page {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (Service.installed) "The background service is not running" else "First, a small background service", style = MaterialTheme.typography.titleMedium)
-            Text("It keeps the connection up, also while this window is closed. Your system asks for your password once. This app never sees it.")
+            Text("It keeps the connection up, also while this window is closed. " + (if (WINDOWS) "Windows asks for your permission once." else "Your system asks for your password once. This app never sees it."))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(incoming, { incoming = it })
                 Text("My other devices may use services on this computer, such as shared folders")
@@ -84,9 +84,9 @@ private fun Permission(app: AppState, s: Status) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 if (old) "The background service has another version than this app. Updating it interrupts the connection for a few seconds."
-                else "You can look, but not change anything yet. Allow it once with your password.",
+                else "You can look, but not change anything yet. Allow it once" + (if (WINDOWS) "." else " with your password."),
             )
-            Button({ app.run("Waiting for your password…") { Service.allowMe(s.me.version) } }, enabled = app.busy == null) { Text(if (old) "Update" else "Allow") }
+            Button({ app.run(if (WINDOWS) "Waiting for your permission…" else "Waiting for your password…") { Service.allowMe(s.me.version) } }, enabled = app.busy == null) { Text(if (old) "Update" else "Allow") }
         }
     }
 }

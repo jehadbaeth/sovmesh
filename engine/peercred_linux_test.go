@@ -1,9 +1,20 @@
 package engine
 
-import "testing"
+import (
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+)
 
-func TestOnlyRootMayChange(t *testing.T) {
-	if !allowed(0, 500) || !allowed(500, 500) || allowed(1000, 500) || allowed(65534, 500) {
-		t.Fatal("wrong callers allowed")
+func TestCallerID(t *testing.T) {
+	l := must(net.Listen("unix", filepath.Join(t.TempDir(), "s")))
+	defer l.Close()
+	c := must(net.Dial("unix", l.Addr().String()))
+	defer c.Close()
+	who, ok := callerID(must(l.Accept()))
+	if !ok || who.id != strconv.Itoa(os.Getuid()) || !who.root {
+		t.Fatalf("%+v %v", who, ok)
 	}
 }

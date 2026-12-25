@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /** What this app keeps for itself, and how it uses the desktop. */
 object Local {
-    private val config = File(System.getenv("XDG_CONFIG_HOME") ?: (System.getProperty("user.home") + "/.config"))
+    private val config = File(System.getenv("XDG_CONFIG_HOME") ?: System.getenv("APPDATA")?.takeIf { WINDOWS } ?: (System.getProperty("user.home") + "/.config"))
     private val file = File(config, "sovmesh/shortcuts.json")
 
     private fun all() = try { JSONObject(file.readText()) } catch (e: Exception) { JSONObject() }
@@ -19,16 +19,25 @@ object Local {
         file.writeText(all().put(address, shortcutsJson(list)).toString())
     }
 
-    fun open(url: String) { ProcessBuilder("xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
+    fun open(url: String) { if (WINDOWS) java.awt.Desktop.getDesktop().browse(java.net.URI(url)) else ProcessBuilder("xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
 
     fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+
+    /** The list of programs that Windows starts when this user signs in. */
+    private fun run(what: String, vararg more: String) =
+        ProcessBuilder(Service.system("reg.exe"), what, "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", *more)
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() == 0
 
     private val autostart = File(config, "autostart/sovmesh.desktop")
     private val program: String? get() = System.getProperty("jpackage.app-path")
     val canAutostart get() = program != null
     var startsWithDesktop: Boolean
-        get() = autostart.exists()
+        get() = if (WINDOWS) run("query", "/v", "sovmesh") else autostart.exists()
         set(on) {
+            if (WINDOWS) {
+                if (on) run("add", "/v", "sovmesh", "/d", "\"$program\" --hidden", "/f") else run("delete", "/v", "sovmesh", "/f")
+                return
+            }
             if (!on) autostart.delete()
             else {
                 autostart.parentFile.mkdirs()

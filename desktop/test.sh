@@ -15,7 +15,8 @@ for n in hub a b; do
   (trap 'kill $p' TERM; while :; do "${as[@]}" "$mesh" run -tun "" -dir "$MESH_TEST_DIR/$n" -socket "$MESH_TEST_DIR/$n.sock" 2>"$MESH_TEST_DIR/$n.log" & p=$!; wait $p; done) &
 done
 # On a desktop bus of its own, or it would talk to the app of the person testing.
-r=0; dbus-run-session -- ./gradlew --no-daemon test --rerun --console=plain -q || r=$?
+bus="dbus-run-session --"; [ "$OS" != Windows_NT ] || bus=
+r=0; $bus ./gradlew --no-daemon test --rerun --console=plain -q || r=$?
 [ -z "$2" ] || cp "$MESH_TEST_DIR"/shots/*.png "$2"
 [ $r = 0 ] || for f in "$MESH_TEST_DIR"/*.log; do echo "--- $f"; tail -n 5 "$f"; done
 exit $r
