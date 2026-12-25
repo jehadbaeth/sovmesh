@@ -183,7 +183,7 @@ private fun Mesh(app: AppState, s: Status) {
         }
     }
     if (adding) {
-        if (s.admin) AddDialog(s.devices, Local::copy, { adding = false }) { app.service.add(it) }
+        if (s.admin) AddDialog(s.devices, !s.isHub, Local::copy, { adding = false }) { name, pin -> app.service.add(name, pin) }
         else HowToAllow(s.name) { adding = false }
     }
 }
@@ -218,15 +218,15 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("May add and remove devices")
-                    Text("For your own phone or laptop. Turn it off if you lose the device.", style = MaterialTheme.typography.bodySmall)
+                    Text("With the PIN" + (if (s.pinSet) "." else ", which you have to set in the settings first.") + " Turn it off if you lose the device.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(d.admin, { on -> app.run { allowManaging(d.name, on) } }, enabled = s.mayChange && app.busy == null)
             }
         }
     }
     if (s.admin && !d.hub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
-    if (renaming) RenameDialog(d.name, { renaming = false }) { app.service.rename(d.name, it) }
-    if (removing) RemoveDialog(d, { removing = false }, gone) { app.service.remove(d.name) }
+    if (renaming) RenameDialog(d.name, !s.isHub, { renaming = false }) { name, pin -> app.service.rename(d.name, name, pin) }
+    if (removing) RemoveDialog(d, !s.isHub, { removing = false }, gone) { pin -> app.service.remove(d.name, pin) }
 }
 
 @Composable
@@ -239,6 +239,7 @@ private fun Confirm(title: String, text: String, yes: String, close: () -> Unit,
 private fun Settings(app: AppState, s: Status) {
     var leaving by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var newPin by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf(Local.startsWithDesktop) }
     Title("Settings")
     Card(Modifier.fillMaxWidth()) {
@@ -254,12 +255,20 @@ private fun Settings(app: AppState, s: Status) {
                 Box(Modifier.weight(1f)) { Fact("Name of this computer", s.name + ".mesh") }
                 TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
             }
+            if (s.isHub) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PIN for your devices")
+                    Text(if (s.pinSet) "Set. Devices need it to add, rename or remove others." else "Not set. Only this computer can add devices.", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton({ newPin = true }, enabled = s.mayChange) { Text(if (s.pinSet) "Change" else "Set a PIN") }
+            }
             Fact("Version of the service", s.me.version)
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)
         }
     }
     TextButton({ leaving = true }, enabled = s.mayChange) { Text("Leave this mesh", color = MaterialTheme.colorScheme.error) }
-    if (renaming) RenameDialog(s.name, { renaming = false }) { app.service.rename(s.name, it) }
+    if (renaming) RenameDialog(s.name, false, { renaming = false }) { name, _ -> app.service.rename(s.name, name) }
+    if (newPin) NewPinDialog({ newPin = false }) { app.service.setPin(it) }
     if (leaving) Confirm(
         "Leave this mesh?",
         if (s.isHub) "This computer is the meeting point. All your devices lose their connection and have to be added again." else "This computer loses access to your devices. To come back, it needs a new code.",

@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/term"
 )
 
 const usage = `mesh connects your own devices, without anybody else's server.
@@ -36,6 +38,7 @@ On the computer that is always on:
   sudo mesh remove NAME     shut a device out
   sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
   sudo mesh admin NAME      let that device do these three things too, -remove takes it back
+  sudo mesh pin             set the PIN that these devices need for it
 
 On every other device:
   sudo mesh join CODE       join with the code
@@ -46,6 +49,10 @@ Every command explains its options with -h.
 `
 
 func ask(socket, method, path, body string) (string, error) {
+	return askPin(socket, method, path, body, "")
+}
+
+func askPin(socket, method, path, body, pin string) (string, error) {
 	c := http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
@@ -53,6 +60,9 @@ func ask(socket, method, path, body string) (string, error) {
 	r, err := http.NewRequest(method, "http://mesh"+path, strings.NewReader(body))
 	if err != nil {
 		return "", err
+	}
+	if pin != "" {
+		r.Header.Set("Mesh-Pin", pin)
 	}
 	res, err := c.Do(r)
 	if err != nil {
@@ -67,6 +77,40 @@ func ask(socket, method, path, body string) (string, error) {
 		return "", errors.New(strings.TrimSpace(string(b)))
 	}
 	return string(b), nil
+}
+
+// change adds, removes or renames a device. Away from the hub this needs its PIN.
+func change(socket, path, body string) (string, error) {
+	out, err := ask(socket, "GET", "/status", "")
+	if err != nil {
+		return "", err
+	}
+	var s engine.Status
+	if err := json.Unmarshal([]byte(out), &s); err != nil {
+		return "", err
+	}
+	pin := ""
+	if s.Role == "device" && s.MayChange && s.Admin {
+		if pin, err = readPin("PIN of the mesh: "); err != nil {
+			return "", err
+		}
+	}
+	return askPin(socket, "POST", path, body, pin)
+}
+
+// readPin asks without showing the digits, or takes one line from a pipe. There
+// is no option for it, because others can see the options of a command.
+func readPin(prompt string) (string, error) {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		var p string
+		_, err := fmt.Scanln(&p)
+		return p, err
+	}
+	fmt.Fprint(os.Stderr, prompt)
+	b, err := term.ReadPassword(fd)
+	fmt.Fprintln(os.Stderr)
+	return strings.TrimSpace(string(b)), err
 }
 
 func command(name string, args []string) {
@@ -159,12 +203,36 @@ func command(name string, args []string) {
 		fmt.Println("This computer is now the hub, its mesh address is " + engine.MeshIP(engine.HubID).String() + ".\nAdd a device with: sudo mesh add NAME")
 	case "add":
 		n := one("a name")
-		c, err := ask(*socket, "POST", "/add", n)
+		c, err := change(*socket, "/add", n)
 		fail(err)
 		if err := printQR(os.Stdout, c); err == nil {
 			fmt.Printf("On a phone: open homemesh and scan this code.\n\n")
 		}
 		fmt.Printf("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n", n, c)
+	case "pin":
+		no := f.Bool("remove", false, "take the PIN away, then only the hub can manage the mesh")
+		_ = f.Parse(args)
+		if *no {
+			_, err := ask(*socket, "POST", "/pin", "")
+			fail(err)
+			fmt.Println("No PIN any more. Only this computer can manage the mesh now.")
+			break
+		}
+		p, err := readPin("New PIN, 6 to 12 digits: ")
+		fail(err)
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			again, err := readPin("Once more: ")
+			fail(err)
+			if p != again {
+				fail(errors.New("the two PINs are different, nothing was changed"))
+			}
+		}
+		if p == "" {
+			fail(errors.New("a PIN has 6 to 12 digits"))
+		}
+		_, err = ask(*socket, "POST", "/pin", p)
+		fail(err)
+		fmt.Println("Saved. Devices that you allow with \"mesh admin NAME\" need it to add, rename or remove devices.")
 	case "admin":
 		no := f.Bool("remove", false, "take the right back")
 		_ = f.Parse(args)
@@ -180,9 +248,13 @@ func command(name string, args []string) {
 			fail(err)
 			fmt.Println(n + says)
 		}
+		var s engine.Status
+		if out, err := ask(*socket, "GET", "/status", ""); err == nil && json.Unmarshal([]byte(out), &s) == nil && !s.PinSet && !*no {
+			fmt.Println("They need a PIN for it. Set one now: sudo mesh pin")
+		}
 	case "remove":
 		n := one("a name")
-		_, err := ask(*socket, "POST", "/remove", n)
+		_, err := change(*socket, "/remove", n)
 		fail(err)
 		fmt.Println(n + " can no longer connect.")
 	case "rename":
@@ -190,7 +262,7 @@ func command(name string, args []string) {
 		if f.NArg() != 2 {
 			fail(errors.New("please give both names: mesh rename OLD NEW"))
 		}
-		_, err := ask(*socket, "POST", "/rename", f.Arg(0)+" "+f.Arg(1))
+		_, err := change(*socket, "/rename", f.Arg(0)+" "+f.Arg(1))
 		fail(err)
 		fmt.Println("It can be reached as " + f.Arg(1) + ".mesh now.")
 	case "apply-names": // called by the system as root, see setup_linux.go

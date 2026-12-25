@@ -28,6 +28,7 @@ Decided:
 | `engine/ways.go` | A computer with several network cards: probes every way to the hub and leaves a bad one |
 | `engine/idle.go` | What an unused phone does not send |
 | `engine/manage.go` | Adding, removing and renaming devices, also from devices that the hub allows to |
+| `engine/pin.go` | The PIN such a device needs, checked and counted on the hub |
 | `engine/names.go` | Names such as `laptop.mesh`, and the root helper that writes them to `/etc/hosts` |
 | `engine/dns.go` | On phones: answers `.mesh` names and passes all other questions on |
 | `engine/selfstun.go` | How the hub learns and keeps its own external port |
@@ -79,7 +80,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 
 ## Lock order
 
-`daemon.managing` (one change to the list of devices at a time), then `hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
+`daemon.managing` (one change to the list of devices at a time) or `daemon.pinning` (one PIN at a time), then `hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
 
 ## Tests
 

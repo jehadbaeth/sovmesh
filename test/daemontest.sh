@@ -38,14 +38,20 @@ mesh hub rename mobile laptop 2>&1 | grep -q taken && mesh hub rename mobile pho
 until_ a phone direct
 mesh a add tv 2>&1 | grep -q 'mesh admin laptop'; ok $? "a may not add devices yet, and is told how"
 mesh a admin laptop 2>&1 | grep -q 'only be given on the hub'; ok $? "and cannot give itself the right"
-mesh hub admin laptop >/dev/null; C1=$(mesh a add tv | grep -o 'mesh1-.*'); C2=$(mesh a add tv | grep -o 'mesh1-.*'); [ ${#C2} -gt 80 ] && [ "$C1" != "$C2" ]; ok $? "allowed: a gets a code, and a new one when it asks again"
+mesh hub admin laptop | grep -q 'sudo mesh pin'; ok $? "the hub says that a PIN is missing"
+mesh a add tv 2>&1 | grep -q 'sudo mesh pin'; ok $? "without a PIN nothing works from afar"
+echo 123456 | mesh hub pin 2>&1 | grep -q 'too easy'; ok $? "a simple PIN is refused"
+echo 408216 | mesh hub pin >/dev/null; for _ in {1..50}; do mesh a status -json | grep -q '"admin":true' && break; sleep 0.1; done
+echo 999111 | mesh a add tv 2>&1 | grep -q 'wrong PIN'; ok $? "a wrong PIN is refused"
+pin() { echo 408216 | mesh "$@"; }
+C1=$(pin a add tv | grep -o 'mesh1-.*'); C2=$(pin a add tv | grep -o 'mesh1-.*'); [ ${#C2} -gt 80 ] && [ "$C1" != "$C2" ]; ok $? "allowed: a gets a code, and a new one when it asks again"
 mesh b leave >/dev/null; sleep 1; start b; mesh b join $C1 >/dev/null 2>&1; [ $? != 0 ]; ok $? "the replaced code is refused"
 mesh b join $C2 >/dev/null && until_ a tv direct; ok $? "b joins with the code from a"
-mesh a remove laptop 2>&1 | grep -q 'cannot remove itself'; ok $? "a cannot remove itself by mistake"
+pin a remove laptop 2>&1 | grep -q 'cannot remove itself'; ok $? "a cannot remove itself by mistake"
 mesh b remove laptop 2>&1 | grep -q 'mesh admin tv'; ok $? "b has not got the right"
-mesh a remove phone >/dev/null && mesh a rename tv phone >/dev/null && until_ a phone direct; ok $? "a removes one device and renames another"
-stop hub; start hub; until_ hub laptop online; mesh a rename phone x1 >/dev/null && mesh a rename x1 phone >/dev/null; ok $? "the right survives a restart of the hub"
-mesh hub admin -remove laptop >/dev/null; mesh a add tv 2>&1 | grep -q 'mesh admin'; ok $? "the right is taken back at once"
+pin a remove phone >/dev/null && pin a rename tv phone >/dev/null && until_ a phone direct; ok $? "a removes one device and renames another"
+stop hub; start hub; until_ hub laptop online; pin a rename phone x1 >/dev/null && pin a rename x1 phone >/dev/null; ok $? "the right survives a restart of the hub"
+mesh hub admin -remove laptop >/dev/null; pin a add tv 2>&1 | grep -q 'mesh admin'; ok $? "the right is taken back at once"
 until_ a phone direct
 mesh a off; sleep 0.5; ! reach a 10.77.0.1; ok $? "switched off"
 stop a; start a; mesh a status | grep -q 'switched off'; ok $? "still off after a restart"

@@ -93,6 +93,8 @@ type hub struct {
 	me        About
 	name      string                                // of the hub itself
 	manage    func(op, text string) (string, error) // changes the list for an admin
+	checkPin  func(id byte, pin string) error
+	pinSet    bool
 	block     [2]uint16
 	seenAt    func(id byte) string
 	addrs     func() []netip.AddrPort
@@ -125,7 +127,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		me.known = q.Public
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
-	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin}
+	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet}
 	for _, m := range h.members {
 		if m.ID == id {
 			continue

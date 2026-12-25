@@ -14,11 +14,11 @@ import (
 )
 
 // The hub keeps the list of devices. Devices that it allows, called admins, may
-// ask it to add, remove and rename others. Only a person at the hub can give
+// ask it to add, remove and rename others, with the PIN from pin.go. Only a person at the hub can give
 // this right, so that a lost phone cannot pass it on.
 
 // manage changes the list of devices, on the hub itself or by asking it.
-func (d *daemon) manage(op, text string) (string, error) {
+func (d *daemon) manage(op, text, pin string) (string, error) {
 	d.mu.Lock()
 	h, n := d.hub, d.node
 	d.mu.Unlock()
@@ -26,7 +26,7 @@ func (d *daemon) manage(op, text string) (string, error) {
 	case h != nil:
 		return d.manageHere(op, text)
 	case n != nil:
-		return n.manage(op, text)
+		return n.manage(op, text, pin)
 	}
 	return "", errors.New("this works only while the device is in a mesh and switched on")
 }
@@ -78,6 +78,11 @@ func (h *hub) serveManage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "a device cannot remove itself, please use leave", http.StatusConflict)
 		return
 	}
+	if err := h.checkPin(a.As4()[3], r.Header.Get(pinHeader)); err != nil {
+		log.Printf("%s may not %s: %v", name, op, err)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
 	out, err := h.manage(op, text)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
@@ -87,8 +92,13 @@ func (h *hub) serveManage(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, out)
 }
 
-func (n *node) manage(op, text string) (string, error) {
-	res, err := n.hubClient(12*time.Second).Post("http://"+ctlIP(HubID).String()+"/manage/"+op, "text/plain", strings.NewReader(text))
+func (n *node) manage(op, text, pin string) (string, error) {
+	r, err := http.NewRequest(http.MethodPost, "http://"+ctlIP(HubID).String()+"/manage/"+op, strings.NewReader(text))
+	if err != nil {
+		return "", err
+	}
+	r.Header.Set(pinHeader, pin)
+	res, err := n.hubClient(12 * time.Second).Do(r)
 	if err != nil {
 		return "", errors.New("the computer at home does not answer, please try again")
 	}
@@ -124,7 +134,7 @@ func (d *daemon) setAdmin(name string, yes bool) error {
 	if !c.Devices[i].Until.IsZero() {
 		return errors.New("this device has not joined yet")
 	}
-	c.Devices[i].Admin = yes
+	c.Devices[i].Admin, c.Devices[i].Wrong, c.Devices[i].Locked = yes, 0, time.Time{}
 	if err := d.save(c); err != nil {
 		return err
 	}

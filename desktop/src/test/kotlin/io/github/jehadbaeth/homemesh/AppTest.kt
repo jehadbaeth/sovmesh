@@ -87,22 +87,37 @@ class AppTest {
             onNodeWithText("10.77.0.2", substring = true).performClick()
             onNodeWithText("May add and remove devices").performScrollTo(); shot("right")
             onNode(isToggleable()).performClick()
+            onNodeWithText("Settings").performScrollTo().performClick()
+            onNodeWithText("Set a PIN").performClick()
+            onNodeWithText("New PIN, 6 to 12 digits").performTextInput("408216")
+            onNodeWithText("Once more").performTextInput("408217")
+            onNodeWithText("Save").assertIsNotEnabled()
+            onNodeWithText("Once more").performTextReplacement("408216"); shot("new-pin")
+            onNodeWithText("Save").performClick()
+            until("Set. Devices need it")
             waitUntil("the laptop has the right", 8000) { laptop.status().admin }
         }
         show("a") {
             until("You can reach your devices.")
             onNodeWithText("Add a device").performClick()
             onNodeWithText("Name").performTextInput("tablet")
+            onNodeWithText("Next").assertIsNotEnabled()
+            onNodeWithText("PIN of your mesh").performTextInput("999111")
+            onNodeWithText("Next").performClick()
+            until("Wrong PIN, 4 more"); shot("wrong-pin")
+            onNodeWithText("PIN of your mesh").performTextInput("408216")
             onNodeWithText("Next").performClick()
             until("There is already a device called tablet")
             onNodeWithText("Name").performTextReplacement("tv")
+            onNodeWithText("PIN of your mesh").performTextInput("408216")
             onNodeWithText("Next").performClick()
             until("Scan this code")
             val seen = MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(BufferedImageLuminanceSource(shot("code-from-laptop"))))).text
             assertTrue(seen.startsWith("mesh1-"))
         }
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
-        laptop.remove("tv")
+        assertFails { laptop.remove("tv") }
+        laptop.remove("tv", "408216")
         show("hub", dark = true) {
             until("tablet".let { "10.77.0.3" })
             onNodeWithText("10.77.0.3", substring = true).performClick()

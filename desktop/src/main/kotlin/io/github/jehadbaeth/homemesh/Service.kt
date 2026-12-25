@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.5.0"
+const val VERSION = "0.6.0"
 
 class ServiceError(message: String) : IOException(message)
 
@@ -22,9 +22,10 @@ class Service(private val socket: String = System.getenv("HOMEMESH_SOCKET") ?: "
     } catch (e: IOException) {
         Pong(null, false)
     }
-    fun add(name: String): String = ask("POST", "/add", name)
-    fun remove(name: String) { ask("POST", "/remove", name) }
-    fun rename(old: String, name: String) { ask("POST", "/rename", "$old $name") }
+    fun add(name: String, pin: String = ""): String = ask("POST", "/add", name, pin)
+    fun remove(name: String, pin: String = "") { ask("POST", "/remove", name, pin) }
+    fun rename(old: String, name: String, pin: String = "") { ask("POST", "/rename", "$old $name", pin) }
+    fun setPin(pin: String) { ask("POST", "/pin", pin) }
     fun allowManaging(name: String, yes: Boolean) { ask("POST", if (yes) "/admin" else "/noadmin", name) }
     fun join(code: String) { ask("POST", "/join", code) }
     fun turn(on: Boolean) { ask("POST", if (on) "/on" else "/off") }
@@ -34,11 +35,12 @@ class Service(private val socket: String = System.getenv("HOMEMESH_SOCKET") ?: "
     }
 
     /** One request in HTTP 1.0, so the answer simply ends with the connection. */
-    private fun ask(method: String, path: String, body: String = ""): String {
+    private fun ask(method: String, path: String, body: String = "", pin: String = ""): String {
+        require(pin.all { it in '0'..'9' })
         val answer = SocketChannel.open(StandardProtocolFamily.UNIX).use { c ->
             c.connect(UnixDomainSocketAddress.of(socket))
             val b = body.toByteArray()
-            val out = ByteBuffer.wrap("$method $path HTTP/1.0\r\nHost: mesh\r\nContent-Length: ${b.size}\r\n\r\n".toByteArray() + b)
+            val out = ByteBuffer.wrap("$method $path HTTP/1.0\r\nHost: mesh\r\nContent-Length: ${b.size}\r\n${if (pin.isEmpty()) "" else "Mesh-Pin: $pin\r\n"}\r\n".toByteArray() + b)
             while (out.hasRemaining()) c.write(out)
             val all = java.io.ByteArrayOutputStream()
             val buf = ByteBuffer.allocate(8192)

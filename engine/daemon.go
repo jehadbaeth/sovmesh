@@ -30,6 +30,7 @@ type daemon struct {
 	quit func() // ends the program, the service manager starts it again
 
 	managing sync.Mutex // one change to the list of devices at a time, taken before all others
+	pinning  sync.Mutex // one PIN at a time, taken before mu
 
 	mu   sync.Mutex
 	hub  *hub
@@ -45,10 +46,13 @@ type hubConfig struct {
 	BlockFrom int      `json:"block_from,omitempty"`
 	BlockTo   int      `json:"block_to,omitempty"`
 	LastID    byte     `json:"last_id"` // numbers are not given out again soon
+	Pin       *pinHash `json:"pin,omitempty"`
 	Devices   []Device `json:"devices"`
 }
 
 func (d *daemon) file(name string) string { return filepath.Join(d.dir, name) }
+
+func (d *daemon) read(name string) ([]byte, error) { return os.ReadFile(d.file(name)) }
 
 func writeFile(path string, v any) error {
 	b, ok := v.([]byte)
@@ -122,7 +126,7 @@ func (d *daemon) startHub() error {
 	}
 	h := newHub(s)
 	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
-	h.name, h.manage = d.conf.Name, d.manageHere
+	h.name, h.manage, h.checkPin, h.pinSet = d.conf.Name, d.manageHere, d.checkPin, d.conf.Pin != nil
 	for _, v := range d.conf.Devices {
 		if !v.Until.IsZero() && time.Now().After(v.Until) {
 			continue
@@ -447,8 +451,9 @@ func (d *daemon) serve(l net.Listener) error {
 		return "", d.becomeHub(q)
 	})
 	for _, op := range []string{"add", "remove", "rename"} {
-		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r)) })
+		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r), r.Header.Get(pinHeader)) })
 	}
+	change("/pin", func(r *http.Request) (string, error) { return "", d.setPin(text(r)) })
 	change("/admin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), true) })
 	change("/noadmin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), false) })
 	change("/join", func(r *http.Request) (string, error) { return "", d.join(text(r)) })

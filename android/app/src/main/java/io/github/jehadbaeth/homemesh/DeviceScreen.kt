@@ -87,6 +87,6 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
             Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
         }
     }
-    if (renaming) RenameDialog(d.name, { renaming = false }) { Engine.get(context).rename(d.name, it) }
-    if (removing) RemoveDialog(d, { removing = false }, back) { Engine.get(context).remove(d.name) }
+    if (renaming) RenameDialog(d.name, true, { renaming = false }) { name, pin -> Engine.get(context).rename(d.name, name, pin) }
+    if (removing) RemoveDialog(d, true, { removing = false }, back) { pin -> Engine.get(context).remove(d.name, pin) }
 }

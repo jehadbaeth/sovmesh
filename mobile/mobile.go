@@ -94,11 +94,15 @@ func (m *Mesh) Ping(to string) (string, error) {
 }
 
 // Add returns a one-time code for a new device. Like Remove and Rename it works
-// only if the hub allows it to this phone, and blocks for up to 12 s.
-func (m *Mesh) Add(name string) (string, error) { return m.c.Manage("add", name) }
-func (m *Mesh) Remove(name string) error        { _, err := m.c.Manage("remove", name); return err }
-func (m *Mesh) Rename(old, name string) error {
-	_, err := m.c.Manage("rename", old+" "+name)
+// only if the hub allows it to this phone, needs the PIN of the hub, and blocks
+// for up to 12 s.
+func (m *Mesh) Add(name, pin string) (string, error) { return m.c.Manage("add", name, pin) }
+func (m *Mesh) Remove(name, pin string) error {
+	_, err := m.c.Manage("remove", name, pin)
+	return err
+}
+func (m *Mesh) Rename(old, name, pin string) error {
+	_, err := m.c.Manage("rename", old+" "+name, pin)
 	return err
 }
 

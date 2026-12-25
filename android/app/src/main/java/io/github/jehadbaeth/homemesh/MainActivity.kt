@@ -229,7 +229,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
         Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
     if (adding) {
-        if (s.admin) AddDialog(s.devices, { copy(context, "homemesh", it) }, { adding = false }) { Engine.get(context).add(it) }
+        if (s.admin) AddDialog(s.devices, true, { copy(context, "homemesh", it) }, { adding = false }) { name, pin -> Engine.get(context).add(name, pin) }
         else HowToAllow(s.name) { adding = false }
     }
     if (always) AlertDialog(

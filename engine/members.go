@@ -29,12 +29,14 @@ const (
 // Device is a device the hub knows. While Until is set, Key belongs to the
 // one-time code and gives access to nothing but /join.
 type Device struct {
-	ID    byte      `json:"id"`
-	Name  string    `json:"name"`
-	Key   string    `json:"key"`
-	Until time.Time `json:"until,omitzero"`
-	About About     `json:"about,omitzero"`
-	Admin bool      `json:"admin,omitempty"` // may add, remove and rename devices
+	ID     byte      `json:"id"`
+	Name   string    `json:"name"`
+	Key    string    `json:"key"`
+	Until  time.Time `json:"until,omitzero"`
+	About  About     `json:"about,omitzero"`
+	Admin  bool      `json:"admin,omitempty"` // may add, remove and rename devices, with the PIN
+	Wrong  int       `json:"wrong,omitempty"` // PINs since the last right one
+	Locked time.Time `json:"locked,omitzero"` // no PIN is accepted until then
 
 	joinedKey string // the device has sent its own key, the change is on its way
 }
