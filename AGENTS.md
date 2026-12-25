@@ -8,7 +8,7 @@ A mesh VPN between one person's devices that owes nothing to anybody but the int
 
 Decided:
 
-- Order of work: Linux, Android, Windows. Do not start on Windows before the other two are done.
+- Order of work: Linux, Android, Windows.
 - The app creates its network interface itself. Nobody should need a script or a terminal for daily use.
 - Linux and Windows get a GUI that guides through setup and shows the status. The command line stays, with a flag for everything.
 - MIT licence. **Never copy code from STUNMESH-go**, which is LGPL. The project began as an experiment on top of it, and `udp/` was written new to replace its last part.
@@ -33,12 +33,13 @@ Decided:
 | `engine/dns.go` | On phones: answers `.mesh` names and passes all other questions on |
 | `engine/selfstun.go` | How the hub learns and keeps its own external port |
 | `engine/daemon.go` | The background service and its local socket, which every UI uses |
+| `engine/place_*.go`, `engine/peercred_*.go` | Where the service keeps its things, and who is calling, on each system |
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
-| `cmd/mesh/` | Command line and Linux installer |
+| `cmd/mesh/` | Command line, `setup_linux.go` and `setup_windows.go` install the service |
 | `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
 | `engine/about.go` | Names, systems, status and ping for every UI |
 | `ui/src` | Compose screens that the Android and the desktop app share |
-| `desktop/` | The app for Linux. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
+| `desktop/` | The app for Linux and Windows. `WindowsTray.kt` and the `WINDOWS` branches are what differs. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
 | `packaging/` | Linux packages, licences, the Android signing key, the version check |
 | `docs/` | Design and security for readers. Keep them true when the code changes |
 | `ROADMAP.md` | Features, their state, and the plan for the desktop app |
@@ -83,6 +84,10 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 ## Lock order
 
 `daemon.managing` (one change to the list of devices at a time) or `daemon.pinning` (one PIN at a time), then `hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
+
+## Windows
+
+The service is called `sovmesh` and runs as LocalSystem from `C:\Program Files\sovmesh`. Keys and the diary `mesh.log` are in `C:\ProgramData\sovmesh\state`, the socket is in `run` next to it. `packaging/sovmesh.iss` is the setup program. `packaging/test-windows.ps1` tests all of it on GitHub's machine, with the real driver, a user without rights, an update, a crash and removal. Start the workflow "release" by hand on a branch to run it.
 
 ## Tests
 

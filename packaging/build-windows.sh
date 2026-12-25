@@ -8,7 +8,7 @@ to=desktop/resources/windows-x64
 # Its licence allows this next to a program that uses it as intended.
 curl -sSfL --retry 3 -o dist/wintun.zip https://www.wintun.net/builds/wintun-0.14.1.zip
 echo "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51 *dist/wintun.zip" | sha256sum -c -
-unzip -qo dist/wintun.zip -d dist
+/c/Windows/System32/tar.exe -xf dist/wintun.zip -C dist
 cp dist/wintun/bin/amd64/wintun.dll "$to/"
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$to/mesh.exe" ./cmd/mesh
 { packaging/licences.sh

@@ -58,6 +58,8 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 
 ## Desktop app for Linux and Windows
 
+Windows: setup program, service, names, tray icon and permission window are done. It is not signed yet, and choosing between several network cards works only on Linux.
+
 One app for both systems. It only talks to the service over its local socket, so the connection does not depend on the window.
 
 1. **First start.** Two large choices: "This computer is always on, make it the meeting point" and "Join with a code". Each checks what it needs and says in plain words what is missing, such as a rule in the router.

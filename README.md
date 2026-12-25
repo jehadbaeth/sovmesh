@@ -2,7 +2,7 @@
 
 **Your own devices, your own network.** sovmesh connects your computers and phones into one private, encrypted network, wherever they are. No account, no rented server, nobody in between.
 
-> **Beta.** Linux and Android work and are in daily use by the author. Windows is not ready. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
+> **Beta.** Linux and Android work and are in daily use by the author. Windows is new and has been tried on few computers. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
 
@@ -45,6 +45,7 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 | Fedora, openSUSE | `.rpm` |
 | Arch, EndeavourOS, Manjaro | `.pkg.tar.zst`, with `sudo pacman -U FILE` |
 | A server without a screen, also ARM | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` |
+| Windows 10 (1809) or newer, 64 bit | `windows-setup.exe` |
 | Android 8 or newer | `.apk` |
 
 1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
@@ -52,6 +53,8 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 3. **On your phone**, open sovmesh and scan it. On another computer, paste the code.
 
 `SHA256SUMS` lists the checksums of all files.
+
+**Windows shows a blue warning** that it does not know the publisher, because the setup program is not signed. Compare the checksum, for example with `certutil -hashfile FILE SHA256`, then choose “More info” and “Run anyway”.
 
 ### Without a window
 
@@ -62,6 +65,8 @@ sudo mesh add laptop         # prints a code, works once, for 15 minutes
 sudo mesh join CODE          # on the laptop
 mesh status
 ```
+
+On Windows leave out `sudo` and open the terminal with “Run as administrator”.
 
 `mesh help` lists everything else, and `mesh install -show` tells what the installer would do without doing it.
 
@@ -90,7 +95,7 @@ Your internet provider, yes. Apart from that there is one exception, and you can
 - The hub has to be on. While it is off, devices cannot find each other.
 - Every device may reach every other one. There are no rules for single devices or ports yet.
 - Up to 253 devices, one hub.
-- Windows, macOS and iPhone are missing. Windows is next.
+- macOS and iPhone are missing.
 
 The [roadmap](ROADMAP.md) has the rest.
 
@@ -102,7 +107,7 @@ The command is just `mesh`, because it is shorter to type.
 
 ## Build it yourself
 
-`packaging/build.sh` makes the files for Linux and needs Go and a JDK 17 or newer. [AGENTS.md](AGENTS.md) has the map of the code, the tests and what we learned the hard way.
+`packaging/build.sh` makes the files for Linux and needs Go and a JDK 17 or newer. `packaging/build-windows.sh` makes the setup program on Windows. [AGENTS.md](AGENTS.md) has the map of the code, the tests and what we learned the hard way.
 
 ## Licence
 

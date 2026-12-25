@@ -8,6 +8,7 @@
 - Nobody can join without a code from your hub. A code works once, for 15 minutes.
 - Private keys stay on the device that made them.
 - The service on Linux runs as its own user with a single right, managing network interfaces. Only root and users that you allowed can change its settings.
+- On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys.
 
 ## What you should know
 
