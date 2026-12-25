@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -120,6 +121,9 @@ private fun Fact(label: Int, value: String) = Column {
 
 private const val SHOWN = 60
 
+/** Tenths only matter for small values. */
+private fun short(ms: Float) = String.format(Locale.getDefault(), if (ms < 9.95f && ms % 1f != 0f) "%.1f" else "%.0f", ms)
+
 /** Measures once a second, only on request and only while the screen is visible. */
 @Composable
 private fun Latency(d: Device) {
@@ -147,7 +151,7 @@ private fun Latency(d: Device) {
                         when {
                             last == null -> stringResource(R.string.latency_text)
                             last.ms == null -> stringResource(R.string.no_answer)
-                            else -> stringResource(R.string.ms, last.ms)
+                            else -> stringResource(R.string.ms, short(last.ms))
                         },
                         style = if (last == null) MaterialTheme.typography.bodySmall else MaterialTheme.typography.headlineMedium,
                     )
@@ -159,7 +163,7 @@ private fun Latency(d: Device) {
                 Graph(results, d.hub)
                 val ok = results.mapNotNull { it.ms }
                 if (ok.isNotEmpty()) Text(
-                    stringResource(R.string.summary, ok.min(), ok.average().toFloat(), ok.max(), results.size - ok.size, results.size),
+                    stringResource(R.string.summary, short(ok.min()), short(ok.average().toFloat()), short(ok.max()), results.size - ok.size, results.size),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (!d.hub) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,9 +182,9 @@ private fun Graph(results: List<Pong>, hub: Boolean) {
     val line = MaterialTheme.colorScheme.outlineVariant
     // Steps, so the graph does not change its scale all the time.
     val worst = results.maxOf { it.ms ?: 0f }
-    val top = listOf(10f, 25f, 50f, 100f, 200f, 500f, 1000f).firstOrNull { worst <= it } ?: 3000f
+    val top = listOf(2f, 5f, 10f, 25f, 50f, 100f, 200f, 500f, 1000f).firstOrNull { worst <= it } ?: 3000f
     Column {
-        Text(stringResource(R.string.ms, top), style = MaterialTheme.typography.labelSmall)
+        Text(stringResource(R.string.ms, short(top)), style = MaterialTheme.typography.labelSmall)
         Canvas(Modifier.fillMaxWidth().height(140.dp)) {
             for (i in 0..2) drawLine(line, Offset(0f, size.height * i / 2), Offset(size.width, size.height * i / 2))
             val step = size.width / SHOWN

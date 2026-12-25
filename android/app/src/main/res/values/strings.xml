@@ -47,8 +47,8 @@
     <string name="measure">Measure</string>
     <string name="stop">Stop</string>
     <string name="no_answer">No answer</string>
-    <string name="ms">%.0f ms</string>
-    <string name="summary">Fastest %1$.0f, average %2$.0f, slowest %3$.0f ms. No answer: %4$d of %5$d</string>
+    <string name="ms">%s ms</string>
+    <string name="summary">Fastest %1$s, average %2$s, slowest %3$s ms. No answer: %4$d of %5$d</string>
     <string name="direct">Direct</string>
     <string name="through_home">Through home</string>
     <string name="shortcuts">Shortcuts</string>

@@ -159,10 +159,12 @@ func (r *router) measure(to byte, wait time.Duration, done <-chan struct{}) (p P
 	ch := make(chan struct{}, 1)
 	r.waiting.Store(id, ch)
 	defer r.waiting.Delete(id)
-	p.Direct = to != HubID && r.me != HubID && r.direct[to].Load()
+	hub := to == HubID || r.me == HubID // nothing lies between the hub and a device
+	short := !hub && r.direct[to].Load()
+	p.Direct = hub || short
 	r.used(to)
 	start := time.Now()
-	r.sendCheck(to, appPing, id, p.Direct)
+	r.sendCheck(to, appPing, id, short)
 	t := time.NewTimer(wait)
 	defer t.Stop()
 	select {
