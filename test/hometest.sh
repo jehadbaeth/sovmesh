@@ -20,6 +20,8 @@ plug() { ip link add p$1 type veth peer name eth0 netns $1; ip link set p$1 mast
 plug hub home 192.168.5.14 192.168.5.1; plug printer home 192.168.5.9; plug pc hotel 192.168.7.2 192.168.7.1; plug net wan 203.0.113.80 203.0.113.1
 in_ net ip addr add 203.0.113.53/24 dev eth0
 in_ pc ip -6 addr add 2001:db8:7::2/64 dev eth0 nodad; in_ pc ip -6 route add default via 2001:db8:7::1; in_ net ip -6 addr add 2001:db8:9::80/64 dev eth0 nodad; in_ net ip -6 route add default via 2001:db8:9::1
+# Often a link into /run, which is empty here.
+r=$(readlink -m /etc/resolv.conf); [ -e "$r" ] || { mkdir -p "$(dirname "$r")"; touch "$r"; }
 echo "nameserver 203.0.113.53" > resolv.hub; echo "nameserver 192.168.7.1" > resolv.pc
 cat > web.py <<'P'
 import http.server, socket, socketserver, sys
