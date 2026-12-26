@@ -31,7 +31,11 @@ func routesFor(name string) func(Routes) error {
 			return err
 		}
 		netsh := func(verb string, p netip.Prefix) error {
-			out, err := exec.Command(filepath.Join(sys, "netsh.exe"), "interface", "ipv4", verb, "route", "prefix="+p.String(), "interface="+name, "metric=1", "store=active").CombinedOutput()
+			args := []string{"interface", "ipv4", verb, "route", "prefix=" + p.String(), "interface=" + name, "store=active"}
+			if verb == "add" { // delete refuses it
+				args = append(args, "metric=1")
+			}
+			out, err := exec.Command(filepath.Join(sys, "netsh.exe"), args...).CombinedOutput()
 			if err != nil {
 				return fmt.Errorf("netsh %s route %s: %w: %s", verb, p, err, strings.TrimSpace(string(out)))
 			}
@@ -44,6 +48,7 @@ func routesFor(name string) func(Routes) error {
 		}
 		now = nil
 		for _, p := range r.Home {
+			_ = netsh("delete", p) // from a service that has crashed
 			if err := netsh("add", p); err != nil {
 				return err
 			}
