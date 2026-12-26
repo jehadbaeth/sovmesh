@@ -51,6 +51,18 @@ func (d *daemon) check() (out []Finding) {
 
 func rank(l string) int { return slices.Index([]string{"bad", "info", "good"}, l) }
 
+// hasV4 tells whether the system knows a way out over IPv4. Connecting a UDP
+// socket only looks up the route, nothing is sent. Local addresses alone would
+// not do: mobile networks often have only IPv6 and translate.
+var hasV4 = func() bool {
+	c, err := net.Dial("udp4", "192.0.2.1:9")
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
+
 const routerV6 = "In the router at home, allow incoming UDP to the computer that is always on, for IPv6. Many routers call this “IPv6 host exposure” or “pinhole”."
 
 func (n *node) checkNode(add func(level, title, text, fix string)) {
@@ -86,6 +98,8 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 	}
 	seen, err := netip.ParseAddrPort(n.seenAt)
 	switch {
+	case has6 && !hasV4():
+		add("bad", "This network gave your device no IPv4 address", "The mesh works over IPv6, but some websites, such as GitHub, will not open.", "Switch Wi-Fi off and on again. If that does not help, the router or access point does not hand out addresses (DHCP). Use another Wi-Fi, or restart it.")
 	case n.hubOK() && at.Addr().IsPrivate(): // at home nobody needs a public address
 	case !n.public.IsValid() && n.reflector.IsValid():
 		add("info", "IPv4 is blocked or very strict here", "The home could not be asked for the public address of this network.", "Some hotels and companies block such traffic. Mobile data may work better.")

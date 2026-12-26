@@ -21,6 +21,7 @@ jobs:
       - run: test/nettest.sh build/mesh
       - run: test/daemontest.sh build/mesh
       - run: test/hometest.sh build/mesh
+      - run: test/v4test.sh
   desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 20

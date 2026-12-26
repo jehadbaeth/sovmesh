@@ -114,12 +114,13 @@ CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
 test/nettest.sh build/mesh
 test/daemontest.sh build/mesh
 test/hometest.sh build/mesh
+test/v4test.sh
 desktop/test.sh build/mesh [FOLDER FOR PICTURES]
 ```
 
 `test/fast.sh` runs the Go tests of the engine in parallel in about a minute.
 
-The three scripts need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.
+The scripts in `test` need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.
 
 For a bug, write the failing test first. Several faults here looked like bad networks and were our own.
 
