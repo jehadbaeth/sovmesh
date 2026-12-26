@@ -139,7 +139,7 @@ func (d *daemon) startHub() error {
 	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
 	h.name, h.manage, h.checkPin, h.pinSet = d.conf.Name, d.manageHere, d.checkPin, d.conf.Pin != nil
 	for _, v := range d.conf.Devices {
-		if !v.Until.IsZero() && time.Now().After(v.Until) {
+		if !v.Until.IsZero() && time.Now().After(v.Until) || !v.Ends.IsZero() && time.Now().After(v.Ends) {
 			continue
 		}
 		if err := h.admit(v); err != nil {
@@ -244,6 +244,7 @@ func (d *daemon) deviceJoined(v Device) error {
 	if i < 0 {
 		return errors.New("this device was removed")
 	}
+	v.Limit, v.Ends = c.Devices[i].Limit, c.Devices[i].Ends
 	c.Devices[i] = v
 	return d.save(c)
 }
@@ -259,7 +260,8 @@ func (d *daemon) save(c hubConfig) error {
 func (d *daemon) expire() {
 	for ; ; time.Sleep(20 * time.Second) {
 		for _, v := range d.devices() {
-			if !v.Until.IsZero() && time.Now().After(v.Until) {
+			if !v.Until.IsZero() && time.Now().After(v.Until) || !v.Ends.IsZero() && time.Now().After(v.Ends) {
+				log.Printf("the time of %s is over, removing it", v.Name)
 				_, _ = d.manageHere("remove", v.Name)
 			}
 		}
@@ -334,7 +336,7 @@ func (d *daemon) becomeHub(q InitRequest) error {
 }
 
 func (d *daemon) add(name string) (string, error) {
-	if !goodName.MatchString(name) {
+	if !goodName.MatchString(name) || slices.Contains([]string{"all", "none", netInternet, netHome}, name) {
 		return "", errors.New("a name has up to 31 small letters, digits and dashes")
 	}
 	// Asking again for a device that has not joined yet: a new code replaces the old one.
@@ -398,6 +400,7 @@ func (d *daemon) remove(name string) error {
 	}
 	id := c.Devices[i].ID
 	c.Devices = slices.Delete(slices.Clone(c.Devices), i, i+1)
+	forget(c.Devices, id)
 	err := d.save(c)
 	d.mu.Unlock()
 	if err == nil {
@@ -555,7 +558,7 @@ func (d *daemon) serve(l net.Listener) error {
 		}
 		return "", d.becomeHub(q)
 	})
-	for _, op := range []string{"add", "remove", "rename"} {
+	for _, op := range []string{"add", "remove", "rename", "access"} {
 		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r), r.Header.Get(pinHeader)) })
 	}
 	change("/stun", func(r *http.Request) (string, error) { return "", d.setStun(text(r)) })

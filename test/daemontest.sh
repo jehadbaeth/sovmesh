@@ -57,6 +57,20 @@ mesh a off; sleep 0.5; ! reach a 10.77.0.1; ok $? "switched off"
 stop a; start a; mesh a status | grep -q 'switched off'; ok $? "still off after a restart"
 mesh a join $CB 2>&1 | grep -q 'already belongs'; ok $? "and cannot join a second mesh"
 mesh a on; until_ a phone direct && until_ b laptop direct; ok $? "switched on again"
+mesh hub access phone laptop:7 >/dev/null; [ "$(mesh hub access phone)" = laptop:7 ]; ok $? "a limit is stored and shown"
+for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done
+A=$(mesh a status -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])')
+B=$(mesh b status -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])')
+serve() { in_ $1 python3 -m http.server $2 -d / >/dev/null 2>&1 & }; serve a 7; serve a 8; serve hub 7; serve b 8; sleep 1
+get() { in_ $1 curl -s -m 2 -o /dev/null http://$2/; }
+get b $A:7 && ! get b $A:8 && ! get b 10.77.0.1:7; ok $? "the limited device reaches the one port only"
+get a $B:8; ok $? "and the other way everything goes on"
+mesh hub access phone all >/dev/null; for _ in {1..50}; do get b 10.77.0.1:7 && break; sleep 0.1; done; get b $A:8; ok $? "the limit is lifted"
+mesh a log -n 50 | grep -q 'refused: device'; ok $? "refused packets are in the log"
+! grep -qE "$CA|$CB|408216" a/mesh.log* b/mesh.log* hub/mesh.log*; ok $? "no code and no PIN in any log"
+mesh hub add -only laptop:7 -days 2 guest >/dev/null; mesh hub status | grep guest | grep -q 'laptop:7, until'; ok $? "a guest with an end"; mesh hub remove guest >/dev/null
+mesh hub add -only nobody guest2 >/dev/null 2>&1; ! mesh hub status | grep -q guest2; ok $? "a guest with a wrong rule is not let in at all"
+until_ a phone direct; until_ b laptop direct
 stop hub; reach a $(mesh b status -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])'); ok $? "hub stopped, direct path goes on"
 start hub; stop a; start a; until_ a phone direct; ok $? "hub and a restarted, all by itself direct again"
 [ -z "$(find hub a b -type f ! -perm 600)" ]; ok $? "keys and settings are private"

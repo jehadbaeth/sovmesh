@@ -45,6 +45,8 @@ func (d *daemon) manageHere(op, text string) (string, error) {
 			return "", errors.New("please give the old and the new name")
 		}
 		return "", d.rename(p[0], p[1])
+	case "access":
+		return "", d.setAccess(text)
 	}
 	return "", errors.New("unknown request")
 }
@@ -57,7 +59,7 @@ func (h *hub) serveManage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 200))
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<10))
 	if err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -133,6 +135,9 @@ func (d *daemon) setAdmin(name string, yes bool) error {
 	}
 	if !c.Devices[i].Until.IsZero() {
 		return errors.New("this device has not joined yet")
+	}
+	if yes && (c.Devices[i].Limit != nil || !c.Devices[i].Ends.IsZero()) {
+		return fmt.Errorf("%s may not reach everything. Lift that first: sudo mesh access %s all", name, name)
 	}
 	c.Devices[i].Admin, c.Devices[i].Wrong, c.Devices[i].Locked = yes, 0, time.Time{}
 	if err := d.save(c); err != nil {

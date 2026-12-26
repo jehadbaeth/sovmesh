@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,6 +42,7 @@ On the computer that is always on:
   sudo mesh add NAME        get a one-time code for a new device
   sudo mesh remove NAME     shut a device out
   sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
+  sudo mesh access NAME ... what a device may reach: all, none, or such as media:8096 internet
   sudo mesh admin NAME      let that device do these three things too, -remove takes it back
   sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
   sudo mesh pin             set the PIN that these devices need for it
@@ -94,21 +96,50 @@ func askPin(socket, method, path, body, pin string) (string, error) {
 
 // change adds, removes or renames a device. Away from the hub this needs its PIN.
 func change(socket, path, body string) (string, error) {
+	out, err := changes(socket, [2]string{path, body})
+	return strings.Join(out, ""), err
+}
+
+// rules is the request for "access".
+func rules(name string, words []string, days float64) string {
+	r := name + " " + strings.Join(words, " ")
+	if days > 0 {
+		r += " ends=" + strconv.FormatInt(time.Now().Add(time.Duration(days*24*float64(time.Hour))).Unix(), 10)
+	}
+	return r
+}
+
+// changes does several things with one PIN. A rule that says all is left out,
+// because an older hub does not know rules.
+func changes(socket string, all ...[2]string) (outs []string, err error) {
 	out, err := ask(socket, "GET", "/status", "")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var s engine.Status
 	if err := json.Unmarshal([]byte(out), &s); err != nil {
-		return "", err
+		return nil, err
 	}
 	pin := ""
 	if s.Role == "device" && s.MayChange && s.Admin {
 		if pin, err = readPin("PIN of the mesh: "); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	return askPin(socket, "POST", path, body, pin)
+	for i, c := range all {
+		if i > 0 && c[0] == "/access" && strings.HasSuffix(c[1], " all") {
+			continue
+		}
+		out, err := askPin(socket, "POST", c[0], c[1], pin)
+		if err != nil {
+			if i > 0 && all[0][0] == "/add" { // a guest without its limits must not get in
+				_, _ = askPin(socket, "POST", "/remove", all[0][1], pin)
+			}
+			return nil, err
+		}
+		outs = append(outs, out)
+	}
+	return outs, nil
 }
 
 // readPin asks without showing the digits, or takes one line from a pipe. There
@@ -236,13 +267,44 @@ func command(name string, args []string) {
 		fail(err)
 		fmt.Println(forSystem("This computer is now the hub, its mesh address is " + engine.MeshIP(engine.HubID).String() + ".\nAdd a device with: sudo mesh add NAME"))
 	case "add":
+		only := f.String("only", "", "a guest: what it may reach, such as \"media:8096 internet\"")
+		days := f.Float64("days", 0, "a guest: remove it after this many days")
 		n := one("a name")
-		c, err := change(*socket, "/add", n)
+		cs, err := changes(*socket, [2]string{"/add", n}, [2]string{"/access", rules(n, strings.Fields(cmp.Or(*only, "all")), *days)})
 		fail(err)
+		c := cs[0]
 		if err := printQR(os.Stdout, c); err == nil {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
 		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
+	case "access":
+		days := f.Float64("days", 0, "remove the device after this many days, 0: never")
+		_ = f.Parse(args)
+		if f.NArg() == 0 {
+			fail(errors.New("please give the name of a device: mesh access NAME all|none|TARGETS"))
+		}
+		if f.NArg() == 1 && *days == 0 {
+			out, err := ask(*socket, "GET", "/status", "")
+			fail(err)
+			var s engine.Status
+			fail(json.Unmarshal([]byte(out), &s))
+			i := slices.IndexFunc(s.Devices, func(d engine.DeviceStatus) bool { return d.Name == f.Arg(0) })
+			if i < 0 {
+				fail(errors.New("there is no device called " + f.Arg(0)))
+			}
+			if !s.Admin {
+				fail(errors.New("only the hub and devices that manage the mesh know this"))
+			}
+			fmt.Println(cmp.Or(s.Devices[i].Access, "all"))
+			break
+		}
+		words := f.Args()[1:]
+		if len(words) == 0 {
+			words = []string{"all"}
+		}
+		_, err := change(*socket, "/access", rules(f.Arg(0), words, *days))
+		fail(err)
+		fmt.Println("Saved. It counts at once.")
 	case "stun":
 		_ = f.Parse(args)
 		if f.NArg() == 0 {
@@ -436,6 +498,15 @@ func printStatus(w io.Writer, s engine.Status) {
 		about := strings.Trim(d.Host+", "+d.OS, ", ")
 		if d.Version != "" && d.Version != engine.Version {
 			about += ", version " + d.Version
+		}
+		if d.Quantum {
+			state += ", pq"
+		}
+		if d.Access != "" {
+			about += ", may reach: " + d.Access
+		}
+		if d.Ends > 0 {
+			about += ", until " + time.Unix(d.Ends, 0).Format("2 Jan 15:04")
 		}
 		fmt.Fprintln(w, strings.TrimRight(fmt.Sprintf("  %-14s %-12s %-24s %s", d.Name, d.Address, state, about), " "))
 	}

@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -31,7 +32,7 @@ type syncRequest struct {
 }
 
 // abilities is what this version can do, for others that may be older.
-var abilities = []string{canQuantum}
+var abilities = []string{canQuantum, canRules}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -43,6 +44,9 @@ type peerInfo struct {
 	Rest     bool             `json:"rest,omitempty"`      // no direct path wanted now
 	LastSeen int64            `json:"last_seen,omitempty"` // Unix seconds, only while offline
 	About    About            `json:"about,omitzero"`
+	Ports    []portRange      `json:"ports,omitzero"`    // it may reach only these ports of us. Missing: all
+	Access   string           `json:"access,omitempty"`  // its rules, only for admins
+	Ends     int64            `json:"ends,omitempty"`    // and until when, Unix seconds
 	Quantum  bool             `json:"quantum,omitempty"` // its connection with the hub is protected
 	Secret   []byte           `json:"secret,omitempty"`  // for the direct path, see quantum.go
 }
@@ -65,9 +69,11 @@ type syncReply struct {
 	HeldMS    int64            `json:"held_ms"`
 	Hub       About            `json:"hub"`
 	HubName   string           `json:"hub_name,omitempty"`
-	Name      string           `json:"name,omitempty"`  // of the asking device
-	Admin     bool             `json:"admin,omitempty"` // whether it may manage the mesh
-	Can       []string         `json:"can,omitempty"`   // the hub
+	Name      string           `json:"name,omitempty"`    // of the asking device
+	Admin     bool             `json:"admin,omitempty"`   // whether it may manage the mesh
+	Limited   bool             `json:"limited,omitempty"` // the asking device may not reach everything
+	Ends      int64            `json:"ends,omitempty"`    // and is removed then, Unix seconds
+	Can       []string         `json:"can,omitempty"`     // the hub
 }
 
 type member struct {
@@ -78,6 +84,8 @@ type member struct {
 	asked     int // number of the newest question
 	admin     bool
 	abilities []string
+	limit     *limit
+	ends      time.Time
 	secrets   secretStore
 	secretAt  time.Time      // when WireGuard got one for the first time
 	known     netip.AddrPort // last public address that was not empty
@@ -107,6 +115,7 @@ type hub struct {
 	me          About
 	name        string // of the hub itself
 	keepSecrets func(id byte, s secretStore) error
+	rules       atomic.Pointer[ruleTable]             // nil: no device is limited
 	manage      func(op, text string) (string, error) // changes the list for an admin
 	checkPin    func(id byte, pin string) error
 	pinSet      bool
@@ -147,18 +156,34 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if fresh {
 		detail("hub", "%s: public %s, addresses %v, seen at %s, moved %v", me.Name, q.Public, q.Addrs, h.seenAt(id), moved)
 	}
-	me.abilities = q.Can
+	if !slices.Equal(me.abilities, q.Can) {
+		me.abilities = q.Can
+		h.spread()
+	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
+	if r.Limited = me.limit != nil; !me.ends.IsZero() {
+		r.Ends = me.ends.Unix()
+	}
 	made := h.st.handshakes()
 	for _, m := range h.members {
 		if m.ID == id {
 			continue
 		}
 		m.Online = now.Sub(m.seen) < onlineFor
+		if hides(me, m) {
+			continue
+		}
 		i := m.peerInfo
+		i.Ports = m.limit.ports(id)
+		if me.admin && (m.limit != nil || !m.ends.IsZero()) {
+			i.Access = m.limit.text(h.nameOf)
+			if !m.ends.IsZero() {
+				i.Ends = m.ends.Unix()
+			}
+		}
 		i.Quantum = protected(made, m.Key, m.secretAt)
-		i.Rest = slices.Contains(m.rest, id) || slices.Contains(q.Rest, m.ID)
+		i.Rest = slices.Contains(m.rest, id) || slices.Contains(q.Rest, m.ID) || hides(m, me)
 		if !m.Online && !m.seen.IsZero() {
 			i.LastSeen = m.seen.Unix()
 		}
@@ -206,7 +231,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil

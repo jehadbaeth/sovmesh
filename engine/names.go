@@ -207,7 +207,7 @@ func namesFile(socket string) string { return filepath.Join(filepath.Dir(socket)
 
 // rename gives a device, or the hub itself, another name.
 func (d *daemon) rename(old, name string) error {
-	if !goodName.MatchString(name) {
+	if !goodName.MatchString(name) || slices.Contains([]string{"all", "none", netInternet, netHome}, name) {
 		return errors.New("a name has up to 31 small letters, digits and dashes")
 	}
 	d.mu.Lock()

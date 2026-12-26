@@ -38,6 +38,8 @@ type Device struct {
 	Wrong  int       `json:"wrong,omitempty"` // PINs since the last right one
 	Locked time.Time `json:"locked,omitzero"` // no PIN is accepted until then
 
+	Limit   *limit      `json:"limit,omitempty"`  // nil: it may reach everything, see rules.go
+	Ends    time.Time   `json:"ends,omitzero"`    // it is removed then
 	Secrets secretStore `json:"secrets,omitzero"` // see quantum.go
 
 	joinedKey string // the device has sent its own key, the change is on its way
@@ -56,6 +58,7 @@ func newHub(s *station) *hub {
 		return ""
 	}
 	h.addrs = func() []netip.AddrPort { return localAddrs("", s.port()) }
+	s.route.passing = h.passing
 	return h
 }
 
@@ -90,7 +93,7 @@ func (h *hub) admit(d Device) error {
 		h.st.bind.probeKeys.Store(d.ID, p)
 	}
 	if d.Until.IsZero() {
-		m := &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}, admin: d.Admin, secrets: d.Secrets}
+		m := &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}, admin: d.Admin, secrets: d.Secrets, limit: d.Limit, ends: d.Ends}
 		if !d.Secrets.Now.none() {
 			if err := h.st.setSecret(d.Key, d.Secrets.Now); err != nil {
 				return err
@@ -98,6 +101,7 @@ func (h *hub) admit(d Device) error {
 			m.secretAt = time.Now()
 		}
 		h.members[d.ID] = m
+		h.spread() // before the first packet can come
 	} else {
 		h.pending[d.ID] = &d
 	}
@@ -120,6 +124,14 @@ func (h *hub) expelLocked(id byte) {
 	h.st.bind.probeKeys.Delete(id)
 	delete(h.members, id)
 	delete(h.pending, id)
+	for _, m := range h.members {
+		if m.limit != nil { // numbers are given out again one day
+			one := []Device{{Limit: m.limit}}
+			forget(one, id)
+			m.limit = one[0].Limit
+		}
+	}
+	h.spread()
 	for k := range h.pairs {
 		if k[0] == id || k[1] == id {
 			delete(h.pairs, k)
@@ -178,6 +190,7 @@ func (h *hub) serveJoin(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		still := h.pending[id] == d
 		if still {
+			now.Limit, now.Ends = d.Limit, d.Ends
 			h.expelLocked(id)
 		}
 		h.mu.Unlock()

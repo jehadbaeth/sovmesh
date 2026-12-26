@@ -276,6 +276,8 @@ type node struct {
 	q            quantum
 	secretEvery  time.Duration
 	hubAbilities []string
+	limited      bool // we may not reach everything
+	ends         int64
 
 	probeKey probeKey
 	wayMu    sync.Mutex
@@ -326,6 +328,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 		n.q.file = filepath.Join(filepath.Dir(file), secretsFile)
 	}
 	n.loadSecrets()
+	n.route.guard.wait.Store(true)
 	invalid := n.wrongSecret
 	s.onInvalid.Store(&invalid)
 	// Everything without a direct path goes to the hub.
@@ -560,7 +563,7 @@ func (n *node) syncOnce(c *http.Client) error {
 	if n.seenAt != r.SeenAt || n.reflector != r.Reflector {
 		detail("hub", "it sees us at %s, its reflector is %s, answer after %s", r.SeenAt, r.Reflector, time.Since(sent).Round(time.Millisecond))
 	}
-	n.hubAbilities = r.Can
+	n.hubAbilities, n.limited, n.ends = r.Can, r.Limited, r.Ends
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
@@ -578,6 +581,7 @@ func (n *node) syncOnce(c *http.Client) error {
 				_ = n.dev.IpcSet("public_key=" + k + "\nremove=true\n")
 			}
 			n.route.direct[id].Store(false)
+			n.route.guard.set(id, nil)
 			n.bind.set(id, nil)
 			delete(n.peers, id)
 			log.Printf("device %s was removed", p.info.Name)
@@ -590,6 +594,7 @@ func (n *node) syncOnce(c *http.Client) error {
 			n.peers[i.ID] = p
 		}
 		i.About = i.About.clean()
+		n.route.guard.set(i.ID, i.Ports)
 		if old := p.info; old.Online != i.Online || old.Public != i.Public || old.Rest != i.Rest || !slices.Equal(old.Addrs, i.Addrs) || old.Name != i.Name {
 			detail("peer", "%s (%d): online %v, resting %v, public %s, addresses %v, %s %s", i.Name, i.ID, i.Online, i.Rest, i.Public, i.Addrs, i.About.OS, i.About.Version)
 		}
@@ -608,6 +613,7 @@ func (n *node) syncOnce(c *http.Client) error {
 			n.usePairSecret(p, i)
 		}
 	}
+	n.route.guard.wait.Store(false)
 	for _, o := range r.Races {
 		if p := n.peers[o.Peer]; p != nil && p.raceNr != o.Nr {
 			p.raceNr = o.Nr

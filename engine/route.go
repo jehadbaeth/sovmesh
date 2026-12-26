@@ -50,6 +50,9 @@ type router struct {
 	onPing func(from byte) // the direct path delivers packets to us
 	onPong func(from byte, id uint64)
 
+	guard   guard               // who may reach us, see rules.go
+	passing func(p []byte) bool // on the hub: whether a packet between two devices may go on
+
 	forwarded, dropped atomic.Uint64
 	app                [256]atomic.Int64  // when apps last exchanged a packet with a device, Unix ms
 	sent, received     [256]atomic.Uint64 // bytes of apps
@@ -91,6 +94,7 @@ func (r *router) pump(from tun.Device, network byte) {
 			continue
 		}
 		if network == netMesh {
+			r.guard.outgoing(p)
 			r.used(p[19])
 			r.sent[p[19]].Add(uint64(len(p)))
 			if r.direct[p[19]].Load() {
@@ -137,7 +141,7 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 			}
 			p[13], p[17] = netMesh, netMesh
 		} else if inNet(p[16:], netMesh) && p[19] != r.me {
-			if r.me == HubID { // forward between two devices, drop when busy
+			if r.me == HubID && (r.passing == nil || r.passing(p)) { // forward between two devices, drop when busy
 				select {
 				case r.out <- append([]byte(nil), p...):
 					r.forwarded.Add(1)
@@ -154,6 +158,9 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		case p[19] == r.me && inNet(p[12:], netMesh) && inNet(p[16:], netMesh):
 			if p[9] == protoPing {
 				r.appCheck(p)
+				continue
+			}
+			if !r.guard.incoming(p) {
 				continue
 			}
 		case p[19] == r.me && inNet(p[12:], netCtl) && inNet(p[16:], netCtl):

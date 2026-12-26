@@ -71,6 +71,8 @@ type DeviceStatus struct {
 	Sent     uint64 `json:"sent"`                // bytes of apps since the start
 	Received uint64 `json:"received"`
 	Admin    bool   `json:"admin,omitempty"`   // may manage the mesh, only known on the hub
+	Access   string `json:"access,omitempty"`  // what it may reach if that is not all, only for those who manage
+	Ends     int64  `json:"ends,omitempty"`    // it is removed then, Unix seconds
 	Quantum  bool   `json:"quantum,omitempty"` // the way there is safe from quantum computers too
 	About
 }
@@ -87,6 +89,9 @@ type Status struct {
 	Problem   string         `json:"problem,omitempty"`    // why it failed
 	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
 	Admin     bool           `json:"admin,omitempty"`      // this device may add, remove and rename devices
+	Limited   bool           `json:"limited,omitempty"`    // this device may not reach everything
+	Ends      int64          `json:"ends,omitempty"`       // and is removed then, Unix seconds
+	Can       []string       `json:"can,omitempty"`        // what the hub can do
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
 	Stun      string         `json:"stun,omitempty"`       // on the hub: the server that tells its IPv4 address, or none
 	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
@@ -115,7 +120,7 @@ func (d *daemon) status() Status {
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
-		s.Name, s.Admin = cmp.Or(c.Name, "hub"), true
+		s.Name, s.Admin, s.Can = cmp.Or(c.Name, "hub"), true, abilities
 		s.PinSet, s.Stun = c.Pin != nil, cmp.Or(c.Stun, DefaultStun)
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -129,6 +134,12 @@ func (d *daemon) status() Status {
 			} else if m != nil && !m.seen.IsZero() {
 				x.LastSeen = m.seen.Unix()
 			}
+			if x.Access = v.Limit.text(h.nameOf); v.Limit == nil && v.Ends.IsZero() {
+				x.Access = ""
+			}
+			if !v.Ends.IsZero() {
+				x.Ends = v.Ends.Unix()
+			}
 			h.st.traffic(&x, v.ID)
 			s.Devices = append(s.Devices, x)
 		}
@@ -138,6 +149,7 @@ func (d *daemon) status() Status {
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin = n.st.Name, n.st.Admin
+		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")
 		made := n.handshakes()
 		viaHub := protected(made, n.st.HubKey, n.q.since)
@@ -147,7 +159,7 @@ func (d *daemon) status() Status {
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
-			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, About: p.info.About}
+			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
 			if p.direct {
 				x.State, x.RTTms, x.Quantum = "direct", p.rtt.Milliseconds(), protected(made, p.info.Key, p.secretAt)
 			} else if p.info.Online {
