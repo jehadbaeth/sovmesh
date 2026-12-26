@@ -31,7 +31,16 @@ object Engine {
             override fun servers(): String = servers(app)
             override fun name(): String = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
             override fun system(): String = "Android " + Build.VERSION.RELEASE
-        }).also { mesh = it }
+        }).also { m ->
+            mesh = m
+            // The app then ends as usual, but the log tells why.
+            val before = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                runCatching { m.note("crash", "${t.name}: ${e.stackTraceToString().take(4000)}") }
+                before?.uncaughtException(t, e)
+            }
+            m.note("android", "the app starts, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, level ${Build.VERSION.SDK_INT}")
+        }
     }
 
     /** The commands of the engine, the same as on a computer. */

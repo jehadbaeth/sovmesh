@@ -86,6 +86,7 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 	}
 	seen, err := netip.ParseAddrPort(n.seenAt)
 	switch {
+	case n.hubOK() && at.Addr().IsPrivate(): // at home nobody needs a public address
 	case !n.public.IsValid() && n.reflector.IsValid():
 		add("info", "IPv4 is blocked or very strict here", "The home could not be asked for the public address of this network.", "Some hotels and companies block such traffic. Mobile data may work better.")
 	case n.public.IsValid() && err == nil && seen.Addr().Is4() && !seen.Addr().IsPrivate() && seen != n.public:

@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
 // Adding, renaming and removing devices, the same on the phone and the computer.
 
 private val goodName = Regex("[a-z0-9][a-z0-9-]{0,30}")
+/** No suggestions: names of devices are not words. */
+private val PLAIN = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii)
 private const val CODE_LASTS = 15 * 60L
 
 /** What a person typed, as a name the mesh accepts. */
@@ -110,11 +112,11 @@ fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> U
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (code.isEmpty()) {
                     Text("Give it a short name, such as phone or laptop.")
-                    OutlinedTextField(name, { name = tidy(it) }, singleLine = true, label = { Text("Name") }, isError = name.isNotEmpty() && !goodName.matches(name))
+                    OutlinedTextField(name, { name = tidy(it) }, singleLine = true, label = { Text("Name") }, keyboardOptions = PLAIN, isError = name.isNotEmpty() && !goodName.matches(name))
+                    if (askPin) AskPin(pin, keep, { keep = it }) { pin = it }
                     if ("rules" in s.can) guest.let { g ->
                         if (g == null) TextButton({ guest = Access(false) }) { Text("It belongs to a guest") } else AccessPicker(g, s, name) { guest = it }
                     }
-                    if (askPin) AskPin(pin, keep, { keep = it }) { pin = it }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 } else if (joined != null) Text("${joined.title} has joined.")
@@ -167,7 +169,7 @@ private fun Code(code: String, ends: Long, copy: (String) -> Unit) {
 @Composable
 fun RenameDialog(old: String, askPin: Boolean, close: () -> Unit, rename: (String, String) -> Unit) =
     Changing(close, "Rename", "Save", { it != old && goodName.matches(it) }, old, askPin, rename) { name, set ->
-    OutlinedTextField(name, { set(tidy(it)) }, singleLine = true, label = { Text("New name") }, suffix = { Text(".mesh") })
+    OutlinedTextField(name, { set(tidy(it)) }, singleLine = true, label = { Text("New name") }, keyboardOptions = PLAIN, suffix = { Text(".mesh") })
 }
 
 /** [remove] gets the PIN, and blocks. */

@@ -224,7 +224,8 @@ func (g *gateway) tcp(r *tcp.ForwarderRequest) {
 		out.Close()
 		<-done
 	}
-	detail("gateway", "device %d to %s: %d bytes up, %d down, %s", from, to, up, down, time.Since(start).Round(time.Millisecond))
+	// Without the address: the log must not become a list of visited websites.
+	detail("gateway", "device %d to port %d: %d bytes up, %d down, %s", from, to.Port(), up, down, time.Since(start).Round(time.Millisecond))
 }
 
 func (g *gateway) udp(r *udp.ForwarderRequest) {
