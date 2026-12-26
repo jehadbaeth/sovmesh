@@ -71,6 +71,17 @@ mesh a log -n 50 | grep -q 'refused: device'; ok $? "refused packets are in the 
 mesh hub add -only laptop:7 -days 2 guest >/dev/null; mesh hub status | grep guest | grep -q 'laptop:7, until'; ok $? "a guest with an end"; mesh hub remove guest >/dev/null
 mesh hub add -only nobody guest2 >/dev/null 2>&1; ! mesh hub status | grep -q guest2; ok $? "a guest with a wrong rule is not let in at all"
 until_ a phone direct; until_ b laptop direct
+head -c 30000000 /dev/urandom > big.bin; echo hello > "a b.txt"; mkdir got
+mesh a send phone big.bin "a b.txt" > send.out 2>&1; ok $? "two files sent: $(mesh a log -n 400 | grep 'to phone: 30000000' | grep -o '[0-9.]* Mbit/s')"
+mesh b files | grep -q 'a b.txt.*from laptop.*done'; ok $? "they are listed"
+mesh b get -d got >/dev/null && cmp big.bin got/big.bin && cmp "a b.txt" "got/a b.txt" && mesh b files | grep -q 'No files'; ok $? "and arrive unchanged"
+mesh hub send laptop "a b.txt" >/dev/null && mesh a send hub "a b.txt" >/dev/null; ok $? "to and from the hub"
+in_ a tc qdisc add dev eth0 root tbf rate 40mbit burst 64k latency 50ms
+mesh a send phone big.bin > send2.out 2>&1 & X=$!; sleep 2; stop b; start b; wait $X; ok $? "the receiver restarts in the middle: $(grep going send2.out | tail -1)"
+mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin" && grep -q 'going on' send2.out; ok $? "it goes on where it stopped, and replaces no file"
+in_ a tc qdisc del dev eth0 root
+mesh hub access phone hub:7 >/dev/null; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
+mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
 stop hub; reach a $(mesh b status -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])'); ok $? "hub stopped, direct path goes on"
 start hub; stop a; start a; until_ a phone direct; ok $? "hub and a restarted, all by itself direct again"
 [ -z "$(find hub a b -type f ! -perm 600)" ]; ok $? "keys and settings are private"

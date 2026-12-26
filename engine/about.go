@@ -73,6 +73,7 @@ type DeviceStatus struct {
 	Admin    bool   `json:"admin,omitempty"`   // may manage the mesh, only known on the hub
 	Access   string `json:"access,omitempty"`  // what it may reach if that is not all, only for those who manage
 	Ends     int64  `json:"ends,omitempty"`    // it is removed then, Unix seconds
+	Files    bool   `json:"files,omitempty"`   // can receive files
 	Quantum  bool   `json:"quantum,omitempty"` // the way there is safe from quantum computers too
 	About
 }
@@ -92,6 +93,7 @@ type Status struct {
 	Limited   bool           `json:"limited,omitempty"`    // this device may not reach everything
 	Ends      int64          `json:"ends,omitempty"`       // and is removed then, Unix seconds
 	Can       []string       `json:"can,omitempty"`        // what the hub can do
+	FilesNr   uint64         `json:"files_nr"`             // changes with every change of the list of files
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
 	Stun      string         `json:"stun,omitempty"`       // on the hub: the server that tells its IPv4 address, or none
 	MayChange bool           `json:"may_change,omitempty"` // whether the caller may change things
@@ -116,7 +118,7 @@ func (d *daemon) status() Status {
 	d.mu.Lock()
 	h, n, c, starting, problem := d.hub, d.node, d.conf, !d.starting.IsZero(), d.problem
 	d.mu.Unlock()
-	s := Status{Role: "none", Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
+	s := Status{Role: "none", FilesNr: d.files().nr.Load(), Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
@@ -128,6 +130,7 @@ func (d *daemon) status() Status {
 		for _, v := range c.Devices {
 			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
+				x.Files = m.can(canFiles)
 				x.State, x.Quantum = "online", protected(made, m.Key, m.secretAt)
 			} else if !v.Until.IsZero() {
 				x.State, x.Waiting = "waiting for its code, until "+v.Until.Format("15:04"), v.Until.Unix()
@@ -155,11 +158,11 @@ func (d *daemon) status() Status {
 		viaHub := protected(made, n.st.HubKey, n.q.since)
 		s.Hub = &DeviceStatus{Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
-			s.Hub.State, s.Hub.Quantum = "online", viaHub
+			s.Hub.State, s.Hub.Quantum, s.Hub.Files = "online", viaHub, n.hubCan(canFiles)
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
-			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
+			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Files: p.info.Online && slices.Contains(p.info.Can, canFiles), Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
 			if p.direct {
 				x.State, x.RTTms, x.Quantum = "direct", p.rtt.Milliseconds(), protected(made, p.info.Key, p.secretAt)
 			} else if p.info.Online {

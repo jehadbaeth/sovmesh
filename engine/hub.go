@@ -32,7 +32,7 @@ type syncRequest struct {
 }
 
 // abilities is what this version can do, for others that may be older.
-var abilities = []string{canQuantum, canRules}
+var abilities = []string{canQuantum, canRules, canFiles}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -44,9 +44,10 @@ type peerInfo struct {
 	Rest     bool             `json:"rest,omitempty"`      // no direct path wanted now
 	LastSeen int64            `json:"last_seen,omitempty"` // Unix seconds, only while offline
 	About    About            `json:"about,omitzero"`
-	Ports    []portRange      `json:"ports,omitzero"`    // it may reach only these ports of us. Missing: all
-	Access   string           `json:"access,omitempty"`  // its rules, only for admins
-	Ends     int64            `json:"ends,omitempty"`    // and until when, Unix seconds
+	Ports    []portRange      `json:"ports,omitzero"`   // it may reach only these ports of us. Missing: all
+	Access   string           `json:"access,omitempty"` // its rules, only for admins
+	Ends     int64            `json:"ends,omitempty"`   // and until when, Unix seconds
+	Can      []string         `json:"can,omitempty"`
 	Quantum  bool             `json:"quantum,omitempty"` // its connection with the hub is protected
 	Secret   []byte           `json:"secret,omitempty"`  // for the direct path, see quantum.go
 }
@@ -175,7 +176,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 			continue
 		}
 		i := m.peerInfo
-		i.Ports = m.limit.ports(id)
+		i.Ports, i.Can = m.limit.ports(id), m.abilities
 		if me.admin && (m.limit != nil || !m.ends.IsZero()) {
 			i.Access = m.limit.text(h.nameOf)
 			if !m.ends.IsZero() {

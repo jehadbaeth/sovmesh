@@ -42,6 +42,7 @@ type daemon struct {
 	// Windows, so it happens without the lock and everybody can see it.
 	starting time.Time
 	problem  string // why that failed
+	box      *files // use files()
 }
 
 type hubConfig struct {
@@ -152,6 +153,7 @@ func (d *daemon) startHub() error {
 		return err
 	}
 	d.hub = h
+	go d.serveOwn(s, func(id byte) string { h.mu.Lock(); defer h.mu.Unlock(); return h.nameOf(id) })
 	go d.expire()
 	return nil
 }
@@ -201,6 +203,7 @@ func (d *daemon) startNode(st nodeState) error {
 	d.starting = time.Time{}
 	if err == nil {
 		d.node = n
+		go d.serveOwn(n.station, n.nameOf)
 	} else {
 		d.problem = err.Error()
 	}
@@ -579,6 +582,7 @@ func (d *daemon) serve(l net.Listener) error {
 	}
 	change("/allow", manager(true))
 	change("/disallow", manager(false))
+	d.serveFiles(mux)
 	change("/leave", func(*http.Request) (string, error) { return "", d.leave() })
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		ConnContext: func(c context.Context, n net.Conn) context.Context {

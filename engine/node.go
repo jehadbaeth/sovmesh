@@ -38,6 +38,7 @@ type station struct {
 	dev       *device.Device
 	net       *netstack.Net // apps, nil when the system's interface is used
 	ctl       *netstack.Net // our own traffic with the hub
+	own       *netstack.Net // our own traffic with all devices, see files.go
 	bind      *pathBind
 	route     *router
 	done      chan struct{}
@@ -80,6 +81,8 @@ type System struct {
 	// About describes this device to the others. Set it where the usual
 	// functions know too little, as on a phone.
 	About func() About
+	// Got is called when a file has arrived.
+	Got func()
 	// restAfter is how long a direct path stays without traffic, 0 for 2 minutes.
 	restAfter   time.Duration
 	secretEvery time.Duration // of quantum.go, 0 for the normal time
@@ -109,7 +112,14 @@ func newStation(id byte, key []byte, sys System, port int) (*station, error) {
 		app.Close()
 		return nil, err
 	}
-	s.route = newRouter(app, ctl, id)
+	own, n, err := ownStack(id)
+	if err != nil {
+		app.Close()
+		ctl.Close()
+		return nil, err
+	}
+	s.own = n
+	s.route = newRouter(app, ctl, own, id)
 	prepare := sys.Prepare
 	if prepare == nil && sys.Iface != "" {
 		prepare = bindIface(sys.Iface)
@@ -934,4 +944,16 @@ func (n *node) serveStatus(addr string) error {
 		fmt.Fprintf(w, "%d bytes in %d ms, %.1f Mbit/s, error %v\n", c, time.Since(t).Milliseconds(), float64(c)*8/1e6/time.Since(t).Seconds(), err)
 	})
 	return http.ListenAndServe(addr, mux)
+}
+
+func (n *node) nameOf(id byte) string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if p := n.peers[id]; p != nil {
+		return p.info.Name
+	}
+	if id == HubID {
+		return cmp.Or(n.st.HubName, "hub")
+	}
+	return fmt.Sprintf("device-%d", id)
 }

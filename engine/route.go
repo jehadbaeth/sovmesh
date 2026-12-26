@@ -44,6 +44,7 @@ func inNet(b []byte, n byte) bool { return b[0] == 10 && b[1] == n && b[2] == 0 
 type router struct {
 	tun.Device
 	ctl    tun.Device
+	own    tun.Device                 // what the service itself does over the mesh address, see files.go
 	dns    atomic.Pointer[nameServer] // only on phones
 	me     byte
 	direct [256]atomic.Bool
@@ -66,10 +67,13 @@ type router struct {
 	closed sync.Once
 }
 
-func newRouter(app, ctl tun.Device, me byte) *router {
-	r := &router{Device: app, ctl: ctl, me: me, out: make(chan []byte, 512), done: make(chan struct{})}
+func newRouter(app, ctl, own tun.Device, me byte) *router {
+	r := &router{Device: app, ctl: ctl, own: own, me: me, out: make(chan []byte, 512), done: make(chan struct{})}
 	go r.pump(app, netMesh)
 	go r.pump(ctl, netCtl)
+	if own != nil {
+		go r.pump(own, netMesh)
+	}
 	return r
 }
 
@@ -163,6 +167,9 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 			if !r.guard.incoming(p) {
 				continue
 			}
+			if r.own != nil && ownTraffic(p) {
+				to = r.own
+			}
 		case p[19] == r.me && inNet(p[12:], netCtl) && inNet(p[16:], netCtl):
 			to = r.ctl
 		default:
@@ -171,7 +178,7 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		if !direct {
 			r.viaHub.Store(time.Now().UnixMilli())
 		}
-		if to == r.Device {
+		if to != r.ctl {
 			r.used(p[15])
 			r.received[p[15]].Add(uint64(len(p)))
 		}
@@ -248,6 +255,9 @@ func (r *router) Close() error {
 			_ = d.tun.Close()
 		}
 		_ = r.ctl.Close()
+		if r.own != nil {
+			_ = r.own.Close()
+		}
 	})
 	return r.Device.Close()
 }

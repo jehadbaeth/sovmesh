@@ -36,7 +36,7 @@ func TestOnlyOwnAddressReachesTheSystem(t *testing.T) {
 		{[4]byte{192, 168, 0, 9}, [4]byte{10, 77, 0, 2}, 0, 0},
 	} {
 		app, ctl := &sink{}, &sink{}
-		r := newRouter(app, ctl, 2)
+		r := newRouter(app, ctl, nil, 2)
 		p := make([]byte, 16+40)
 		p[16], p[25] = 0x45, 17
 		copy(p[28:], c.src[:])

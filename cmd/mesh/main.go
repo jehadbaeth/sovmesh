@@ -31,6 +31,8 @@ const usage = `mesh connects your own devices, without anybody else's server.
 
   mesh status               show this computer and the other devices
   mesh ping NAME            measure the way to a device, live
+  mesh send NAME FILE...    send files to another device
+  mesh files, mesh get      what has arrived, and take it out into this folder
   mesh on, mesh off         switch the connection of this device
   mesh log                  what the service has done, -f goes on, -all gives everything
   sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
@@ -277,6 +279,28 @@ func command(name string, args []string) {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
 		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
+	case "send":
+		_ = f.Parse(args)
+		if f.NArg() < 2 {
+			fail(errors.New("please give a device and a file: mesh send NAME FILE..."))
+		}
+		fail(sendFiles(*socket, f.Arg(0), f.Args()[1:]))
+	case "files":
+		raw := f.Bool("json", false, "for programs")
+		_ = f.Parse(args)
+		if *raw {
+			out, err := ask(*socket, "GET", "/files", "")
+			fail(err)
+			fmt.Print(out)
+			break
+		}
+		all, err := listFiles(*socket)
+		fail(err)
+		printFiles(all)
+	case "get":
+		dir, keep := f.String("d", ".", "folder for the files"), f.Bool("keep", false, "leave them in the service too")
+		_ = f.Parse(args)
+		fail(getFiles(*socket, *dir, f.Args(), *keep))
 	case "access":
 		days := f.Float64("days", 0, "remove the device after this many days, 0: never")
 		_ = f.Parse(args)

@@ -145,7 +145,13 @@ func wgLogger(id byte, onInvalidResponse func()) *device.Logger {
 				onInvalidResponse()
 			}
 		},
-		Errorf: func(f string, a ...any) { log.Printf(area+": "+f, a...) },
+		Errorf: func(f string, a ...any) {
+			if strings.HasSuffix(fmt.Sprintf(f, a...), "no known endpoint for peer") { // a device that is off
+				detail(area, f, a...)
+				return
+			}
+			log.Printf(area+": "+f, a...)
+		},
 	}
 }
 
