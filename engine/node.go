@@ -314,6 +314,7 @@ type node struct {
 	probeKey probeKey
 	wayMu    sync.Mutex
 	ways     map[way]*wayStats
+	detour   detour
 }
 
 func startNode(key []byte, st nodeState, file, iface, tunName, only string, locals func(uint16) []netip.AddrPort) (*node, error) {
@@ -458,6 +459,7 @@ func (n *node) moved() {
 	log.Print("the network has changed, choosing the paths again")
 	n.mu.Lock()
 	n.bind.via.Store(nil)
+	n.bind.short.Store(nil)
 	n.bind.set(HubID, &attempt{now: slices.Clone(n.st.HubAddrs), fan: time.Now().Add(fanFor)})
 	for id, p := range n.peers {
 		p.direct, p.active, p.good = false, false, 0
@@ -498,6 +500,7 @@ func (n *node) hubLoop() {
 			}
 			n.synced, lost, redial = time.Now(), time.Now(), time.Now()
 			n.mu.Unlock()
+			go n.leaveDetour()
 			continue
 		}
 		// A full upload queue delays our question for many seconds. While packets
@@ -524,6 +527,7 @@ func (n *node) hubLoop() {
 		log.Printf("hub not reachable (%v), trying %d known addresses and %d ports", err, len(a.now), len(a.search))
 		n.mu.Unlock()
 		n.bind.via.Store(nil)
+		n.bind.short.Store(nil)
 		n.bind.set(HubID, a)
 		hk, _ := keyHex(n.st.HubKey)
 		_ = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nupdate_only=true\nendpoint=%s\n", hk, unknownEndpoint(HubID)))

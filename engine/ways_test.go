@@ -66,3 +66,32 @@ func TestProbeSignature(t *testing.T) {
 		}
 	}
 }
+
+func TestShortWay(t *testing.T) {
+	ap := func(s ...string) (out []netip.AddrPort) {
+		for _, x := range s {
+			out = append(out, netip.MustParseAddrPort(x))
+		}
+		return
+	}
+	hub := ap("[2001:db8::14]:1", "192.168.5.14:1", "203.0.113.7:9")
+	for _, c := range []struct {
+		what, at string
+		own      []netip.AddrPort
+		want     bool
+	}{
+		{"at home over the public address", "203.0.113.7:9", ap("192.168.5.2:5"), true},
+		{"already short", "192.168.5.14:1", ap("192.168.5.2:5"), false},
+		{"IPv6 stays inside anyway", "[2001:db8::14]:1", ap("192.168.5.2:5"), false},
+		{"somewhere else", "203.0.113.7:9", ap("192.168.7.2:5", "[2001:db8:7::2]:5"), false},
+		{"mobile data", "203.0.113.7:9", ap("10.1.2.3:5"), false},
+	} {
+		got, ok := shortWay(netip.MustParseAddrPort(c.at), hub, c.own)
+		if ok != c.want || ok && got != hub[1] {
+			t.Errorf("%s: %v %v", c.what, got, ok)
+		}
+	}
+	if _, ok := shortWay(netip.AddrPort{}, hub, nil); ok {
+		t.Error("no endpoint yet")
+	}
+}

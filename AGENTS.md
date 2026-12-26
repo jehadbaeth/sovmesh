@@ -115,6 +115,7 @@ test/nettest.sh build/mesh
 test/daemontest.sh build/mesh
 test/hometest.sh build/mesh
 test/v4test.sh
+test/detourtest.sh build/mesh
 desktop/test.sh build/mesh [FOLDER FOR PICTURES]
 ```
 

@@ -29,6 +29,7 @@ CloseApplications=no
 
 [Tasks]
 Name: incoming; Description: "My other devices may use services on this computer, such as shared folders"; Flags: unchecked
+Name: autostart; Description: "Start sovmesh when I sign in, as a small icon next to the clock"; Check: NotAskedYet
 Name: path; Description: "Use the command ""mesh"" in the terminal"
 
 [InstallDelete]
@@ -48,11 +49,19 @@ Name: "{autoprograms}\sovmesh"; Filename: "{app}\sovmesh.exe"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "sovmesh"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
+; As the person at the keyboard, who may be somebody else than the administrator. The app has a switch for it too.
+Filename: "{sys}\reg.exe"; Parameters: "add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v sovmesh /d ""\""{app}\sovmesh.exe\"" --hidden"" /f"; Tasks: autostart; Flags: runasoriginaluser runhidden
 Filename: "{app}\sovmesh.exe"; Description: "Open sovmesh"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]
 const
   Environment = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+{ Asked only once. An update must not switch it on again after somebody has switched it off in the app. }
+function NotAskedYet: Boolean;
+begin
+  Result := not RegValueExists(HKLM, 'Software\sovmesh', 'AskedAutostart');
+end;
 
 function Tools: String;
 begin
@@ -97,6 +106,7 @@ var
 begin
   if Step <> ssPostInstall then exit;
   SetPath(WizardIsTaskSelected('path'));
+  RegWriteStringValue(HKLM, 'Software\sovmesh', 'AskedAutostart', 'yes');
   Args := 'install';
   if WizardIsTaskSelected('incoming') then Args := Args + ' -allow-incoming';
   if not Exec(Tools + '\mesh.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
@@ -118,4 +128,5 @@ begin
     Args := Args + ' -purge';
   Exec(Tools + '\mesh.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
   SetPath(False);
+  RegDeleteKeyIncludingSubkeys(HKLM, 'Software\sovmesh');
 end;

@@ -281,8 +281,8 @@ private fun Settings(app: AppState, s: Status) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Show the icon after signing in")
-                    Text("The connection itself always starts with the computer.", style = MaterialTheme.typography.bodySmall)
+                    Text("Start sovmesh when I sign in")
+                    Text("As a small icon next to the clock. The connection itself always starts with the computer.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(start, { Local.startsWithDesktop = it; start = it }, enabled = Local.canAutostart)
             }

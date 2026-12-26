@@ -11,10 +11,13 @@ function Check($text, [scriptblock]$what, $seconds = 10) {
   do { $r = try { & $what 2>$null } catch { $_ | Out-String; $false }; if ($r -and $r[-1] -ne $false -and $r -ne $false) { "ok    $text"; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end)
   "FAIL  $text"; $script:bad++
 }
-function Setup { $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="incoming,path" /LOG=setup.log' -Wait -PassThru; $p.ExitCode }
+function Setup($tasks) { $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=`"$tasks`" /LOG=setup.log" -Wait -PassThru; $p.ExitCode }
 
-$code = Setup
+$code = Setup "incoming,path,autostart"
 Check "the setup program ends well" { $code -eq 0 }
+$run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+(Get-ItemProperty $run).sovmesh
+Check "the icon starts after signing in" { (Get-ItemProperty $run).sovmesh -eq "`"$env:ProgramFiles\sovmesh\sovmesh.exe`" --hidden" }
 Check "the service runs" { (Get-Service sovmesh).Status -eq 'Running' }
 Check "it answers" { (& $mesh status) -match 'not in a mesh yet' }
 Check "the command is in the path" { [Environment]::GetEnvironmentVariable('Path', 'Machine') -like "*$tools*" }
@@ -85,8 +88,11 @@ Check "a second start ends by itself" { $again.HasExited } 20
 
 # An update over the running version, and a crash.
 $busy = Start-Process $mesh "ping laptop" -PassThru -WindowStyle Hidden # must not stop the update
-$code = Setup
+Remove-ItemProperty $run sovmesh # somebody switches it off in the app
+$code = Setup "incoming,path,autostart"
 Check "the update ends well" { $code -eq 0 }
+Check "an update does not switch the icon on again" { -not (Get-ItemProperty $run).sovmesh } 1
+(& $mesh log -all) -match 'adapter' | Select-Object -Last 6
 Check "it is still the hub" { (& $mesh status) -match 'is the hub' } 20
 Check "the device comes back" { (& $mesh status) -match 'laptop.*online' } 60
 Get-Process mesh | Stop-Process -Force

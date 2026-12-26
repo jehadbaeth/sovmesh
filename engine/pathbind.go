@@ -57,6 +57,7 @@ type pathBind struct {
 
 	probeKeys sync.Map // device ID: probeKey
 	onProbe   func(nr [8]byte)
+	short     atomic.Pointer[shortcut]
 	via       atomic.Pointer[via] // nil: the system's routing table decides
 }
 
@@ -153,6 +154,14 @@ func (b *pathBind) Send(bufs [][]byte, ep conn.Endpoint) error {
 		if all := b.fanOut(netip.AddrPortFrom(a4, e.Port())); all != nil {
 			for _, buf := range bufs {
 				b.sendAll(all, buf)
+			}
+			return nil
+		}
+		if s := b.short.Load(); s != nil && s.from == netip.AddrPortFrom(a4, e.Port()) && time.Now().Before(s.until) {
+			for _, buf := range bufs {
+				if err := b.SendTo(s.to, buf); err != nil {
+					return err
+				}
 			}
 			return nil
 		}

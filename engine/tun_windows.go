@@ -2,9 +2,12 @@ package engine
 
 import (
 	"fmt"
+	"log"
+	"net"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.zx2c4.com/wireguard/tun"
@@ -26,9 +29,25 @@ func openTun(name string, id byte) (tun.Device, error) {
 	tun.WintunTunnelType = "Mesh"
 	// Always the same ID, or Windows sees a new network at every start.
 	guid := windows.GUID{Data1: 0x7d0c5b1e, Data2: 0x3a52, Data3: 0x4c8f, Data4: [8]byte{0x9b, 0x61, 0x2e, 0x8a, 0x40, 0xd7, 0x13, id}}
-	done := took("tun", "creating the adapter, with the driver if it is new")
-	t, err := tun.CreateTUNWithRequestedGUID(name, &guid, MTU)
-	done()
+	// After an update Windows may still be removing the adapter of the old
+	// program. Creating it then fails after 15 s with "already exists".
+	for start := time.Now(); time.Since(start) < 5*time.Second; time.Sleep(100 * time.Millisecond) {
+		if _, err := net.InterfaceByName(name); err != nil {
+			break
+		}
+		detail("tun", "the old adapter is still there")
+	}
+	var t tun.Device
+	for try := 1; ; try++ {
+		done := took("tun", "creating the adapter, with the driver if it is new")
+		t, err = tun.CreateTUNWithRequestedGUID(name, &guid, MTU)
+		done()
+		if err == nil || try == 3 {
+			break
+		}
+		log.Printf("the adapter could not be created, trying again: %v", err)
+		time.Sleep(time.Second)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -290,6 +290,10 @@ func (n *node) chooseWay(hub []netip.AddrPort, found map[way]string) {
 func (n *node) onProbe(nr [8]byte) {
 	n.wayMu.Lock()
 	defer n.wayMu.Unlock()
+	if _, ok := n.detour.asked[nr]; ok {
+		n.detour.asked[nr] = true
+		return
+	}
 	for _, s := range n.ways {
 		if t, ok := s.sent[nr]; ok {
 			delete(s.sent, nr)
