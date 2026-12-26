@@ -110,13 +110,19 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 	}
 	for _, id := range slices.Sorted(mapKeys(n.peers)) {
 		p := n.peers[id]
+		failed := p.failed
+		if p.active { // the newest try is still going on
+			failed--
+		}
 		switch {
 		case !p.info.Online || n.resting(id):
 		case p.direct:
 			add("good", p.info.Name+" is connected directly", fmt.Sprintf("A message takes %d ms there and back.", max(1, p.rtt.Milliseconds())), "")
 		case len(p.info.Ports) == 0 && p.info.Ports != nil:
-		case p.raceNr == 0:
-			add("info", p.info.Name+" goes through home", "A direct connection has not been tried yet.", "Wait a minute and check again.")
+		case p.info.Rest:
+			add("good", p.info.Name+" is resting", "Its direct connection is closed to save battery. It comes back by itself when it is used.", "")
+		case failed <= 0:
+			add("info", p.info.Name+" goes through home", "A direct connection is about to be tried.", "Wait a minute and check again.")
 		default:
 			peer6 := slices.ContainsFunc(p.info.Addrs, func(a netip.AddrPort) bool { return a.Addr().Is6() })
 			why, fix := "", ""
@@ -128,7 +134,7 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 			default:
 				why, fix = "At least one of the two routers is too strict for IPv4.", "Switch IPv6 on in both networks if you can."
 			}
-			add("info", p.info.Name+" goes through home", fmt.Sprintf("%d tries for a direct connection have failed. %s It works, but it is slower.", p.raceNr, why), fix)
+			add("info", p.info.Name+" goes through home", fmt.Sprintf("%d tries for a direct connection have failed. %s It works, but it is slower.", failed, why), fix)
 		}
 	}
 	n.wayMu.Lock()

@@ -248,8 +248,8 @@ func TestFirstRace(t *testing.T) {
 			waitFor(t, "direct path", 15*time.Second, func() bool { return a.isDirect(b) && b.isDirect(a) })
 			a.mu.Lock()
 			defer a.mu.Unlock()
-			if p := a.peers[3]; p.raceNr != 1 {
-				t.Errorf("needed %d races", p.raceNr)
+			if p := a.peers[3]; p.raceNr != 1 || p.failed != 0 {
+				t.Errorf("needed %d races, %d count as failed", p.raceNr, p.failed)
 			}
 			t.Log("direct", a.peers[3].upAfter)
 		})

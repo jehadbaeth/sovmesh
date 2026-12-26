@@ -253,6 +253,7 @@ type peerPath struct {
 	info     peerInfo
 	added    bool
 	raceNr   int
+	failed   int  // races since the last direct path
 	active   bool // race running, or path in use
 	started  time.Time
 	pong     time.Time
@@ -716,6 +717,7 @@ func (n *node) race(id byte, token [8]byte) {
 	}
 	detail("race", "%s: we start %v, public %s, known %v", i.Name, !a.passive, i.Public, i.Addrs)
 	n.mu.Lock()
+	p.failed++ // until it works
 	// One side has asked for a new path, so ours does not count any more.
 	p.direct = false
 	n.route.direct[id].Store(false)
@@ -760,7 +762,7 @@ func (n *node) pong(from byte, id uint64) {
 	p.pong, p.rtt, p.asked = time.Now(), time.Since(t), time.Time{}
 	p.good++
 	if !p.direct && p.good >= 2 { // answered twice, so it works both ways
-		p.direct, p.active, p.upAfter = true, true, time.Since(p.started)
+		p.direct, p.active, p.failed, p.upAfter = true, true, 0, time.Since(p.started)
 		n.route.direct[from].Store(true)
 		log.Printf("direct path to %s after %s", p.info.Name, p.upAfter.Round(time.Millisecond))
 		n.tellHub()

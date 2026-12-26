@@ -114,3 +114,30 @@ func TestHasV4(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Races that have worked, and a phone that sleeps, are no reason to blame a firewall.
+func TestCheckCountsOnlyFailures(t *testing.T) {
+	tun, _, err := builtInStack(MeshIP(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
+	t.Cleanup(dev.Close)
+	p := &peerPath{info: peerInfo{ID: 3, Name: "phone", Online: true}, raceNr: 13}
+	n := &node{station: &station{dev: dev, route: &router{}}, peers: map[byte]*peerPath{3: p}, locals: func() []netip.AddrPort { return nil }}
+	check := func() (s string) {
+		n.checkNode(func(_, title, text, _ string) { s += title + ". " + text + "\n" })
+		return
+	}
+	if s := check(); strings.Contains(s, "have failed") {
+		t.Error(s)
+	}
+	p.failed = 2
+	if s := check(); !strings.Contains(s, "2 tries for a direct connection have failed") {
+		t.Error(s)
+	}
+	p.info.Rest = true
+	if s := check(); strings.Contains(s, "have failed") || !strings.Contains(s, "phone is resting") {
+		t.Error(s)
+	}
+}
