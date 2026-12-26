@@ -26,7 +26,9 @@ func openTun(name string, id byte) (tun.Device, error) {
 	tun.WintunTunnelType = "Mesh"
 	// Always the same ID, or Windows sees a new network at every start.
 	guid := windows.GUID{Data1: 0x7d0c5b1e, Data2: 0x3a52, Data3: 0x4c8f, Data4: [8]byte{0x9b, 0x61, 0x2e, 0x8a, 0x40, 0xd7, 0x13, id}}
+	done := took("tun", "creating the adapter, with the driver if it is new")
 	t, err := tun.CreateTUNWithRequestedGUID(name, &guid, MTU)
+	done()
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +41,10 @@ func openTun(name string, id byte) (tun.Device, error) {
 		{"interface", "ipv4", "set", "address", "name=" + name, "source=static", "address=" + MeshIP(id).String(), "mask=255.255.255.0", "store=active"},
 		{"interface", "ipv4", "set", "subinterface", name, fmt.Sprintf("mtu=%d", MTU), "store=active"},
 	} {
-		if out, err := exec.Command(filepath.Join(sys, "netsh.exe"), a...).CombinedOutput(); err != nil {
+		done := took("tun", "netsh "+a[3])
+		out, err := exec.Command(filepath.Join(sys, "netsh.exe"), a...).CombinedOutput()
+		done()
+		if err != nil {
 			t.Close()
 			return nil, fmt.Errorf("netsh %s: %w: %s", strings.Join(a, " "), err, strings.TrimSpace(string(out)))
 		}

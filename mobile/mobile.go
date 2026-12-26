@@ -36,6 +36,7 @@ type Phone interface {
 type Mesh struct{ c *engine.Client }
 
 func New(dir string, p Phone) *Mesh {
+	_ = engine.OpenBook(dir)
 	return &Mesh{engine.NewClient(dir, engine.System{
 		Saving: true,
 		About: func() engine.About {
@@ -84,6 +85,10 @@ func (m *Mesh) Status() string {
 	b, _ := json.Marshal(m.c.Status())
 	return string(b)
 }
+
+// Log returns the newest lines of the logbook, and Note writes a line into it.
+func (m *Mesh) Log(lines int) string   { return engine.Book(lines) }
+func (m *Mesh) Note(area, text string) { engine.Note(area, text) }
 
 // Ping returns the time to a device and back as JSON, see engine.Pong. It blocks
 // for up to 3 s.

@@ -56,10 +56,6 @@ func service(run func() error) error {
 	if err := engine.PreparePlace(); err != nil {
 		return err
 	}
-	if f, err := engine.LogFile(); err == nil {
-		log.SetOutput(f)
-		os.Stderr = f
-	}
 	return svc.Run(serviceName, handler{run})
 }
 

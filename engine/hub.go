@@ -126,6 +126,12 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if q.Public.IsValid() {
 		me.known = q.Public
 	}
+	if me.seen.IsZero() || now.Sub(me.seen) >= onlineFor {
+		log.Printf("%s is online", me.Name)
+	}
+	if fresh {
+		detail("hub", "%s: public %s, addresses %v, seen at %s, moved %v", me.Name, q.Public, q.Addrs, h.seenAt(id), moved)
+	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet}
 	for _, m := range h.members {
@@ -160,6 +166,9 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		if slices.Contains(me.direct, m.ID) && slices.Contains(m.direct, id) {
 			// Reports from before a race and from its first moments are about the
 			// old path. After that: race at once when the path breaks.
+			if p.fails > 0 {
+				detail("hub", "%s and %s are connected directly", me.Name, m.Name)
+			}
 			if now.After(p.start.Add(2500 * time.Millisecond)) {
 				p.fails, p.start, p.notUntil = 0, time.Time{}, time.Time{}
 			}

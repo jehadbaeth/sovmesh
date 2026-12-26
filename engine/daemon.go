@@ -38,6 +38,10 @@ type daemon struct {
 	conf hubConfig
 	set  settings
 	busy bool
+	// starting is when the network was being set up. That can take minutes on
+	// Windows, so it happens without the lock and everybody can see it.
+	starting time.Time
+	problem  string // why that failed
 }
 
 type hubConfig struct {
@@ -93,11 +97,15 @@ func (d *daemon) saveKey(k []byte) error {
 // resume takes up the role from before the restart.
 func (d *daemon) resume() error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if err := d.loadSettings(); err != nil {
+	err := d.loadSettings()
+	off := d.set.Off
+	d.mu.Unlock()
+	if err != nil {
 		return fmt.Errorf("settings.json: %w", err)
 	}
 	if b, err := os.ReadFile(d.file("hub.json")); err == nil {
+		d.mu.Lock()
+		defer d.mu.Unlock()
 		if err := json.Unmarshal(b, &d.conf); err != nil {
 			return fmt.Errorf("hub.json: %w", err)
 		}
@@ -108,7 +116,8 @@ func (d *daemon) resume() error {
 		if err := json.Unmarshal(b, &st); err != nil {
 			return fmt.Errorf("node.json: %w", err)
 		}
-		if d.set.Off {
+		if off {
+			detail("start", "switched off by a person")
 			return nil
 		}
 		return d.startNode(st)
@@ -168,13 +177,46 @@ func (d *daemon) setStun(server string) error {
 	return d.save(c)
 }
 
+// startNode connects this device. Callers must not hold d.mu.
 func (d *daemon) startNode(st nodeState) error {
-	k, err := d.loadKey()
-	if err != nil {
-		return err
+	d.mu.Lock()
+	if d.node != nil || !d.starting.IsZero() {
+		d.mu.Unlock()
+		return nil
 	}
-	d.node, err = startNodeOn(d.sys, k, st, d.file("node.json"), "", nil)
+	d.starting, d.problem = time.Now(), ""
+	d.mu.Unlock()
+	defer took("start", "connecting this device")()
+	k, err := d.loadKey()
+	var n *node
+	if err == nil {
+		n, err = startNodeOn(d.sys, k, st, d.file("node.json"), "", nil)
+	}
+	if err != nil {
+		log.Print("the network could not be set up: ", err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.starting = time.Time{}
+	if err == nil {
+		d.node = n
+	} else {
+		d.problem = err.Error()
+	}
 	return err
+}
+
+// startSoon waits only a moment for a slow system, then it goes on by itself.
+func (d *daemon) startSoon(st nodeState) error {
+	ended := make(chan error, 1)
+	go func() { ended <- d.startNode(st) }()
+	select {
+	case err := <-ended:
+		return err
+	case <-time.After(10 * time.Second):
+		log.Print("setting up the network takes long, going on in the background")
+		return nil
+	}
 }
 
 // deviceJoined runs while the hub is locked, so it only touches the file.
@@ -360,15 +402,16 @@ func (d *daemon) join(text string) error {
 		return err
 	}
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if d.set.Off {
 		s := d.set
 		s.Off = false
-		if err := d.changeSettings(s); err != nil {
-			return err
-		}
+		err = d.changeSettings(s)
 	}
-	return d.startNode(st)
+	d.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return d.startSoon(st)
 }
 
 // pair uses a one-time code and stores the result. The device makes its own key,
@@ -383,6 +426,7 @@ func (d *daemon) pair(text string) (st nodeState, err error) {
 		return st, err
 	}
 	defer s.stop()
+	detail("join", "as number %d, addresses of the hub: %v", c.id, c.addrs)
 	hubKey := base64.StdEncoding.EncodeToString(c.hubKey[:])
 	hk, _ := keyHex(hubKey)
 	s.bind.set(HubID, &attempt{now: c.addrs})
@@ -396,7 +440,10 @@ func (d *daemon) pair(text string) (st nodeState, err error) {
 	err = errors.New("no answer")
 	for i := 0; i < 3 && err != nil; i++ {
 		var res *http.Response
-		if res, err = client.Post("http://"+ctlIP(HubID).String()+"/join", "application/json", bytes.NewReader(body)); err == nil {
+		if res, err = client.Post("http://"+ctlIP(HubID).String()+"/join", "application/json", bytes.NewReader(body)); err != nil {
+			detail("join", "try %d: %v", i+1, err)
+		} else {
+			detail("join", "the hub answered: %s", res.Status)
 			msg, _ := io.ReadAll(io.LimitReader(res.Body, 200))
 			res.Body.Close()
 			if res.StatusCode != http.StatusOK {
@@ -419,7 +466,7 @@ func (d *daemon) pair(text string) (st nodeState, err error) {
 func (d *daemon) leave() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.busy {
+	if d.busy || !d.starting.IsZero() {
 		return errors.New("busy, please try again")
 	}
 	for _, f := range []string{"hub.json", "node.json", "key", "external"} {
@@ -446,6 +493,19 @@ func (d *daemon) serve(l net.Listener) error {
 		s.MayChange = d.permitted(r)
 		_ = json.NewEncoder(w).Encode(s)
 	})
+	mux.HandleFunc("GET /log", func(w http.ResponseWriter, r *http.Request) {
+		if !d.permitted(r) { // it tells who was where
+			http.Error(w, needsRoot, http.StatusForbidden)
+			return
+		}
+		if r.URL.Query().Has("all") {
+			_, _ = w.Write(bookFrom(d.dir, 32<<20))
+			return
+		}
+		n := 200
+		_, _ = fmt.Sscan(r.URL.Query().Get("lines"), &n)
+		fmt.Fprintln(w, book.tail(n))
+	})
 	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) {
 		p, err := d.ping(r.URL.Query().Get("to"))
 		if err != nil {
@@ -461,7 +521,9 @@ func (d *daemon) serve(l net.Listener) error {
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+			start := time.Now()
 			out, err := f(r)
+			detail("command", "%s after %s, error: %v", path, time.Since(start).Round(time.Millisecond), err) // not what was sent, it may be a code or a PIN
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusConflict)
 				return
@@ -511,10 +573,10 @@ func (d *daemon) serve(l net.Listener) error {
 
 // RunDaemon is the service. With names it tells the system names such as laptop.mesh.
 func RunDaemon(dir, socket, tunName string, names bool) error {
-	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }}
-	if err := d.resume(); err != nil {
-		return err
+	if err := openBook(dir); err != nil {
+		log.Print("no logbook: ", err)
 	}
+	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }, busy: true}
 	if c, err := net.DialTimeout("unix", socket, time.Second); err == nil {
 		c.Close()
 		return errors.New("the service is already running")
@@ -527,9 +589,19 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	if err := openToAll(socket); err != nil { // every change checks the caller
 		return err
 	}
+	// Commands are answered while the network is still being set up.
+	ended := make(chan error, 1)
+	go func() { ended <- d.serve(l) }()
+	if err := d.resume(); err != nil {
+		log.Print(err)
+		return err
+	}
+	d.mu.Lock()
+	d.busy = false
+	d.mu.Unlock()
 	if tunName != "" && names {
 		go d.publishNames(namesFile(socket))
 	}
 	log.Printf("READY as %s", d.status().Role)
-	return d.serve(l)
+	return <-ended
 }

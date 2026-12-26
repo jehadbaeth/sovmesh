@@ -99,7 +99,7 @@ func newStation(id byte, key []byte, sys System, port int) (*station, error) {
 		app, s.net, err = builtInStack(MeshIP(id))
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("network interface: %w", err)
 	}
 	if ctl, s.ctl, err = builtInStack(ctlIP(id)); err != nil {
 		app.Close()
@@ -111,7 +111,7 @@ func newStation(id byte, key []byte, sys System, port int) (*station, error) {
 		prepare = bindIface(sys.Iface)
 	}
 	s.bind = newPathBind(prepare)
-	s.dev = device.NewDevice(s.route, s.bind, device.NewLogger(device.LogLevelError, fmt.Sprintf("wg %d: ", id)))
+	s.dev = device.NewDevice(s.route, s.bind, wgLogger(id, nil))
 	if err := s.dev.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\n", hex.EncodeToString(key), port)); err != nil {
 		return nil, err
 	}
@@ -441,6 +441,7 @@ func (n *node) hubLoop() {
 			}
 			n.lastSearch = time.Now()
 		}
+		detail("hub", "known addresses: %v", a.now)
 		log.Printf("hub not reachable (%v), trying %d known addresses and %d ports", err, len(a.now), len(a.search))
 		n.mu.Unlock()
 		n.bind.via.Store(nil)
@@ -535,6 +536,9 @@ func (n *node) syncOnce(c *http.Client) error {
 
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if n.seenAt != r.SeenAt || n.reflector != r.Reflector {
+		detail("hub", "it sees us at %s, its reflector is %s, answer after %s", r.SeenAt, r.Reflector, time.Since(sent).Round(time.Millisecond))
+	}
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
@@ -564,6 +568,9 @@ func (n *node) syncOnce(c *http.Client) error {
 			n.peers[i.ID] = p
 		}
 		i.About = i.About.clean()
+		if old := p.info; old.Online != i.Online || old.Public != i.Public || old.Rest != i.Rest || !slices.Equal(old.Addrs, i.Addrs) || old.Name != i.Name {
+			detail("peer", "%s (%d): online %v, resting %v, public %s, addresses %v, %s %s", i.Name, i.ID, i.Online, i.Rest, i.Public, i.Addrs, i.About.OS, i.About.Version)
+		}
 		p.info = i
 		if i.Rest && (p.direct || p.active) {
 			p.direct, p.active, p.good = false, false, 0
@@ -615,6 +622,7 @@ func (n *node) race(id byte, token [8]byte) {
 	if i.Public.IsValid() {
 		a.primed = []netip.AddrPort{i.Public}
 	}
+	detail("race", "%s: we start %v, public %s, known %v", i.Name, !a.passive, i.Public, i.Addrs)
 	n.mu.Lock()
 	// One side has asked for a new path, so ours does not count any more.
 	p.direct = false
@@ -755,6 +763,9 @@ func (n *node) publicLoop() {
 			e = netip.AddrPort{}
 		} else {
 			wait = keepEvery
+		}
+		if n.public != e {
+			detail("public", "our external address is %s, asked %s, error: %v", e, to, err)
 		}
 		n.public = e
 		n.mu.Unlock()

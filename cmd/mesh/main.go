@@ -31,6 +31,7 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh status               show this computer and the other devices
   mesh ping NAME            measure the way to a device, live
   mesh on, mesh off         switch the connection of this device
+  mesh log                  what the service has done, -f goes on, -all gives everything
   sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
   sudo mesh install         set up the background service on this computer
   sudo mesh uninstall       remove it again
@@ -179,6 +180,25 @@ func command(name string, args []string) {
 		fail(err)
 		_, err = ask(*socket, "POST", "/"+name, u.Uid)
 		fail(err)
+	case "log":
+		lines := f.Int("n", 200, "how many of the newest lines")
+		all := f.Bool("all", false, "everything that is still there, up to 16 MB")
+		follow := f.Bool("f", false, "go on with new lines until Ctrl+C")
+		_ = f.Parse(args)
+		path := "/log?lines=" + strconv.Itoa(*lines)
+		if *all {
+			path = "/log?all"
+		}
+		out, err := ask(*socket, "GET", path, "")
+		fail(err)
+		fmt.Print(out)
+		for last := out; *follow; {
+			time.Sleep(500 * time.Millisecond)
+			out, err := ask(*socket, "GET", "/log?lines=1000", "")
+			fail(err)
+			fmt.Print(newLines(last, out))
+			last = out
+		}
 	case "version":
 		fmt.Println(engine.Version)
 	case "init":
@@ -300,10 +320,23 @@ func command(name string, args []string) {
 		_, err := ask(*socket, "POST", "/join", one("the code"))
 		fail(err)
 		fmt.Println("Joined.")
-		out, err := ask(*socket, "GET", "/status", "")
-		fail(err)
 		var s engine.Status
-		fail(json.Unmarshal([]byte(out), &s))
+		for first := true; ; first = false {
+			out, err := ask(*socket, "GET", "/status", "")
+			fail(err)
+			s = engine.Status{}
+			fail(json.Unmarshal([]byte(out), &s))
+			if !s.Starting {
+				break
+			}
+			if first {
+				fmt.Println("Setting up the network. The first time this can take some minutes.")
+			}
+			time.Sleep(time.Second)
+		}
+		if s.Problem != "" {
+			fail(errors.New(s.Problem))
+		}
 		fmt.Println("The mesh address of this device is " + s.Address + ".")
 	case "leave":
 		_ = f.Parse(args)
@@ -352,9 +385,27 @@ func command(name string, args []string) {
 	}
 }
 
+// newLines returns what now has after the last line of old.
+func newLines(old, now string) string {
+	old = strings.TrimRight(old, "\n")
+	last := old[strings.LastIndex(old, "\n")+1:]
+	if i := strings.LastIndex(now, last); last != "" && i >= 0 {
+		return strings.TrimLeft(now[i+len(last):], "\n")
+	}
+	return now
+}
+
 func printStatus(w io.Writer, s engine.Status) {
 	switch s.Role {
 	case "none":
+		if s.Problem != "" {
+			fmt.Fprintf(w, "The network could not be set up: %s\nSee: mesh log\n", s.Problem)
+			return
+		}
+		if s.Starting {
+			fmt.Fprintln(w, "Setting up the network. The first time this can take some minutes on Windows.")
+			return
+		}
 		if s.Off {
 			fmt.Fprintf(w, "This device is %s, switched off. Turn it on with: mesh on\n", s.Address)
 			return

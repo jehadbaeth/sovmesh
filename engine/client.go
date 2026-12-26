@@ -50,11 +50,6 @@ func (c *Client) Start() error {
 	if err != nil {
 		return err
 	}
-	c.d.mu.Lock()
-	defer c.d.mu.Unlock()
-	if c.d.node != nil {
-		return nil
-	}
 	return c.d.startNode(st)
 }
 

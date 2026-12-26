@@ -84,12 +84,3 @@ func PreparePlace() error {
 
 // RemovePlace deletes everything, also the keys.
 func RemovePlace() error { return os.RemoveAll(home()) }
-
-// LogFile is the diary of the service. It starts anew when it has become long.
-func LogFile() (*os.File, error) {
-	p := filepath.Join(home(), "state", "mesh.log")
-	if i, err := os.Stat(p); err == nil && i.Size() > 1<<20 {
-		_ = os.Rename(p, p+".old")
-	}
-	return os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-}

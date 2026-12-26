@@ -82,6 +82,8 @@ type Status struct {
 	Name      string         `json:"name,omitempty"` // of this device in the mesh
 	Hub       *DeviceStatus  `json:"hub,omitempty"`  // on a device
 	Devices   []DeviceStatus `json:"devices"`
+	Starting  bool           `json:"starting,omitempty"`   // the network is being set up
+	Problem   string         `json:"problem,omitempty"`    // why it failed
 	Off       bool           `json:"off,omitempty"`        // joined, but switched off by a person
 	Admin     bool           `json:"admin,omitempty"`      // this device may add, remove and rename devices
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
@@ -106,9 +108,9 @@ func (d *daemon) about() About {
 
 func (d *daemon) status() Status {
 	d.mu.Lock()
-	h, n, c := d.hub, d.node, d.conf
+	h, n, c, starting, problem := d.hub, d.node, d.conf, !d.starting.IsZero(), d.problem
 	d.mu.Unlock()
-	s := Status{Role: "none", Me: d.about(), Devices: []DeviceStatus{}}
+	s := Status{Role: "none", Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
@@ -155,7 +157,7 @@ func (d *daemon) status() Status {
 		if b, err := os.ReadFile(d.file("node.json")); err == nil { // an app has its own switch
 			var st nodeState
 			if json.Unmarshal(b, &st) == nil {
-				s.Off, s.Address = true, MeshIP(st.ID).String()
+				s.Off, s.Address = !starting, MeshIP(st.ID).String()
 			}
 		}
 	}

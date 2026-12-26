@@ -82,7 +82,7 @@ func (d *daemon) turn(on bool) error {
 		d.mu.Unlock()
 		return errors.New("this computer is the hub, the other devices need it")
 	}
-	if d.busy {
+	if d.busy || !d.starting.IsZero() {
 		d.mu.Unlock()
 		return errors.New("busy, please try again")
 	}
@@ -101,7 +101,7 @@ func (d *daemon) turn(on bool) error {
 		}
 		return nil
 	}
-	defer d.mu.Unlock()
+	d.mu.Unlock()
 	if n != nil {
 		return nil
 	}
@@ -113,5 +113,5 @@ func (d *daemon) turn(on bool) error {
 	if err := json.Unmarshal(b, &st); err != nil {
 		return err
 	}
-	return d.startNode(st)
+	return d.startSoon(st)
 }
