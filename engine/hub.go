@@ -104,6 +104,8 @@ type member struct {
 	ends      time.Time
 	secrets   secretStore
 	secretAt  time.Time      // when WireGuard got one for the first time
+	changed   time.Time      // when it last told something new about itself
+	offered   time.Time      // when it last made an offer, see quantum.go
 	known     netip.AddrPort // last public address that was not empty
 }
 
@@ -137,6 +139,7 @@ type hub struct {
 	look        chan struct{} // for services now
 	keepCards   func(id byte, cards []string)
 	rules       atomic.Pointer[ruleTable]             // nil: no device is limited
+	told        [256]atomic.Bool                      // who has the present rules
 	manage      func(op, text string) (string, error) // changes the list for an admin
 	checkPin    func(id byte, pin string) error
 	pinSet      bool
@@ -147,8 +150,9 @@ type hub struct {
 }
 
 const (
-	onlineFor = 12 * time.Second
-	raceLead  = 2500 * time.Millisecond // both devices ask once a second
+	changeEvery = 10 * time.Second
+	onlineFor   = 12 * time.Second
+	raceLead    = 2500 * time.Millisecond // both devices ask once a second
 )
 
 var raceWait = []time.Duration{2, 5, 10, 30, 60, 120, 300} // seconds between failed races
@@ -160,11 +164,30 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if me == nil {
 		return syncReply{}, fmt.Errorf("unknown device %d", id)
 	}
-	if a := q.About.clean(); a != (About{}) && a != me.About {
-		me.About = a
-		h.about(id, a)
-	}
 	now := time.Now()
+	// All this is stored or passed on to the others, so not at every question.
+	c, can := cleanHardware(q.Cards), cleanWords(q.Can)
+	a := q.About.clean()
+	newAbout, newCards := a != (About{}) && a != me.About, len(c) > 0 && !slices.Equal(c, me.cards)
+	if (newAbout || newCards || !slices.Equal(me.abilities, can)) && now.Sub(me.changed) > changeEvery {
+		me.changed = now
+		if newAbout {
+			me.About = a
+			h.about(id, a)
+		}
+		if newCards {
+			me.cards = c
+			h.keepCards(id, c)
+		}
+		if !slices.Equal(me.abilities, can) {
+			me.abilities = can
+			h.spread()
+		}
+	}
+	q.Addrs = slices.DeleteFunc(q.Addrs, func(a netip.AddrPort) bool { return !h.worthTrying(a) })
+	if q.Public.IsValid() && !h.worthTrying(q.Public) {
+		q.Public = netip.AddrPort{}
+	}
 	fresh := !slices.Equal(me.Addrs, q.Addrs) || me.Public != q.Public
 	// A public address that was only missing for a moment is not a move.
 	moved := me.Addrs != nil && !slices.Equal(me.Addrs, q.Addrs) || me.known.IsValid() && q.Public.IsValid() && me.known != q.Public
@@ -176,14 +199,6 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	}
 	if fresh {
 		detail("hub", "%s: public %s, addresses %v, seen at %s, moved %v", me.Name, q.Public, q.Addrs, h.seenAt(id), moved)
-	}
-	if c := cleanHardware(q.Cards); len(c) > 0 && !slices.Equal(c, me.cards) {
-		me.cards = c
-		h.keepCards(id, c)
-	}
-	if !slices.Equal(me.abilities, q.Can) {
-		me.abilities = q.Can
-		h.spread()
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
@@ -264,7 +279,18 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share, r.Invites})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
+	h.told[id].Store(true)
 	return r, nil
+}
+
+// worthTrying keeps a device from sending the others to addresses that can never
+// be its own. In tests everything runs on one computer.
+func (h *hub) worthTrying(a netip.AddrPort) bool {
+	ip := a.Addr().Unmap()
+	if ip.IsLoopback() {
+		return slices.ContainsFunc(h.addrs(), func(o netip.AddrPort) bool { return o.Addr().IsLoopback() })
+	}
+	return a.Port() != 0 && ip.IsGlobalUnicast() && !(ip.Is4() && inMesh(ip))
 }
 
 // invites lists the open invitations. The hub's lock is held.

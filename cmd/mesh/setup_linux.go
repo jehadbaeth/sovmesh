@@ -110,7 +110,7 @@ WantedBy=multi-user.target
 // service: systemd needs nothing special.
 func service(run func() error) error { return run() }
 
-func setup(install, incoming, purge, show, names bool) error {
+func setup(install bool, incoming *bool, purge, show, names bool) error {
 	if !show && os.Geteuid() != 0 {
 		return errors.New("this needs root, please use sudo. To see what it does, add -show")
 	}
@@ -161,6 +161,9 @@ func setup(install, incoming, purge, show, names bool) error {
 		}
 		if err := removeNames(); err != nil {
 			return err
+		}
+		if !show {
+			engine.ReleaseMesh() // or there could be no internet after a crash
 		}
 		if firewall {
 			for _, a := range [][]string{{}, {"--permanent"}} {
@@ -221,9 +224,13 @@ func setup(install, incoming, purge, show, names bool) error {
 			return err
 		}
 	}
-	if incoming && firewall {
+	if incoming != nil && firewall {
+		change := "--change-interface=mesh0"
+		if !*incoming {
+			change = "--remove-interface=mesh0"
+		}
 		for _, a := range [][]string{{"--permanent"}, {}} {
-			if err := run(append(append([]string{"firewall-cmd"}, a...), "--zone=trusted", "--change-interface=mesh0")...); err != nil {
+			if err := run(append(append([]string{"firewall-cmd"}, a...), "--zone=trusted", change)...); err != nil {
 				return err
 			}
 		}

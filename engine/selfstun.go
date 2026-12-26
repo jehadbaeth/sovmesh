@@ -66,7 +66,7 @@ func (h *helper) read() {
 			if now := time.Now(); now.Sub(window) > time.Second {
 				window, answered = now, 0
 			}
-			if answered++; answered <= 50 {
+			if answered++; answered <= 2000 {
 				_, _ = h.conn.WriteToUDPAddrPort(udp.Answer(id, src), src)
 			}
 		default:

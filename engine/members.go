@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/curve25519"
@@ -69,8 +72,105 @@ func (h *hub) listen() error {
 	if err != nil {
 		return err
 	}
-	go func() { log.Print(http.Serve(l, h.handler())) }()
+	go func() { log.Print(controlServer(h.handler()).Serve(&fewEach{Listener: l, open: map[string]int{}})) }()
 	return nil
+}
+
+// controlServer limits what one device, or somebody with an unused code, can
+// take from the hub. A question may wait for a long time, see hold, so the time
+// to read counts only until the question is here.
+func controlServer(next http.Handler) *http.Server {
+	return &http.Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 8 << 10,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := http.NewResponseController(w)
+			_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
+			_ = c.SetReadDeadline(time.Time{})
+			if err != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			next.ServeHTTP(w, r)
+		})}
+}
+
+// fewEach accepts only some connections at a time from one address.
+type fewEach struct {
+	net.Listener
+	mu   sync.Mutex
+	open map[string]int
+}
+
+const connsEach = 16
+
+type countedConn struct {
+	net.Conn
+	once sync.Once
+	end  func()
+}
+
+func (c *countedConn) Close() error {
+	c.once.Do(c.end)
+	return c.Conn.Close()
+}
+
+func (l *fewEach) Accept() (net.Conn, error) {
+	for {
+		c, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		from, _, _ := net.SplitHostPort(c.RemoteAddr().String())
+		l.mu.Lock()
+		ok := l.open[from] < connsEach
+		if ok {
+			l.open[from]++
+		}
+		l.mu.Unlock()
+		if !ok {
+			c.Close()
+			continue
+		}
+		return &countedConn{Conn: c, end: func() {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if l.open[from]--; l.open[from] <= 0 {
+				delete(l.open, from)
+			}
+		}}, nil
+	}
+}
+
+var goodWord = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+
+// cleanWords keeps what looks like an ability, also a future one.
+func cleanWords(in []string) (out []string) {
+	for _, w := range in {
+		if len(out) < 16 && goodWord.MatchString(w) {
+			out = append(out, w)
+		}
+	}
+	return
+}
+
+// taken tells whether a key belongs to the hub or to a device already.
+// Callers hold h.mu.
+func (h *hub) taken(key string) bool {
+	if key == publicKey(h.st.key) {
+		return true
+	}
+	for _, m := range h.members {
+		if m.Key == key {
+			return true
+		}
+	}
+	for _, d := range h.pending {
+		if d.Key == key || d.joinedKey == key {
+			return true
+		}
+	}
+	return false
 }
 
 // admit lets a device in. A device with a one-time code gets no mesh address.
@@ -83,6 +183,10 @@ func (h *hub) admit(d Device) error {
 	defer h.mu.Unlock()
 	if d.ID <= HubID || d.ID > 254 || h.members[d.ID] != nil || h.pending[d.ID] != nil {
 		return fmt.Errorf("device %q: number %d is not free", d.Name, d.ID)
+	}
+	if h.taken(d.Key) { // only a damaged file has this, and the others must still work
+		log.Printf("device %s has the key of another one, leaving it out", d.Name)
+		return nil
 	}
 	allowed := fmt.Sprintf("public_key=%s\nreplace_allowed_ips=true\nallowed_ip=%s/32\n", k, ctlIP(d.ID))
 	if d.Until.IsZero() {
@@ -179,6 +283,10 @@ func (h *hub) serveJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d.joinedKey == q.Key { // the answer got lost and the device asks again
+		return
+	}
+	if h.taken(q.Key) {
+		http.Error(w, "this key is in use already", http.StatusForbidden)
 		return
 	}
 	now := Device{ID: id, Name: d.Name, Key: q.Key}

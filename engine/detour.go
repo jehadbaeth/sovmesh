@@ -16,7 +16,8 @@ import (
 // asks there again, and moves when the hub answers reliably.
 //
 // The question is signed, see ways.go. Another machine that has the same address
-// in some hotel cannot answer it.
+// in some hotel cannot answer it, but it could pass it on to the hub. So this is
+// about speed, never about safety: WireGuard protects what is sent.
 
 const (
 	detourAsks  = 4 // all have to be answered

@@ -38,14 +38,14 @@ func TestPairing(t *testing.T) {
 	if err := hd.becomeHub(InitRequest{Port: 0}); err == nil {
 		t.Fatal("accepted port 0")
 	}
-	if err := hd.becomeHub(InitRequest{Port: 41987}); err != nil {
+	if err := hd.becomeHub(InitRequest{Port: freePort()}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(hd.hub.st.stop)
 	hd.hub.mu.Lock()
-	hd.hub.addrs = func() []netip.AddrPort { return loopback(41987) }
+	hd.hub.addrs = func() []netip.AddrPort { return loopback(uint16(hd.conf.Port)) }
 	hd.hub.mu.Unlock()
-	if err := hd.becomeHub(InitRequest{Port: 41988}); err == nil {
+	if err := hd.becomeHub(InitRequest{Port: freePort()}); err == nil {
 		t.Fatal("two roles")
 	}
 	for _, n := range []string{"", "A", "a b", "../x", "-a", strings.Repeat("a", 40)} {

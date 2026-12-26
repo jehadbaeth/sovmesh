@@ -72,6 +72,14 @@ func (c *Client) Stop() {
 	c.d.mu.Lock()
 	n := c.d.node
 	c.d.node = nil
+	if n != nil {
+		n.mu.Lock()
+		if n.reopening {
+			r := n.routes
+			c.d.routes = &r
+		}
+		n.mu.Unlock()
+	}
 	c.d.mu.Unlock()
 	if n != nil {
 		n.stop()

@@ -83,8 +83,13 @@ func createTun(name string, id byte) (tun.Device, error) {
 		unix.Close(fd) // removes the interface
 		return nil, fmt.Errorf("setting up interface %s: %w", name, err)
 	}
-	if err := useBBR(name, id); err != nil {
+	err = useBBR(name, id)
+	if err != nil {
 		log.Printf("uploads over mobile data will be slower: BBR is not available (%v)", err)
+	}
+	if err := holdMesh(name, id, err == nil); err != nil {
+		unix.Close(fd)
+		return nil, fmt.Errorf("the addresses of the mesh cannot be protected: %w", err)
 	}
 	t, _, err := tun.CreateUnmonitoredTUNFromFD(fd)
 	return t, err

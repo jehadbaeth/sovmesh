@@ -42,6 +42,7 @@ const (
 	ownPortTo  = 29699 // for connections that the service makes
 	filesDir   = "files"
 	keepFree   = 500 << 20 // so that a file never fills the disk
+	maxWaiting = 1000      // files that have not come completely
 	stallAfter = time.Minute
 	partFor    = 7 * 24 * time.Hour // an unfinished file is deleted after this
 )
@@ -54,6 +55,23 @@ func ownTraffic(p []byte) bool {
 	}
 	src, dst, ok := portsOf(p)
 	return ok && (dst == ownPort || src == ownPort && dst > ownPort && dst <= ownPortTo)
+}
+
+// fromSystem finds packets with which a program on this computer goes past the
+// service, and so past the question who may send files.
+func fromSystem(p []byte) bool {
+	_, dst, ok := portsOf(p)
+	return ok && p[9] == 6 && dst == ownPort
+}
+
+// harmless makes a text of another device harmless for a terminal.
+func harmless(b []byte) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(string(b), "?")))
 }
 
 // File is one file that comes in or goes out.
@@ -224,6 +242,16 @@ func (f *files) prepare(x File) (int64, error) {
 		return x.Size, nil // it was sent twice and is still here
 	}
 	if f.at[x.ID] == nil {
+		if n := 0; f.all[x.ID] == nil {
+			for _, o := range f.all {
+				if o.In && o.State != "done" {
+					n++
+				}
+			}
+			if n >= maxWaiting {
+				return 0, errors.New("too many files are waiting there")
+			}
+		}
 		x.State, x.Done, x.Time = "waiting", have, time.Now().Unix()
 		if err := writeFile(f.path(x.ID)+".json", x); err != nil {
 			return 0, err
@@ -266,13 +294,20 @@ func (f *files) receive(w http.ResponseWriter, r *http.Request, x File, offset i
 		}
 		buf, c := make([]byte, 256<<10), http.NewResponseController(w)
 		in := io.LimitReader(r.Body, x.Size-offset)
-		for {
+		for left := int64(0); ; {
+			if left <= 0 { // others write to the disk too, also other files at the same time
+				if free, err := freeSpace(f.dir); err == nil && free < keepFree {
+					return errors.New("the disk of the other device is full")
+				}
+				left = 16 << 20
+			}
 			_ = c.SetReadDeadline(time.Now().Add(stallAfter))
 			k, err := in.Read(buf)
 			if _, e := out.Write(buf[:k]); e != nil {
 				return e
 			}
 			n.Add(int64(k))
+			left -= int64(k)
 			if err == io.EOF {
 				break
 			}
@@ -382,7 +417,7 @@ func (d *daemon) sendOffset(q Sending) (int64, error) {
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 300))
 	if res.StatusCode != http.StatusOK {
-		return 0, errors.New(strings.TrimSpace(string(b)))
+		return 0, errors.New(harmless(b))
 	}
 	n, err := strconv.ParseInt(string(b), 10, 64)
 	if err != nil || n < 0 || n > q.Size {
@@ -460,7 +495,7 @@ func (d *daemon) send(ctx context.Context, q Sending, offset int64, body io.Read
 			return errOldReceiver
 		}
 		if res.StatusCode != http.StatusOK {
-			return errors.New(strings.TrimSpace(string(b)))
+			return errors.New(harmless(b))
 		}
 		return nil
 	}()

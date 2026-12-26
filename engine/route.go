@@ -123,6 +123,9 @@ func (r *router) pump(from tun.Device, network byte) {
 			continue
 		}
 		if network == netMesh {
+			if from == r.Device && fromSystem(p) {
+				continue
+			}
 			r.guard.outgoing(p)
 			r.used(p[19])
 			r.sent[p[19]].Add(uint64(len(p)))
@@ -162,7 +165,9 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 			}
 			if p[9] == protoPing {
 				if len(p) > 20 && p[20] >= appPing {
-					r.appCheck(p)
+					if r.guard.incoming(p) {
+						r.appCheck(p)
+					}
 				} else {
 					r.ping(p)
 				}
@@ -192,11 +197,11 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		to := r.Device
 		switch {
 		case p[19] == r.me && inNet(p[12:], netMesh) && inNet(p[16:], netMesh):
-			if p[9] == protoPing {
-				r.appCheck(p)
+			if !r.guard.incoming(p) {
 				continue
 			}
-			if !r.guard.incoming(p) {
+			if p[9] == protoPing {
+				r.appCheck(p)
 				continue
 			}
 			if r.own != nil && ownTraffic(p) {

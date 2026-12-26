@@ -23,6 +23,8 @@ class MeshService : VpnService() {
     // One thread, so start, stop and network changes never overlap.
     private val worker = Executors.newSingleThreadExecutor()
     private var way = ""
+    @Volatile private var opened = false
+    @Volatile private var names = false // the phone asks us for names
 
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) = check()
@@ -39,6 +41,8 @@ class MeshService : VpnService() {
             way = now
             if (!first) Engine.get(this).networkChanged()
         }
+        // The mesh was switched on before the phone had a network.
+        if (opened && !names && usesNames()) reopen()
     }
 
     override fun onCreate() {
@@ -94,6 +98,7 @@ class MeshService : VpnService() {
         val m = Engine.get(this)
         m.note("android", "starting again for other routes")
         m.stop()
+        opened = false
         try {
             m.start()
         } catch (e: Exception) {
@@ -102,6 +107,8 @@ class MeshService : VpnService() {
             stopSelf()
         }
     }
+
+    private fun usesNames() = !Engine.fixedDns(this) && Engine.servers(this).isNotEmpty()
 
     fun open(address: String, prefix: Int, mtu: Int, dns: String, routes: List<String>): Int {
         val b = Builder().setSession(getString(R.string.app_name)).addAddress(address, prefix)
@@ -114,8 +121,11 @@ class MeshService : VpnService() {
         for (r in routes) b.addRoute(r.substringBefore('/'), r.substringAfter('/').toInt())
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
         // From here on the phone asks us for all names, see dns.go in the engine.
-        if (!Engine.fixedDns(this) && Engine.servers(this).isNotEmpty()) b.addDnsServer(dns).addRoute(dns, 32).addSearchDomain("mesh")
+        // With the internet through home always, or the questions would go to the Wi-Fi.
+        names = internet || usesNames()
+        if (names) b.addDnsServer(dns).addRoute(dns, 32).addSearchDomain("mesh")
         val fd = b.establish()?.detachFd() ?: -1
+        opened = fd >= 0
         Engine.get(this).note("android", "interface $address, routes $routes, fd $fd")
         return fd
     }
@@ -130,7 +140,7 @@ class MeshService : VpnService() {
     }
 
     private fun shutDown() {
-        worker.execute { Engine.get(this).stop() }
+        worker.execute { opened = false; Engine.get(this).stop() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

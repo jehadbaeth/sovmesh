@@ -18,8 +18,10 @@ class MeshTile : TileService() {
         t.updateTile()
     }
 
+    override fun onClick() = if (isLocked) unlockAndRun { press() } else press() // not for somebody who has found the phone
+
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    override fun onClick() {
+    private fun press() {
         if (Engine.service != null) {
             MeshService.stop(this)
             show(false)

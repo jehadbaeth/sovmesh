@@ -61,7 +61,7 @@ fun SlowChoice(title: String, text: String, on: Boolean, enabled: Boolean = true
  * offers it. [canInternet] is false where it cannot be made safe.
  */
 @Composable
-fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, use: (String, Boolean) -> Unit) {
+fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, warning: String = "", use: (String, Boolean) -> Unit) {
     val internet = canInternet && ("internet" in s.offers || "internet" in s.uses)
     val home = "home" in s.offers || "home" in s.uses
     if (s.isHub || !s.running || !internet && !home) return
@@ -74,6 +74,7 @@ fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, use: (Str
                     if ("internet" in s.uses && !s.homeOk) " Home is not reachable now, so there is no internet until you turn this off." else "",
                 "internet" in s.uses, enabled,
             ) { use("internet", it) }
+            if (internet && warning.isNotEmpty()) Text(warning, style = MaterialTheme.typography.bodySmall)
             if (home) SlowChoice("Home network", "Reach things without sovmesh, such as your printer or router, under their usual addresses.", "home" in s.uses, enabled) { use("home", it) }
             if (s.useError.isNotEmpty()) Text("This does not work now: " + s.useError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

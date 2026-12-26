@@ -135,6 +135,10 @@ func TestHubGuardsOldReceivers(t *testing.T) {
 	old.ID, now.ID, guest.ID = 2, 3, 4
 	h.members[2], h.members[3], h.members[4] = old, now, guest
 	h.spread()
+	if h.passing(packet(4, 3, 17, 5000, 22, 0)) {
+		t.Error("relied on a receiver that has not heard of the rules yet")
+	}
+	h.told[3].Store(true)
 	for _, c := range []struct {
 		what string
 		p    []byte
@@ -164,7 +168,7 @@ func TestHubGuardsOldReceivers(t *testing.T) {
 func TestAccessCommand(t *testing.T) {
 	t.Parallel()
 	d := newDaemon(t)
-	if err := d.becomeHub(InitRequest{Port: 41978}); err != nil {
+	if err := d.becomeHub(InitRequest{Port: freePort()}); err != nil {
 		t.Fatal(err)
 	}
 	defer d.hub.st.stop()

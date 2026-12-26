@@ -66,7 +66,7 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 sudo ./mesh install          # sets up the background service
 sudo mesh init               # on the computer that is always on
 sudo mesh add laptop         # prints a code, works once, for 15 minutes
-sudo mesh join CODE          # on the laptop
+sudo mesh join               # on the laptop, it asks for the code
 mesh status
 ```
 
@@ -121,7 +121,7 @@ sudo mesh access tv all                         # no limit any more
 
 ## Does it really need nobody else?
 
-Your internet provider, yes. Apart from that there is one exception, and you can turn it off: if the hub cannot find out your home's IPv4 address by itself, mostly at the very first start, it asks a public server, `stun.cloudflare.com`. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
+Your internet provider, yes. Apart from that there is one exception, and you can turn it off: to find out your home's IPv4 address, the hub asks a public server, `stun.cloudflare.com`, at every start and behind some routers again and again. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
 
 ## Limits
 

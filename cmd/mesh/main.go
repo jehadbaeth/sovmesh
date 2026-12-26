@@ -58,7 +58,7 @@ On the computer that is always on:
   sudo mesh pin             set the PIN that these devices need for it
 
 On every other device:
-  sudo mesh join CODE       join with the code
+  sudo mesh join            join, it asks for the code
   sudo mesh leave           leave the mesh and delete its key here
 
 For special cases, in the foreground: mesh run, mesh hub, mesh node, mesh genkey.
@@ -137,7 +137,7 @@ func changes(socket string, all ...[2]string) (outs []string, err error) {
 		}
 	}
 	for i, c := range all {
-		if i > 0 && c[0] == "/access" && strings.HasSuffix(c[1], " all") {
+		if i > 0 && c[0] == "/access" && c[1] == all[0][1]+" all" {
 			continue
 		}
 		out, err := askPin(socket, "POST", c[0], c[1], pin)
@@ -282,16 +282,16 @@ func command(name string, args []string) {
 		fail(err)
 		fmt.Println(forSystem("This computer is now the hub, its mesh address is " + engine.MeshIP(engine.HubID).String() + ".\nAdd a device with: sudo mesh add NAME"))
 	case "add":
-		only := f.String("only", "", "a guest: what it may reach, such as \"media:8096 internet\"")
+		only := f.String("only", "all", "a guest: what it may reach, such as \"media:8096 internet\"")
 		days := f.Float64("days", 0, "a guest: remove it after this many days")
 		n := one("a name")
-		cs, err := changes(*socket, [2]string{"/add", n}, [2]string{"/access", rules(n, strings.Fields(cmp.Or(*only, "all")), *days)})
+		cs, err := changes(*socket, [2]string{"/add", n}, [2]string{"/access", rules(n, strings.Fields(*only), *days)})
 		fail(err)
 		c := cs[0]
 		if err := printQR(os.Stdout, c); err == nil {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
-		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
+		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join\n\nand paste this code there:\n\n  %s\n\nThe code works once, for 15 minutes.\n"), n, c)
 	case "share", "use":
 		_ = f.Parse(args)
 		if f.NArg() != 2 {
@@ -458,7 +458,15 @@ func command(name string, args []string) {
 	case "apply-names": // called by the system as root, see setup_linux.go
 		fail(engine.ApplyHosts("/run/mesh/hosts", engine.HostsFile()))
 	case "join":
-		_, err := ask(*socket, "POST", "/join", one("the code"))
+		// Asking is better than an argument, because others on this computer can
+		// see the arguments of a command.
+		_ = f.Parse(args)
+		text := f.Arg(0)
+		if f.NArg() == 0 {
+			fmt.Fprint(os.Stderr, "Paste the code and press Enter: ")
+			_, _ = fmt.Scanln(&text)
+		}
+		_, err := ask(*socket, "POST", "/join", text)
 		fail(err)
 		fmt.Println("Joined.")
 		var s engine.Status
@@ -487,11 +495,16 @@ func command(name string, args []string) {
 	case "install", "uninstall":
 		manager := f.String("manager", "", "install: this user may manage the mesh without sudo")
 		names := f.Bool("names", true, "write names such as laptop.mesh to the hosts file")
-		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld or the Windows firewall)")
+		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld or the Windows firewall), =false takes it back")
 		purge := f.Bool("purge", false, "uninstall: delete keys and settings too")
 		show := f.Bool("show", false, "only show what would be done")
 		_ = f.Parse(args)
-		fail(setup(name == "install", *in, *purge, *show, *names))
+		given := false
+		f.Visit(func(o *flag.Flag) { given = given || o.Name == "allow-incoming" })
+		if !given {
+			in = nil // leave it as it is
+		}
+		fail(setup(name == "install", in, *purge, *show, *names))
 		if name == "install" && *manager != "" && !*show {
 			u, err := user.Lookup(*manager)
 			fail(err)

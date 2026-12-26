@@ -15,6 +15,9 @@ import (
 
 func markSocket(uintptr) error { return nil }
 
+// ReleaseMesh has nothing to do: here all routes disappear with the interface.
+func ReleaseMesh() {}
+
 // routesFor sets routes to the home networks. The internet is refused in
 // setUse: our own packets, IPv6 and DNS would need more than a route.
 func routesFor(name string) func(Routes) error {

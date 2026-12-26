@@ -131,16 +131,37 @@ func took(area, what string) func() {
 	return func() { detail(area, "%s took %s", what, time.Since(start).Round(time.Millisecond)) }
 }
 
+// fewLines lets only some lines through in a while. Anybody can send packets that
+// WireGuard complains about, and they must not push everything else out.
+type fewLines struct {
+	mu    sync.Mutex
+	since time.Time
+	n     int
+}
+
+func (l *fewLines) ok() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if time.Since(l.since) > 10*time.Second {
+		l.since, l.n = time.Now(), 0
+	}
+	l.n++
+	return l.n <= 200
+}
+
 // wgLogger passes on what WireGuard says, without the two lines it writes for
 // every quiet moment of every device.
 func wgLogger(id byte, onInvalidResponse func()) *device.Logger {
 	area := fmt.Sprintf("wg%d", id)
+	few := &fewLines{}
 	return &device.Logger{
 		Verbosef: func(f string, a ...any) {
 			if strings.Contains(f, "keepalive packet") || strings.Contains(f, "Routine:") {
 				return
 			}
-			detail(area, f, a...)
+			if few.ok() {
+				detail(area, f, a...)
+			}
 			if onInvalidResponse != nil && strings.HasPrefix(f, invalidResponse) {
 				onInvalidResponse()
 			}

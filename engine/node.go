@@ -77,6 +77,7 @@ type System struct {
 	// Routes sends other networks into the interface.
 	Routes func(Routes) error
 	use    Use
+	routes *Routes // from before a restart that Reopen asked for
 	// Iface keeps our own packets on one network interface.
 	Iface string
 	// Prepare is called for each of our sockets.
@@ -304,6 +305,7 @@ type node struct {
 	use          Use
 	routes       Routes // that are set now
 	routeProblem string
+	reopening    bool // the app starts us again for other routes
 	setRoutes    func(Routes) error
 	reopen       func()
 	reuse        chan struct{} // look at the routes now
@@ -332,6 +334,9 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if sys.Open != nil {
 		if sys.Addrs != nil {
 			routes = routesWanted(sys.use, st.Share, sys.Addrs(0), st.HubAddrs, netip.AddrPort{}, netip.AddrPort{})
+		}
+		if sys.routes != nil {
+			routes = *sys.routes
 		}
 		sys.Tun = func(id byte) (tun.Device, error) { return sys.Open(id, routes) }
 	}
@@ -526,6 +531,13 @@ func (n *node) hubLoop() {
 		detail("hub", "known addresses: %v", a.now)
 		log.Printf("hub not reachable (%v), trying %d known addresses and %d ports", err, len(a.now), len(a.search))
 		n.mu.Unlock()
+		if v := n.bind.via.Load(); v != nil { // do not come back to this way soon
+			n.wayMu.Lock()
+			if w := n.ways[v.way]; w != nil {
+				w.shut = time.Now().Add(shutFor)
+			}
+			n.wayMu.Unlock()
+		}
 		n.bind.via.Store(nil)
 		n.bind.short.Store(nil)
 		n.bind.set(HubID, a)
@@ -627,6 +639,10 @@ func (n *node) syncOnce(c *http.Client) error {
 	defer n.mu.Unlock()
 	if n.seenAt != r.SeenAt || n.reflector != r.Reflector {
 		detail("hub", "it sees us at %s, its reflector is %s, answer after %s", r.SeenAt, r.Reflector, time.Since(sent).Round(time.Millisecond))
+	}
+	r.HubName, r.Name = cleanName(r.HubName), cleanName(r.Name)
+	for i := range r.Peers {
+		r.Peers[i].Name = cmp.Or(cleanName(r.Peers[i].Name), fmt.Sprintf("device-%d", r.Peers[i].ID))
 	}
 	n.hubAbilities, n.limited, n.ends, n.services, n.invites = r.Can, r.Limited, r.Ends, r.Services, r.Invites
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag

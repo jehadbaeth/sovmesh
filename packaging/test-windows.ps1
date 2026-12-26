@@ -24,6 +24,11 @@ Check "the command is in the path" { [Environment]::GetEnvironmentVariable('Path
 & $mesh init -stun none -port 41944
 Check "it is the hub" { (& $mesh status) -match 'is the hub' }
 Check "Wintun gives it an address" { (Get-NetIPAddress -IPAddress 10.77.0.1).InterfaceAlias -eq 'mesh0' } 20
+Check "every mesh address has its own route" { (Get-NetRoute -DestinationPrefix 10.77.0.9/32).InterfaceAlias -eq 'mesh0' } 1
+$card = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -First 1)
+New-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -NextHop $card.NextHop -RouteMetric 1 -PolicyStore ActiveStore | Out-Null
+Check "a Wi-Fi cannot take it over" { $x = Find-NetRoute -RemoteIPAddress 10.77.0.9; $x.InterfaceAlias -contains 'mesh0' -and $x.InterfaceAlias -notcontains $card.InterfaceAlias } 1
+Remove-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -Confirm:$false
 Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.0\.1 .*\.mesh' }
 
 # A second device on the same machine, without an interface of its own.

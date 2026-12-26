@@ -58,6 +58,7 @@ func openTun(name string, id byte) (tun.Device, error) {
 	}
 	for _, a := range [][]string{
 		{"interface", "ipv4", "set", "address", "name=" + name, "source=static", "address=" + MeshIP(id).String(), "mask=255.255.255.0", "store=active"},
+		{"interface", "ipv4", "set", "interface", "interface=" + name, "metric=1", "store=active"},
 		{"interface", "ipv4", "set", "subinterface", name, fmt.Sprintf("mtu=%d", MTU), "store=active"},
 	} {
 		done := took("tun", "netsh "+a[3])
@@ -67,6 +68,15 @@ func openTun(name string, id byte) (tun.Device, error) {
 			t.Close()
 			return nil, fmt.Errorf("netsh %s: %w: %s", strings.Join(a, " "), err, strings.TrimSpace(string(out)))
 		}
+	}
+	hold := took("tun", "routes to the mesh")
+	defer hold()
+	if n, ok := t.(*tun.NativeTun); ok {
+		err = holdMesh(n.LUID(), id)
+	}
+	if err != nil {
+		t.Close()
+		return nil, fmt.Errorf("the addresses of the mesh cannot be protected: %w", err)
 	}
 	return t, nil
 }

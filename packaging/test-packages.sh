@@ -14,10 +14,11 @@ try() { # IMAGE, INSTALL, REMOVE
     test ! -e /opt/sovmesh" && echo "ok    $1" || { echo "FAIL  $1"; return 1; }
 }
 p=()
+r=0; tar --zstd -xOf ./*.pkg.tar.zst .INSTALL | grep -A8 "post_upgrade()" | grep -q "Written by mesh install" && echo "ok    an update on Arch reaches the service" || { echo "FAIL  an update on Arch leaves the old service running"; r=1; }
 try ubuntu:24.04 "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /dist/*.deb" "apt-get remove -y sovmesh" & p+=($!)
 try fedora:latest "dnf install -y --setopt=install_weak_deps=False /dist/*.rpm" "dnf remove -y sovmesh" & p+=($!)
 try archlinux:latest "pacman -Sy --noconfirm && pacman -U --noconfirm /dist/*.pkg.tar.zst" "pacman -R --noconfirm sovmesh" & p+=($!)
-r=0; for i in "${p[@]}"; do wait "$i" || r=1; done
+for i in "${p[@]}"; do wait "$i" || r=1; done
 if [ -n "$GITHUB_ACTIONS" ]; then # a machine of its own, with systemd
   step() { # TEXT, COMMAND
     if bash -c "$2" >/tmp/step 2>&1; then echo "ok    $1"; return; fi

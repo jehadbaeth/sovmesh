@@ -17,17 +17,30 @@ import (
 //
 //	home networks             table 28005, before all others
 //	DNS questions             table 28006, or the hotel would see them
-//	everything but a default  table main, so that the network here stays usable
+//	private addresses         table main without its default route, so that the
+//	                          network here stays usable. Not other addresses, or
+//	                          a Wi-Fi could hand out routes that lead past home
 //	the rest                  table 28006, which leads into the mesh
+//	DNS once more             table main, for systemd-resolved, which insists on a
+//	                          network card and would fail otherwise. THIS LEAKS
+//	                          names, see docs/SECURITY.md
+//	what is left              refused, also after a crash
 //
-// The routes disappear with the interface, also after a crash. Rules that lead
-// to an empty table do nothing.
+// The routes disappear with the interface, also after a crash. The rules stay
+// then, until the program starts again.
 const (
 	ourMark   = 0x6d657368
+	tableMesh = 28004
 	tableHome = 28005
 	tableAll  = 28006
 	rulePrio  = 5270
 )
+
+// nearby are addresses that never lead to the internet.
+var nearby = map[byte][]string{
+	unix.AF_INET:  {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4"},
+	unix.AF_INET6: {"fe80::/10", "fc00::/7", "ff00::/8"},
+}
 
 func markSocket(fd uintptr) error {
 	_ = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_MARK, ourMark) // without the right we set no routes either
@@ -89,7 +102,45 @@ const (
 	fraIPProto, fraDport                                     = 22, 24
 )
 
+// holdMesh makes sure that packets for the mesh go into the mesh or nowhere. A
+// Wi-Fi can hand out a route to 10.77.0.1, which would win against ours in the
+// table main, and then answer as the hub.
+//
+// After a crash the rules stay, because a browser would go on asking for a page
+// of the hub. A normal stop removes them, see RunDaemon: an older version does
+// not know them and could not be reached.
+func holdMesh(name string, id byte, bbr bool) error {
+	if err := meshRoute(name, id, tableMesh, bbr); err != nil {
+		return err
+	}
+	releaseHold()
+	all := netip.PrefixFrom(MeshIP(0), 24)
+	for _, r := range []sysRule{{prio: rulePrio - 2, to: all, table: tableMesh}, {prio: rulePrio - 1, to: all, stop: true}} {
+		if err := addRule(unix.AF_INET, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReleaseMesh removes everything that would stay after the end of the program.
+func ReleaseMesh() {
+	releaseHold()
+	clearRules()
+}
+
+func releaseHold() {
+	for prio := rulePrio - 2; prio < rulePrio; prio++ {
+		for range 10 {
+			if delRule(unix.AF_INET, prio) != nil {
+				break
+			}
+		}
+	}
+}
+
 type sysRule struct {
+	to          netip.Prefix // only for packets to these addresses
 	prio, table int
 	ours        bool // only for our own packets
 	stop        bool // no route instead of a table
@@ -104,6 +155,10 @@ func addRule(family byte, r sysRule) error {
 		action = 7 // unreachable
 	}
 	m := []byte{family, 0, 0, 0, unix.RT_TABLE_UNSPEC, 0, 0, action, 0, 0, 0, 0}
+	if r.to.IsValid() {
+		m[1] = byte(r.to.Bits())
+		m = append(m, nlAttr(1, r.to.Addr().AsSlice())...)
+	}
 	m = append(m, nl32(fraPriority, uint32(r.prio))...)
 	if !r.stop {
 		m = append(m, nl32(fraTable, uint32(r.table))...)
@@ -125,7 +180,7 @@ func addRule(family byte, r sysRule) error {
 
 func clearRules() {
 	for _, family := range []byte{unix.AF_INET, unix.AF_INET6} {
-		for prio := rulePrio; prio < rulePrio+8; prio++ {
+		for prio := rulePrio; prio < rulePrio+9; prio++ {
 			for range 10 { // there may be leftovers of a crash
 				if delRule(family, prio) != nil {
 					break
@@ -159,6 +214,38 @@ func strictFilter() bool {
 
 // routesFor returns the function that sets the routes of this system.
 func routesFor(name string) func(Routes) error {
+	set := setRoutes(name)
+	return func(r Routes) error {
+		err := set(r)
+		if err != nil && r.Internet { // going past home would be worse than no internet
+			closeOff()
+		}
+		return err
+	}
+}
+
+type famRule struct {
+	family byte
+	sysRule
+}
+
+// closeOff leaves only our own packets and the network here.
+func closeOff() {
+	clearRules()
+	for _, f := range []byte{unix.AF_INET, unix.AF_INET6} {
+		rules := []sysRule{{prio: rulePrio, ours: true, table: unix.RT_TABLE_MAIN}, {prio: rulePrio + 8, stop: true}}
+		for _, p := range nearby[f] {
+			rules = append(rules, sysRule{prio: rulePrio + 5, to: netip.MustParsePrefix(p), table: unix.RT_TABLE_MAIN, noDefault: true})
+		}
+		for _, r := range rules {
+			if err := addRule(f, r); err != nil && !errors.Is(err, unix.EAFNOSUPPORT) {
+				detail("routes", "closing: %v", err)
+			}
+		}
+	}
+}
+
+func setRoutes(name string) func(Routes) error {
 	return func(r Routes) error {
 		clearRules()
 		i, err := net.InterfaceByName(name)
@@ -201,10 +288,6 @@ func routesFor(name string) func(Routes) error {
 				return err
 			}
 		}
-		type famRule struct {
-			family byte
-			sysRule
-		}
 		rules := []famRule{
 			{unix.AF_INET, sysRule{prio: rulePrio, ours: true, table: unix.RT_TABLE_MAIN}},
 			{unix.AF_INET, sysRule{prio: rulePrio + 1, ours: true, stop: true}},
@@ -224,11 +307,16 @@ func routesFor(name string) func(Routes) error {
 				famRule{unix.AF_INET6, sysRule{prio: rulePrio, ours: true, table: unix.RT_TABLE_MAIN}},
 				famRule{unix.AF_INET6, sysRule{prio: rulePrio + 1, ours: true, stop: true}})
 			for _, f := range []byte{unix.AF_INET, unix.AF_INET6} {
+				for _, p := range nearby[f] {
+					rules = append(rules, famRule{f, sysRule{prio: rulePrio + 5, to: netip.MustParsePrefix(p), table: unix.RT_TABLE_MAIN, noDefault: true}})
+				}
 				rules = append(rules,
 					famRule{f, sysRule{prio: rulePrio + 3, table: tableAll, proto: 17, port: 53}},
 					famRule{f, sysRule{prio: rulePrio + 4, table: tableAll, proto: 6, port: 53}},
-					famRule{f, sysRule{prio: rulePrio + 5, table: unix.RT_TABLE_MAIN, noDefault: true}},
-					famRule{f, sysRule{prio: rulePrio + 6, table: tableAll}})
+					famRule{f, sysRule{prio: rulePrio + 6, table: tableAll}},
+					famRule{f, sysRule{prio: rulePrio + 7, table: unix.RT_TABLE_MAIN, proto: 17, port: 53}},
+					famRule{f, sysRule{prio: rulePrio + 7, table: unix.RT_TABLE_MAIN, proto: 6, port: 53}},
+					famRule{f, sysRule{prio: rulePrio + 8, stop: true}})
 			}
 		}
 		for _, x := range rules {

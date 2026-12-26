@@ -14,10 +14,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -41,8 +44,9 @@ type daemon struct {
 	// starting is when the network was being set up. That can take minutes on
 	// Windows, so it happens without the lock and everybody can see it.
 	starting time.Time
-	problem  string // why that failed
-	box      *files // use files()
+	problem  string  // why that failed
+	routes   *Routes // see System.routes
+	box      *files  // use files()
 }
 
 type hubConfig struct {
@@ -71,7 +75,8 @@ func writeFile(path string, v any) error {
 			return err
 		}
 	}
-	f, err := os.OpenFile(path+".new", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	_ = os.Remove(path + ".new") // it could have the rights of somebody else
+	f, err := os.OpenFile(path+".new", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -201,7 +206,7 @@ func (d *daemon) startNode(st nodeState) error {
 	var n *node
 	d.mu.Lock()
 	sys := d.sys
-	sys.use = d.set.Use
+	sys.use, sys.routes, d.routes = d.set.Use, d.routes, nil
 	d.mu.Unlock()
 	if err == nil {
 		n, err = startNodeOn(sys, k, st, d.file("node.json"), "", nil)
@@ -288,7 +293,9 @@ func (d *daemon) expire() {
 		for _, v := range d.devices() {
 			if !v.Until.IsZero() && time.Now().After(v.Until) || !v.Ends.IsZero() && time.Now().After(v.Ends) {
 				log.Printf("the time of %s is over, removing it", v.Name)
-				_, _ = d.manageHere("remove", v.Name)
+				if _, err := d.manageHere("remove", v.Name); err != nil {
+					log.Print(err)
+				}
 			}
 		}
 	}
@@ -369,7 +376,9 @@ func (d *daemon) add(name string) (string, error) {
 		return "", errors.New("a name has up to 31 small letters, digits and dashes")
 	}
 	// Asking again for a device that has not joined yet: a new code replaces the old one.
-	if slices.ContainsFunc(d.devices(), func(v Device) bool { return v.Name == name && !v.Until.IsZero() }) {
+	// What the owner has allowed stays, or a guest could end up without its limit.
+	var before Device
+	if all := d.devices(); slices.ContainsFunc(all, func(v Device) bool { before = v; return v.Name == name && !v.Until.IsZero() }) {
 		if err := d.remove(name); err != nil {
 			return "", err
 		}
@@ -405,6 +414,9 @@ func (d *daemon) add(name string) (string, error) {
 	n.addrs = h.addrs()
 	h.mu.Unlock()
 	v := Device{ID: id, Name: name, Key: publicKey(n.key()), Until: time.Now().Add(codeFor).Round(time.Second)}
+	if before.Name == name {
+		v.Limit, v.Ends = before.Limit, before.Ends
+	}
 	if err := h.admit(v); err != nil {
 		return "", err
 	}
@@ -431,10 +443,12 @@ func (d *daemon) remove(name string) error {
 	c.Devices = slices.Delete(slices.Clone(c.Devices), i, i+1)
 	forget(c.Devices, id)
 	err := d.save(c)
-	d.mu.Unlock()
-	if err == nil {
-		h.expel(id) // without our lock, the hub calls us with its own
+	if err != nil { // such as a full disk. It has to go anyway
+		d.conf = c
+		err = fmt.Errorf("%s is out now, but comes back when this computer starts again, because the list could not be stored: %w", name, err)
 	}
+	d.mu.Unlock()
+	h.expel(id) // without our lock, the hub calls us with its own
 	return err
 }
 
@@ -635,14 +649,39 @@ func (d *daemon) commands() *http.ServeMux {
 	return mux
 }
 
+const maxCalls = 200 // open connections of one user
+
 // serve answers local commands on the socket.
 func (d *daemon) serve(l net.Listener) error {
-	srv := &http.Server{Handler: d.commands(), ReadHeaderTimeout: 5 * time.Second,
+	var mu sync.Mutex
+	open, whose := map[any]int{}, map[net.Conn]any{}
+	srv := &http.Server{Handler: d.commands(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
 		ConnContext: func(c context.Context, n net.Conn) context.Context {
-			if uid, ok := callerID(n); ok {
-				return context.WithValue(c, callerKey{}, uid)
+			uid, ok := callerID(n)
+			var who any
+			if ok {
+				who = uid
+				c = context.WithValue(c, callerKey{}, uid)
 			}
+			mu.Lock()
+			defer mu.Unlock()
+			if open[who] >= maxCalls { // one user must not take the service from the others
+				n.Close()
+				return c
+			}
+			open[who]++
+			whose[n] = who
 			return c
+		},
+		ConnState: func(n net.Conn, s http.ConnState) {
+			mu.Lock()
+			defer mu.Unlock()
+			if who, ok := whose[n]; ok && (s == http.StateClosed || s == http.StateHijacked) {
+				delete(whose, n)
+				if open[who]--; open[who] <= 0 {
+					delete(open, who)
+				}
+			}
 		}}
 	return srv.Serve(l)
 }
@@ -668,11 +707,23 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	// Commands are answered while the network is still being set up.
 	ended := make(chan error, 1)
 	go func() { ended <- d.serve(l) }()
+	if tunName != "" && runtime.GOOS != "windows" {
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+		go func() {
+			log.Printf("stopping: %v", <-stop)
+			ReleaseMesh()
+			os.Exit(0)
+		}()
+	}
 	if err := d.resume(); err != nil {
 		log.Print(err)
 		return err
 	}
 	d.mu.Lock()
+	if d.hub == nil && d.node == nil && tunName != "" {
+		ReleaseMesh() // from a crash before this computer has left the mesh
+	}
 	d.busy = false
 	d.mu.Unlock()
 	if tunName != "" && names {

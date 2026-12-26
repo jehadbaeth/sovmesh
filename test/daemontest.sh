@@ -70,7 +70,7 @@ get() { in_ $1 curl -s -m 2 -o /dev/null http://$2/; }
 get b $A:7 && ! get b $A:8 && ! get b 10.77.0.1:7; ok $? "the limited device reaches the one port only"
 get a $B:8; ok $? "and the other way everything goes on"
 mesh hub access phone all >/dev/null; for _ in {1..50}; do get b 10.77.0.1:7 && break; sleep 0.1; done; get b $A:8; ok $? "the limit is lifted"
-mesh a log -n 50 | grep -q 'refused: device'; ok $? "refused packets are in the log"
+mesh a log -n 50 | grep -q 'refused .* packets of device'; ok $? "refused packets are in the log"
 ! grep -qE "$CA|$CB|408216" a/mesh.log* b/mesh.log* hub/mesh.log*; ok $? "no code and no PIN in any log"
 mesh hub add -only laptop:7 -days 2 guest >/dev/null; mesh hub status | grep guest | grep -q 'laptop:7, until'; ok $? "a guest with an end"; mesh hub remove guest >/dev/null
 mesh hub add -only nobody guest2 >/dev/null 2>&1; ! mesh hub status | grep -q guest2; ok $? "a guest with a wrong rule is not let in at all"

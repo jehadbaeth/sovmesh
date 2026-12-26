@@ -51,9 +51,9 @@ IPv6, the local network and IPv4 are all tried at once. If a try fails, traffic 
 
 ## The hub finds itself
 
-Many providers share one IPv4 address between homes, and the port that the hub has outside can change at any time. The hub opens two more ports and lets them ask each other, through the provider's network, what they look like from outside. This also keeps the ports open. No outside server is needed as long as the hub knows its address from before.
+Many providers share one IPv4 address between homes, and the port that the hub has outside can change at any time. The hub opens two more ports and lets them ask each other, through the provider's network, what they look like from outside. This also keeps the ports open.
 
-Only without that knowledge it asks a public server once. You can choose which one, or forbid it. Then the hub is reachable over IPv6 only, unless it already knows its IPv4 address.
+At the start, and when the ports lose sight of each other, the hub asks a public server for its address. Behind some routers that is every few seconds. You can choose which one, or forbid it. Then the hub is reachable over IPv6 only, unless it already knows its IPv4 address.
 
 ## Names
 
@@ -90,7 +90,7 @@ The hub keeps the rules. The device that receives a packet enforces them, becaus
 
 Traffic for the outside goes to the hub inside the mesh. There a small network stack inside the service ends each connection and opens a new one, as a program on the hub would. So the hub needs no special rights, no forwarding in the system and no firewall rules. The hub refuses its own addresses and anything that is not meant to be reached.
 
-On Linux the device sets rules of its own next to the routing table, which vanish with the service's network interface or are removed at its next start. While the internet goes through home, IPv6 is answered with "no route", because it would go past home, and all questions for names go to the hub.
+On Linux the device sets rules of its own next to the routing table. A normal stop removes them. After a crash they stay and keep traffic from going past home, until the service is back two seconds later. While the internet goes through home, IPv6 is answered with "no route", because it would go past home, and all questions for names go to the hub.
 
 If you are at home, the device notices it and uses the network directly.
 

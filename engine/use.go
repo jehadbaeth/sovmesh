@@ -33,16 +33,34 @@ func (r Routes) equal(o Routes) bool {
 
 // routesWanted leaves out a home network that we are in right now.
 func routesWanted(u Use, s Share, own, hub []netip.AddrPort, public, at netip.AddrPort) (r Routes) {
-	r.Internet = u.Internet && s.Internet
+	r.Internet = u.Internet // also when the hub has stopped to offer it, or it would go past home in silence
 	if !u.Home {
 		return
 	}
 	for _, p := range s.Home {
-		if !atHome(p, own, hub, public, at) {
+		if goodHome(p) && !atHome(p, own, hub, public, at) {
 			r.Home = append(r.Home, p)
 		}
 	}
 	return
+}
+
+// goodHome keeps a hub that was taken over from claiming all traffic of a device
+// that wants to reach only the home network.
+func goodHome(p netip.Prefix) bool {
+	return p.IsValid() && p.Addr().Is4() && p.Addr().IsPrivate() && p.Bits() >= 16 && p.Bits() < 32 &&
+		!p.Overlaps(netip.PrefixFrom(netip.AddrFrom4([4]byte{10, netDirDst, 0, 0}), 14))
+}
+
+const notOffered = "home does not offer the internet any more, so there is none here. Allow it on the hub again, or switch it off on this device"
+
+// problem tells a person why something they have switched on does not work.
+// Callers hold n.mu.
+func (n *node) problem() string {
+	if n.routeProblem == "" && n.use.Internet && n.routes.Internet && !n.st.Share.Internet {
+		return notOffered
+	}
+	return n.routeProblem
 }
 
 // atHome tells whether we are in the hub's network, and not in another one that
@@ -68,15 +86,23 @@ func atHome(p netip.Prefix, own, hub []netip.AddrPort, public, at netip.AddrPort
 // routesLoop keeps the routes right when the person, the hub or the network
 // changes something.
 func (n *node) routesLoop() {
+	if n.setRoutes != nil { // rules can be left from a crash
+		n.mu.Lock()
+		none := !n.use.Internet && !n.use.Home
+		n.mu.Unlock()
+		if none {
+			_ = n.setRoutes(Routes{})
+		}
+	}
 	for {
 		locals := n.locals()
 		k, _ := keyHex(n.st.HubKey) // never changes
 		at, _ := netip.ParseAddrPort(n.endpoints()[k])
 		n.mu.Lock()
-		if !n.hubOK() {
-			at = netip.AddrPort{}
-		}
 		want := routesWanted(n.use, n.st.Share, locals, n.st.HubAddrs, n.public, at)
+		if !n.hubOK() && n.use.Home { // we cannot know whether we are at home, so nothing changes
+			want.Home = n.routes.Home
+		}
 		same := want.equal(n.routes)
 		n.mu.Unlock()
 		if !same {
@@ -104,7 +130,7 @@ func (n *node) reroute(want Routes) {
 	log.Printf("through home now: internet %v, networks %v", want.Internet, want.Home)
 	if n.reopen != nil { // on Android the routes belong to the interface
 		n.mu.Lock()
-		n.routes = want // or we would ask again until the app has done it
+		n.routes, n.reopening = want, true // or we would ask again until the app has done it
 		n.mu.Unlock()
 		n.reopen()
 		return
@@ -116,8 +142,13 @@ func (n *node) reroute(want Routes) {
 	}
 	if err != nil {
 		log.Print("the routes could not be set: ", err)
-		_ = n.setRoutesAny(Routes{})
-		n.allow(Routes{})
+		// With the internet through home, going past it is worse than no internet.
+		if want.Internet {
+			err = fmt.Errorf("%w. There is no internet until you switch this off", err)
+		} else {
+			_ = n.setRoutesAny(Routes{})
+			n.allow(Routes{})
+		}
 	}
 	n.mu.Lock()
 	n.routes = want

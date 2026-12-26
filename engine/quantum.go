@@ -199,6 +199,11 @@ func (h *hub) serveOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown device", http.StatusForbidden)
 		return
 	}
+	if time.Since(m.offered) < time.Second { // each one is written to the disk
+		http.Error(w, "too many offers", http.StatusTooManyRequests)
+		return
+	}
+	m.offered = time.Now()
 	shared, ct := ek.Encapsulate()
 	next := m.secrets
 	next.Next = deriveSecret(shared, q.Key, ct, publicKey(h.st.key), m.Key, m.secrets.Now)
@@ -337,7 +342,9 @@ func (n *node) wrongSecret() {
 	for range all { // the next one that is different
 		n.q.try++
 		if s := all[n.q.try%len(all)]; s != n.q.using {
-			n.q.using = s
+			if n.q.using = s; s.none() {
+				n.q.agreed = time.Time{} // agree on a new one at once
+			}
 			break
 		}
 	}

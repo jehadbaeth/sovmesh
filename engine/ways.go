@@ -66,6 +66,9 @@ func (b *pathBind) probe(p []byte, from netip.AddrPort) {
 	nr := [8]byte(p[3:11])
 	switch p[1] {
 	case 0:
+		if b.onProbe != nil { // only the hub answers. Ours could come back to us in a mirror
+			return
+		}
 		_ = b.SendTo(from, v.(probeKey).sign(1, p[2], nr))
 	case 1:
 		if f := b.onProbe; f != nil {
@@ -91,7 +94,10 @@ type wayStats struct {
 	results []bool // newest last
 	rtt     time.Duration
 	next    time.Time
+	shut    time.Time // the hub was lost on this way, see hubLoop
 }
+
+const shutFor = 5 * time.Minute
 
 func (s *wayStats) add(ok bool) {
 	s.results = append(s.results, ok)
@@ -134,6 +140,9 @@ func better(ways map[way]*wayStats, now way) (best way, found bool) {
 	dead := c.last(3, false)
 	for w, s := range ways {
 		if w == now || !s.last(3, true) {
+			continue
+		}
+		if !dead && time.Now().Before(s.shut) {
 			continue
 		}
 		if !dead && (len(c.results) < 20 || len(s.results) < 20 || s.cost()+25*time.Millisecond > c.cost()) {

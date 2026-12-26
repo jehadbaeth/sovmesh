@@ -8,7 +8,7 @@
 - Recording the traffic today and breaking it later with a quantum computer does not help, once both sides have version 0.8 or newer. The app shows it for each device. The proof of who is who still rests on WireGuard's classical keys, which only matters once such a computer exists.
 - Nobody can join without a code from your hub. A code works once, for 15 minutes.
 - Private keys stay on the device that made them.
-- The service on Linux runs as its own user with a single right, managing network interfaces. Only root and users that you allowed can change its settings.
+- The service on Linux runs as its own user with a single right, managing network interfaces. Only root and users that you allowed can change its settings. Every program of such a user can do it too: leave the mesh, join another one, send the traffic of this computer through home, and on the hub let new devices in.
 - On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys.
 
 ## What you should know
@@ -16,17 +16,21 @@
 - **The hub is the heart.** It decides who belongs to your network. Whoever controls it can let devices in and send them wrong information. Keep it up to date.
 - **Traffic that goes through the hub is readable there.** It is encrypted up to the hub, and again from there on. Direct traffic never passes the hub. The app shows which way is in use.
 - **Your devices trust each other, unless you limit them.** Without a limit every device can try every port of every other device that lets it in. For guests, set a limit when you add them.
-- **A limit is enforced by the receiver.** It holds as long as your own devices run the real program. A limited device still sees the name of the hub, and those of the devices it may reach.
-- **Internet through home** hides your traffic from the Wi-Fi you are in, not from your provider at home and not from websites. While it is on and home is not reachable, there is no internet, on purpose. On Android there can be a gap of a moment while you switch it, or while the app starts. The system setting "Block connections without VPN" closes it.
+- **A limit is enforced by the receiver.** It holds as long as your own devices run the real program. A limited device still sees the name of the hub, and those of the devices it may reach. "Home network" does not include the hub itself, for which it needs `hub`.
+- **Internet through home** hides your traffic from the Wi-Fi you are in, not from your provider at home and not from websites. While it is on and home is not reachable, there is no internet, on purpose. On Android there can be a gap of a moment while you switch it, or while the app starts. The system setting "Block connections without VPN" closes it for everything but the lookup of names, which some versions of Android let through.
+- **Internet through home on Linux still shows names.** Many systems use systemd-resolved, which sends its questions for names straight to the Wi-Fi's own server. The Wi-Fi then sees which websites you visit, though not what you do there. When you stop or update the service by hand, traffic takes the usual way for that moment. After a crash it stays closed. A complete block is planned.
+- **A hostile Wi-Fi** cannot take over the addresses of your mesh while sovmesh is running. While it is switched off, `10.77.0.1` in a browser goes wherever the network leads it. With "Home network" switched on, a Wi-Fi made to look like your home could make the device believe that it is at home. It would then see what you send to your printer or router, but nothing of the mesh.
 - **Home network:** devices that may use it reach everything there, also things that have no password. Limited devices may not, unless you allow it.
 - **Files** are accepted from every device that may reach the receiver, without asking. They never replace existing files, and never fill the disk.
 - **The log** on each device tells which of your devices was where and when, but no websites, codes, PINs or keys. Only people who may manage the mesh can read it. The report leaves out names and public addresses.
 - **A code is a key.** Whoever sees the QR code and is faster than you can join. If your own device then says that the code is used up, look at the list of devices and remove the stranger.
+- **An old copy of the hub's settings** can lock your devices out, because it holds old secrets. If you ever restore `hub.json`, delete the part `"secrets"` in it first.
+- **An outside server**, normally one of Cloudflare, tells the hub its IPv4 address. The hub asks at every start, and behind some routers again every few seconds. The server learns your public address and when a hub runs there, but no names and no traffic. `mesh stun none` forbids it.
 - **The hub answers strangers in one case.** It tells anybody who asks from which address the question came, because your devices need this. The number of answers is limited. Everything else stays silent for strangers.
 
 ## If you lose a device
 
-Remove it on the hub: `sudo mesh remove NAME`, or in the app. It is shut out at once.
+Remove it on the hub: `sudo mesh remove NAME`, or in the app. The hub shuts it out at once. Your other devices follow as soon as they hear from the hub, normally within a second. One that has no connection to the hub at that moment goes on trusting it until then.
 
 If that device was allowed to add others, it still needs the PIN each time. The hub checks the PIN, stores it only as a slow hash, and stops listening to the device after 5 wrong tries, first for 15 minutes, then longer each time up to a day. On Android the PIN can be kept behind the fingerprint. The phone's secure hardware then holds the key, and adding another finger makes it useless. The PIN does **not** stop the finder from using the network itself. Only removing the device does.
 

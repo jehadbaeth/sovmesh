@@ -98,7 +98,8 @@ in_ a python3 cli.py $N 40 > nohub.out 2>&1; ok $? "transfer without the hub: $(
 hubcmd; sleep 9
 kill $HUB; wait $HUB 2>/dev/null; hubcmd; t=$(date +%s%N)
 until in_ a ping -c 1 -W 0.2 10.77.0.1 >/dev/null; do :; done; t=$(( ($(date +%s%N)-t)/1000000 ))
-[ $t -lt 4500 ]; ok $? "hub restarted, reachable again after $t ms"
+# This hub keeps no secrets, so the device also has to find out that there is none any more.
+[ $t -lt 9000 ]; ok $? "hub restarted, reachable again after $t ms"
 in_ a ping -c 2 -i 0.3 -W 1 10.77.0.1 >/dev/null; ok $? "hub back after a restart"
 
 in_ a ip route add 10.2.0.1/32 dev mesh0 2>/dev/null; before=$(in_ hub cat /proc/net/dev | awk '/mesh0/{print $3}')

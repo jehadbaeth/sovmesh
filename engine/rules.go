@@ -167,7 +167,7 @@ type guard struct {
 	flows   map[flow]time.Time
 	swept   time.Time
 	dropped atomic.Uint64
-	told    sync.Map // who was logged lately
+	told    teller
 }
 
 const (
@@ -206,11 +206,20 @@ func (g *guard) note(p []byte) {
 	if g.flows == nil {
 		g.flows = map[flow]time.Time{}
 	}
-	if len(g.flows) >= maxFlows || now.Sub(g.swept) > time.Minute {
+	if now.Sub(g.swept) > time.Minute {
 		g.swept = now
 		for k, t := range g.flows {
-			if now.Sub(t) > flowFor || len(g.flows) >= maxFlows {
+			if now.Sub(t) > flowFor {
 				delete(g.flows, k)
+			}
+		}
+	}
+	if len(g.flows) >= maxFlows { // many at once, or each new one would do this work again
+		n := 0
+		for k := range g.flows {
+			delete(g.flows, k)
+			if n++; n >= maxFlows/8 {
+				break
 			}
 		}
 	}
@@ -230,7 +239,16 @@ func (g *guard) may(p []byte, allowed []portRange) bool {
 		if len(p) <= h {
 			return false
 		}
-		return p[h] != 8 && p[h] != 5 || p[h] == 8 && len(allowed) > 0
+		switch p[h] {
+		case 0, 3, 11, 12: // answers and faults
+			return true
+		case 8:
+			return len(allowed) > 0
+		}
+		return false
+	case protoPing: // our own check, see about.go
+		h := int(p[0]&15) * 4
+		return len(allowed) > 0 || len(p) > h && p[h] == appPong
 	case 6, 17:
 	default:
 		return len(allowed) == 1 && allowed[0] == portRange{0, 65535}
@@ -255,19 +273,10 @@ func (g *guard) may(p []byte, allowed []portRange) bool {
 // refused logs it, but not every packet.
 func (g *guard) refused(p []byte) {
 	g.dropped.Add(1)
-	_, dst, _ := portsOf(p)
-	k := flow{from: p[15], to: p[19], proto: p[9], port: dst}
-	if t, ok := g.told.Load(k); ok && time.Since(t.(time.Time)) < time.Minute {
-		return
+	if n, now := g.told.tell(p[15]); now {
+		_, dst, _ := portsOf(p)
+		detail("rules", "refused %d packets of device %d, the last one to %d, protocol %d, port %d", n, p[15], p[19], p[9], dst)
 	}
-	g.told.Range(func(k, t any) bool {
-		if time.Since(t.(time.Time)) > time.Minute {
-			g.told.Delete(k)
-		}
-		return true
-	})
-	g.told.Store(k, time.Now())
-	detail("rules", "refused: device %d to %d, protocol %d, port %d", p[15], p[19], p[9], dst)
 }
 
 // incoming decides about a packet from another device for this one.
@@ -276,7 +285,7 @@ func (g *guard) incoming(p []byte) bool {
 		return false
 	}
 	l := g.limited[p[15]].Load()
-	if l == nil || g.may(p, *l) {
+	if l == nil || !tooShort(p) && g.may(p, *l) {
 		return true
 	}
 	g.refused(p)
@@ -297,25 +306,27 @@ func (h *hub) passing(p []byte) bool {
 		return true
 	}
 	from, to := p[15], p[19]
-	if r.limits[to] != nil {
-		h.st.route.guard.note(p)
-	}
 	l := r.limits[from]
-	if l == nil {
-		return true
-	}
-	allowed := l.ports(to)
-	if h.st.route.guard.may(p, allowed) {
-		return true
-	}
 	// The conversation may have been started on the direct path, which we do not
-	// see. A receiver that knows the rules decides about it. It can never be a new
-	// connection.
-	if r.knows[to] && !(p[9] == 6 && isSYN(p)) && p[9] != 1 {
+	// see. A receiver that knows the limit of this very sender decides about it.
+	// It can never be a new connection. Two devices that are hidden from each
+	// other have no direct path, and the receiver was told nothing.
+	if l == nil || !tooShort(p) && (h.st.route.guard.may(p, l.ports(to)) ||
+		h.told[to].Load() && !r.hides(to, from) && !(p[9] == 6 && isSYN(p)) && p[9] != 1 && p[9] != protoPing) {
+		if r.limits[to] != nil {
+			h.st.route.guard.note(p) // only what goes on, or a guest could fill the table
+		}
 		return true
 	}
 	h.st.route.guard.refused(p)
 	return false
+}
+
+// tooShort finds the first piece of a TCP packet that hides its flags. No honest
+// system sends that.
+func tooShort(p []byte) bool {
+	h := int(p[0]&15) * 4
+	return p[9] == 6 && binary.BigEndian.Uint16(p[6:])&0x1fff == 0 && len(p) < h+14
 }
 
 func isSYN(p []byte) bool {
@@ -327,6 +338,11 @@ func isSYN(p []byte) bool {
 type ruleTable struct {
 	limits [256]*limit
 	knows  [256]bool // devices that enforce the rules themselves
+}
+
+// hides is the same as hides below, without a lock.
+func (r *ruleTable) hides(me, other byte) bool {
+	return !r.limits[me].reaches(other) || r.limits[me] != nil && !r.knows[other] || r.limits[other] != nil && !r.knows[me]
 }
 
 // spread brings the rules to where they are used. Callers hold h.mu.
@@ -343,7 +359,11 @@ func (h *hub) spread() {
 	if !any {
 		r = nil
 	}
+	for i := range h.told { // until they have the next answer
+		h.told[i].Store(false)
+	}
 	h.rules.Store(r)
+	poke(h.reshare) // connections through the gateway may have to end
 }
 
 // hides tells whether me must not know about other: it may not reach it, or one

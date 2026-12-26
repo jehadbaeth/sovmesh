@@ -59,7 +59,7 @@ func service(run func() error) error {
 	return svc.Run(serviceName, handler{run})
 }
 
-func setup(install, incoming, purge, show, names bool) error {
+func setup(install bool, incoming *bool, purge, show, names bool) error {
 	if !show && !windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("this needs administrator rights. Please open the terminal with “Run as administrator”")
 	}
@@ -169,7 +169,15 @@ func setup(install, incoming, purge, show, names bool) error {
 	}); err != nil {
 		return err
 	}
-	if incoming {
+	if incoming != nil && !*incoming {
+		if err := do("close the firewall for your other devices", func() error {
+			_ = firewall("delete", "rule", "name="+ruleIncoming) // an error means that it is closed
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	if incoming != nil && *incoming {
 		if err := do("let your other devices reach this computer in the firewall", func() error {
 			_ = firewall("delete", "rule", "name="+ruleIncoming)
 			return firewall("add", "rule", "name="+ruleIncoming, "dir=in", "action=allow", "localip=10.77.0.0/24", "remoteip=10.77.0.0/24", "profile=any")

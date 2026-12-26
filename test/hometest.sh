@@ -79,11 +79,28 @@ in_ pc ping -c 1 -W 1 192.168.7.1 >/dev/null; ok $? "the hotel's own network sta
 ! in_ pc curl -s -m 2 http://127.0.0.1:81/ && ! in_ pc curl -s -m 2 http://172.17.0.1:81/; ok $? "nothing else on the hub's side is reachable"
 mesh hub access pc hub >/dev/null; soon sh -c "$M status -socket $W/pc.sock -json | grep -q '\"limited\":true'"; sleep 1; ! in_ pc curl -s -m 2 http://192.168.5.9/ >/dev/null; ok $? "a limited device may not"
 mesh hub access pc hub home >/dev/null; soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192"; ok $? "unless it is allowed to"
-[ "$(get http://203.0.113.80/)" = ::ffff:192.168.7.2 ]; ok $? "only the home, not the internet"
+! get http://203.0.113.80/ 1 2 >/dev/null; ok $? "not the internet, and it does not go past home in silence"
+mesh pc status -json | grep -q '"use_error": *"home does not offer'; ok $? "the reason is shown"
 mesh hub access pc all >/dev/null; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"
 kill $P_pc; wait $P_pc 2>/dev/null; start pc; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"; ok $? "still so after a restart"
-kill -9 $P_pc; wait $P_pc 2>/dev/null; [ "$(get http://203.0.113.80/)" = ::ffff:192.168.7.2 ]; ok $? "after a crash the system is usable again"
+# a Wi-Fi that hands out routes: to the hub itself, and more exact ones than ours to everything
+hostile() { in_ pc ip route $1 10.77.0.1/32 via 192.168.7.1; in_ pc ip route $1 0.0.0.0/1 via 192.168.7.1; in_ pc ip route $1 128.0.0.0/1 via 192.168.7.1; in_ pc ip -6 route $1 2000::/3 via 2001:db8:7::1; }
+hostile add
+in_ pc ip route get 10.77.0.1 | grep -q 'dev mesh0'; ok $? "the Wi-Fi cannot take over the address of the hub"
+get http://203.0.113.80/ | grep -q 192.168.5.14; ok $? "nor lead traffic past home"
+! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "nor IPv6"
+kill -9 $P_pc; wait $P_pc 2>/dev/null; ! get http://203.0.113.80/ 1 2 >/dev/null && ! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "after a crash nothing goes past home"
+! in_ pc ping -c 1 -W 1 10.77.0.1 >/dev/null && in_ pc ip route get 10.77.0.1 2>&1 | grep -q unreachable; ok $? "and nobody else gets what is for the hub"
+in_ pc ping -c 1 -W 1 192.168.7.1 >/dev/null; ok $? "the hotel's own network is still there"
+hostile del
+in_ pc sysctl -qw net.ipv6.conf.default.disable_ipv6=1
 start pc; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"
+! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "IPv6 stays closed where new interfaces have none"
+in_ pc sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+kill $P_pc; wait $P_pc 2>/dev/null; [ -z "$(in_ pc ip rule | grep 52[67])$(in_ pc ip -6 rule | grep 52[67])" ] && [ "$(get http://203.0.113.80/)" = ::ffff:192.168.7.2 ]; ok $? "a normal stop leaves no rule and the internet works"
+in_ pc sysctl -qw net.ipv4.conf.all.rp_filter=1 net.ipv4.conf.eth0.rp_filter=1; start pc
+soon sh -c "$M status -socket $W/pc.sock -json | grep -q 'until you switch this off'" && ! get http://203.0.113.80/ 1 2 >/dev/null; ok $? "routes that cannot be set close the internet, with a reason"
+in_ pc sysctl -qw net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.eth0.rp_filter=0
 mesh pc use internet off; mesh pc use home off; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.7.2"; ok $? "switched off"
 [ -z "$(in_ pc ip rule | grep 527)$(in_ pc ip -6 rule | grep 527)" ]; ok $? "no rule is left"
 # the pc comes home: the same network, so nothing takes the way round

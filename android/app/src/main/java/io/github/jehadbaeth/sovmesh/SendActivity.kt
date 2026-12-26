@@ -21,17 +21,19 @@ import kotlinx.coroutines.withContext
 
 /** Opened by "Share" in other apps: choose a device, and it goes there. */
 class SendActivity : ComponentActivity() {
+    private fun uris(): List<Uri> = try { shared() } catch (e: RuntimeException) { listOf() } // another app can send anything
+
     @Suppress("DEPRECATION")
-    private fun uris(): List<Uri> = when (intent.action) {
+    private fun shared(): List<Uri> = when (intent.action) {
         Intent.ACTION_SEND -> listOfNotNull(if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM))
-        Intent.ACTION_SEND_MULTIPLE -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)).orEmpty()
+        Intent.ACTION_SEND_MULTIPLE -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)).orEmpty().filterNotNull()
         else -> listOf()
     }.filter { it.scheme == "content" } // another app must not make us send our own files
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uris = uris()
-        val text = if (uris.isEmpty()) intent.getStringExtra(Intent.EXTRA_TEXT) else null
+        val text = if (uris.isEmpty()) runCatching { intent.getStringExtra(Intent.EXTRA_TEXT) }.getOrNull() else null
         if (uris.isEmpty() && text == null) { finish(); return }
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { Choose(uris.size) { d ->
             if (text != null) Files.sendText(this, d.name, text) else Files.send(this, d.name, uris)

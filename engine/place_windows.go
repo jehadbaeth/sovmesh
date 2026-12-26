@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -41,7 +42,7 @@ const (
 )
 
 // PreparePlace makes the folders of the service. Any user may create folders
-// next to ours, so one that somebody else has put there is not used.
+// next to ours, so one that somebody else has put there is moved away.
 func PreparePlace() error {
 	for _, d := range []struct{ path, rights string }{{home(), adminsOnly + "(A;;0x1200a9;;;BU)"}, {DefaultDir(), adminsOnly}, {filepath.Dir(DefaultSocket()), usersMayTalk}} {
 		sd, err := windows.SecurityDescriptorFromString(d.rights)
@@ -69,7 +70,14 @@ func PreparePlace() error {
 			return err
 		}
 		if o, _, err := old.Owner(); err != nil || !o.IsWellKnown(windows.WinBuiltinAdministratorsSid) && !o.IsWellKnown(windows.WinLocalSystemSid) {
-			return fmt.Errorf("%s belongs to another user, please delete it", d.path)
+			// The folders inside go with it, so making ours again is enough.
+			if err := os.Rename(d.path, fmt.Sprintf("%s.foreign-%d", d.path, time.Now().UnixNano())); err != nil {
+				return fmt.Errorf("%s belongs to another user, please delete it: %w", d.path, err)
+			}
+			if err := windows.CreateDirectory(p, sa); err != nil {
+				return fmt.Errorf("%s: %w", d.path, err)
+			}
+			continue
 		}
 		dacl, _, err := sd.DACL()
 		if err != nil {

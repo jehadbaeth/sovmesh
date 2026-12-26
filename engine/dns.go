@@ -121,7 +121,9 @@ func writeTCP(c io.Writer, b []byte) error {
 	return err
 }
 
-func (s *nameServer) answer(q []byte, tcp bool) []byte {
+func (s *nameServer) answer(q []byte, tcp bool) []byte { return s.answerWith(s.names, q, tcp) }
+
+func (s *nameServer) answerWith(names func() map[string]byte, q []byte, tcp bool) []byte {
 	var p dnsmessage.Parser
 	h, err := p.Start(q)
 	if err != nil || h.Response {
@@ -133,7 +135,7 @@ func (s *nameServer) answer(q []byte, tcp bool) []byte {
 	}
 	name, ours := strings.CutSuffix(strings.ToLower(ask.Name.String()), nameSuffix+".")
 	if ours {
-		id, ok := s.names()[name]
+		id, ok := names()[name]
 		if !ok {
 			return reply(h, &ask, dnsmessage.RCodeNameError, nil)
 		}

@@ -16,6 +16,10 @@ contents:
 scripts:
   postinstall: packaging/after-install.sh
   preremove: packaging/before-remove.sh
+# Unlike the others, pacman does not run postinstall for an update.
+archlinux:
+  scripts:
+    postupgrade: packaging/after-install.sh
 overrides:
   deb:
     depends: [libgl1, libx11-6, libxext6, libxi6, libxrender1, libxtst6, libfontconfig1, pkexec | policykit-1]

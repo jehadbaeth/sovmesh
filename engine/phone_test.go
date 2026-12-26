@@ -22,14 +22,14 @@ func TestPhoneCommands(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a phone has no Windows, and there the internet through home is refused")
 	}
-	const port = 41991
+	port := freePort()
 	hd := newDaemon(t)
 	if err := hd.becomeHub(InitRequest{Port: port}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(hd.hub.st.stop)
 	hd.hub.mu.Lock()
-	hd.hub.addrs = func() []netip.AddrPort { return loopback(port) }
+	hd.hub.addrs = func() []netip.AddrPort { return loopback(uint16(port)) }
 	hd.hub.mu.Unlock()
 	code, err := hd.add("phone")
 	if err != nil {

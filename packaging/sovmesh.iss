@@ -108,7 +108,7 @@ begin
   SetPath(WizardIsTaskSelected('path'));
   RegWriteStringValue(HKLM, 'Software\sovmesh', 'AskedAutostart', 'yes');
   Args := 'install';
-  if WizardIsTaskSelected('incoming') then Args := Args + ' -allow-incoming';
+  if WizardIsTaskSelected('incoming') then Args := Args + ' -allow-incoming' else Args := Args + ' -allow-incoming=false';
   if not Exec(Tools + '\mesh.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
     RaiseException('The background service could not be set up. In a terminal opened with "Run as administrator", this shows the reason:' + #13#10 + '"' + Tools + '\mesh.exe" install');
   { The person at the keyboard may use the app without being asked again. If that

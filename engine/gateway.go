@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
@@ -54,6 +55,7 @@ var homeDNS = netip.AddrFrom4([4]byte{10, netCtl, 1, 2})
 
 const (
 	maxFlow  = 2000 // connections at a time
+	maxEach  = 1000 // and of one device
 	udpQuiet = 2 * time.Minute
 )
 
@@ -67,7 +69,10 @@ type gateway struct {
 	dns     *nameServer
 	open    atomic.Int64
 	pings   chan struct{}
-	told    sync.Map
+	told    teller
+	own     atomic.Pointer[[]netip.Addr] // addresses of this computer
+	each    [256]atomic.Int64            // open connections of each device
+	live    sync.Map                     // *passage: true
 	dial    func(network, addr string) (net.Conn, error)
 }
 
@@ -124,15 +129,75 @@ func publicAddr(a netip.Addr) bool {
 	return a.IsGlobalUnicast() && !a.IsPrivate() && b[0] != 0 && b[0] < 224 && !(b[0] == 100 && b[1]&0xc0 == 64) && !(b[0] == 192 && b[1] == 0 && b[2] == 0) && !(b[0] == 198 && b[1]&0xfe == 18)
 }
 
+// passage is one open connection through here.
+type passage struct {
+	from  byte
+	to    netip.AddrPort
+	close func()
+}
+
+// namesFor leaves out devices that the asking one must not know about.
+func (g *gateway) namesFor(from byte) func() map[string]byte {
+	return func() map[string]byte {
+		all := g.dns.names()
+		if l, _ := g.limits(from); l != nil {
+			maps.DeleteFunc(all, func(_ string, id byte) bool { return id != from && id != HubID && !l.reaches(id) })
+		}
+		return all
+	}
+}
+
+// recheck ends connections that would be refused now.
+func (g *gateway) recheck() {
+	g.live.Range(func(k, _ any) bool {
+		if c := k.(*passage); !g.allows(c.from, c.to) {
+			detail("gateway", "device %d has lost the right to a connection, ending it", c.from)
+			c.close()
+		}
+		return true
+	})
+}
+
+func (g *gateway) keep(from byte, to netip.AddrPort, end func()) (forget func()) {
+	c := &passage{from, to, end}
+	g.live.Store(c, true)
+	return func() { g.live.Delete(c) }
+}
+
+func (g *gateway) allows(from byte, to netip.AddrPort) bool {
+	return to.Port() == 53 && g.mayAsk(from) || g.may(from, to)
+}
+
+// enter counts a connection, unless there are too many.
+func (g *gateway) enter(from byte) bool {
+	if g.open.Load() >= maxFlow || g.each[from].Load() >= maxEach {
+		return false
+	}
+	g.open.Add(1)
+	g.each[from].Add(1)
+	return true
+}
+
+func (g *gateway) leave(from byte) { g.open.Add(-1); g.each[from].Add(-1) }
+
 // may decides about one target. Everything that is neither in the home network
-// nor public is refused, such as this computer itself, containers and other VPNs.
-func (g *gateway) may(from byte, to netip.Addr) bool {
+// nor public is refused, such as containers and other VPNs. This computer has an
+// address in the home network too. There a limited device may use only what it
+// may use on the hub. Port 0 is a ping.
+func (g *gateway) may(from byte, at netip.AddrPort) bool {
+	to := at.Addr()
 	l, known := g.limits(from)
 	if !known {
 		return false
 	}
 	s := g.share.Load()
 	if slices.ContainsFunc(s.Home, func(p netip.Prefix) bool { return p.Contains(to) }) {
+		if own := g.own.Load(); l != nil && (own == nil || slices.Contains(*own, to)) {
+			ports := l.ports(HubID)
+			if at.Port() == 0 && len(ports) == 0 || at.Port() != 0 && !slices.ContainsFunc(ports, func(r portRange) bool { return r[0] <= at.Port() && at.Port() <= r[1] }) {
+				return false
+			}
+		}
 		return l.reachesNet(netHome)
 	}
 	if e := g.outside.Load(); e != nil && *e == to { // our own router from behind
@@ -147,10 +212,8 @@ func (g *gateway) mayAsk(from byte) bool {
 }
 
 func (g *gateway) refused(from byte, to netip.AddrPort) {
-	k := [2]any{from, to}
-	if _, ok := g.told.LoadOrStore(k, true); !ok {
-		time.AfterFunc(time.Minute, func() { g.told.Delete(k) })
-		detail("gateway", "refused: device %d to %s", from, to)
+	if n, now := g.told.tell(from); now {
+		detail("gateway", "refused %d connections of device %d, the last one to %s", n, from, to)
 	}
 }
 
@@ -176,13 +239,12 @@ func ends(id stack.TransportEndpointID) (from byte, to netip.AddrPort) {
 func (g *gateway) tcp(r *tcp.ForwarderRequest) {
 	from, to := ends(r.ID())
 	dns := to.Port() == 53 && g.mayAsk(from)
-	if !dns && !g.may(from, to.Addr()) || g.open.Load() > maxFlow {
+	if !dns && !g.may(from, to) || !g.enter(from) {
 		g.refused(from, to)
 		r.Complete(true)
 		return
 	}
-	g.open.Add(1)
-	defer g.open.Add(-1)
+	defer g.leave(from)
 	var out net.Conn
 	if !dns {
 		var err error
@@ -203,8 +265,14 @@ func (g *gateway) tcp(r *tcp.ForwarderRequest) {
 	ep.SocketOptions().SetKeepAlive(true)
 	in := gonet.NewTCPConn(&wq, ep)
 	defer in.Close()
+	defer g.keep(from, to, func() {
+		in.Close()
+		if out != nil {
+			out.Close()
+		}
+	})()
 	if dns {
-		g.dns.serveConn(in)
+		g.dns.serveConn(in, g.namesFor(from))
 		return
 	}
 	start := time.Now()
@@ -231,22 +299,23 @@ func (g *gateway) tcp(r *tcp.ForwarderRequest) {
 func (g *gateway) udp(r *udp.ForwarderRequest) {
 	from, to := ends(r.ID())
 	dns := to.Port() == 53 && g.mayAsk(from)
-	if !dns && !g.may(from, to.Addr()) || g.open.Load() > maxFlow {
+	if !dns && !g.may(from, to) || !g.enter(from) {
 		g.refused(from, to)
 		return
 	}
 	var wq waiter.Queue
 	ep, e := r.CreateEndpoint(&wq)
 	if e != nil {
+		g.leave(from)
 		return
 	}
 	in := gonet.NewUDPConn(&wq, ep)
-	g.open.Add(1)
 	go func() {
-		defer g.open.Add(-1)
+		defer g.leave(from)
 		defer in.Close()
+		defer g.keep(from, to, func() { in.Close() })()
 		if dns {
-			g.dns.serveQuestions(in)
+			g.dns.serveQuestions(in, g.namesFor(from))
 			return
 		}
 		out, err := g.dial("udp4", to.String())
@@ -287,7 +356,7 @@ func (g *gateway) udp(r *udp.ForwarderRequest) {
 func (g *gateway) ping(p []byte) {
 	h := int(p[0]&15) * 4
 	from, to := p[15], netip.AddrFrom4([4]byte(p[16:20]))
-	if len(p) < h+8 || h < 20 || p[h] != 8 || !g.may(from, to) {
+	if len(p) < h+8 || h < 20 || p[h] != 8 || !g.may(from, netip.AddrPortFrom(to, 0)) {
 		return
 	}
 	select {
@@ -371,6 +440,17 @@ func homeNets() (out []netip.Prefix) {
 	return slices.Compact(out)
 }
 
+// ownAddrs are all IPv4 addresses of this computer.
+func ownAddrs() (out []netip.Addr) {
+	as, _ := net.InterfaceAddrs()
+	for _, a := range as {
+		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Unmap().Is4() {
+			out = append(out, p.Addr().Unmap())
+		}
+	}
+	return
+}
+
 // resolvConf reads the name servers of a Unix system.
 func resolvConf() (out []netip.AddrPort) {
 	b, _ := os.ReadFile("/etc/resolv.conf")
@@ -418,6 +498,9 @@ func (h *hub) gatewayLoop(wanted func() (internet, home bool)) {
 			log.Printf("sharing the internet: %v, home networks: %v", s.Internet, s.Home)
 			g.share.Store(&s)
 		}
+		own := ownAddrs()
+		g.own.Store(&own)
+		g.recheck()
 		h.mu.Lock()
 		h.share = s
 		for _, a := range h.addrs() {
@@ -486,7 +569,7 @@ func (d *daemon) setShare(text string) error {
 
 // --- DNS over connections of the gateway
 
-func (s *nameServer) serveQuestions(c net.Conn) {
+func (s *nameServer) serveQuestions(c net.Conn, names func() map[string]byte) {
 	buf := make([]byte, 4096)
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(15 * time.Second))
@@ -502,7 +585,7 @@ func (s *nameServer) serveQuestions(c net.Conn) {
 		}
 		go func() {
 			defer func() { <-s.free }()
-			a := s.answer(q, false)
+			a := s.answerWith(names, q, false)
 			if len(a) > dnsMax {
 				a = cut(q)
 			}
@@ -513,14 +596,14 @@ func (s *nameServer) serveQuestions(c net.Conn) {
 	}
 }
 
-func (s *nameServer) serveConn(c net.Conn) {
+func (s *nameServer) serveConn(c net.Conn, names func() map[string]byte) {
 	for {
 		_ = c.SetDeadline(time.Now().Add(15 * time.Second))
 		q, err := readTCP(c)
 		if err != nil {
 			return
 		}
-		a := s.answer(q, true)
+		a := s.answerWith(names, q, true)
 		if a == nil || writeTCP(c, a) != nil {
 			return
 		}

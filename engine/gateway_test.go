@@ -66,6 +66,7 @@ func TestGatewayTargets(t *testing.T) {
 	g := &gateway{limits: func(id byte) (*limit, bool) { return map[byte]*limit{3: l}[id], id < 4 }}
 	own := netip.MustParseAddr("203.0.113.7")
 	g.outside.Store(&own)
+	g.own.Store(&[]netip.Addr{})
 	g.share.Store(&Share{Internet: true, Home: []netip.Prefix{netip.MustParsePrefix("192.168.5.0/24")}})
 	for _, c := range []struct {
 		from byte
@@ -76,7 +77,7 @@ func TestGatewayTargets(t *testing.T) {
 		{2, "192.168.6.9", false}, {2, "172.17.0.2", false}, {2, "127.0.0.1", false}, {2, "100.64.3.4", false}, {2, "169.254.1.1", false},
 		{2, "224.0.0.251", false}, {2, "255.255.255.255", false}, {2, "0.0.0.0", false}, {2, "203.0.113.7", false}, {2, "10.77.0.1", false},
 	} {
-		if g.may(c.from, netip.MustParseAddr(c.to)) != c.want {
+		if g.may(c.from, netip.AddrPortFrom(netip.MustParseAddr(c.to), 80)) != c.want {
 			t.Errorf("device %d to %s should be %v", c.from, c.to, c.want)
 		}
 	}
@@ -110,8 +111,18 @@ func TestRoutesWanted(t *testing.T) {
 			t.Error(c.what, r)
 		}
 	}
-	if r := routesWanted(Use{Internet: true}, Share{}, nil, hub, netip.AddrPort{}, netip.AddrPort{}); r.Internet {
-		t.Error("used without an offer")
+	if r := routesWanted(Use{Internet: true}, Share{}, nil, hub, netip.AddrPort{}, netip.AddrPort{}); !r.Internet {
+		t.Error("goes past home when home stops to offer it")
+	}
+}
+
+func TestStrangeHomeNetworks(t *testing.T) {
+	s := Share{}
+	for _, p := range []string{"0.0.0.0/0", "0.0.0.0/1", "8.8.8.8/32", "8.8.8.0/24", "10.0.0.0/8", "10.77.0.0/16", "10.76.0.0/16", "::/0", "192.168.5.0/24", "10.20.0.0/16"} {
+		s.Home = append(s.Home, netip.MustParsePrefix(p))
+	}
+	if r := routesWanted(Use{Home: true}, s, nil, nil, netip.AddrPort{}, netip.AddrPort{}); len(r.Home) != 2 {
+		t.Error(r.Home)
 	}
 }
 

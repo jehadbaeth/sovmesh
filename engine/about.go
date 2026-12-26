@@ -17,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.8.2"
+const Version = "0.8.3"
 
 // About is what a device tells the others about itself.
 type About struct {
@@ -174,12 +174,12 @@ func (d *daemon) status() Status {
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin, s.Key = n.st.Name, n.st.Admin, publicKey(n.key)
-		s.Services, s.Use, s.UseError = n.services, n.use, n.routeProblem
+		s.Services, s.Use, s.UseError = n.services, n.use, n.problem()
 		s.Offers = Offers{n.st.Share.Internet, len(n.st.Share.Home) > 0}
 		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")
 		made := n.handshakes()
-		viaHub := protected(made, n.st.HubKey, n.q.since)
+		viaHub := !n.q.using.none() && protected(made, n.st.HubKey, n.q.since)
 		s.Hub = &DeviceStatus{Key: n.st.HubKey, Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
 			s.Hub.State, s.Hub.Quantum, s.Hub.Files, s.Hub.Handshake = "online", viaHub, n.hubCan(canFiles), handshakeAt(made, n.st.HubKey)

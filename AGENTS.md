@@ -93,6 +93,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - `ip route add default via X` without `dev` asks the routing rules where X is, also ours. Tests must name the device.
 - With policy routing, let our own marked packets take the usual way with the first rule. "All others go into the mesh" as the only rule sent our own packets there too.
 - Of a connection of an ordinary program one end can have any port, also ours. Look at both ports before you take a packet (`ownTraffic`).
+- What the service leaves in the system after a stop must not get in the way of an older version. Rules that it does not know once cut it off. `ReleaseMesh` runs on SIGTERM.
 - When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
@@ -116,6 +117,7 @@ test/daemontest.sh build/mesh
 test/hometest.sh build/mesh
 test/v4test.sh
 test/detourtest.sh build/mesh
+test/abusetest.sh build/mesh
 desktop/test.sh build/mesh [FOLDER FOR PICTURES]
 ```
 

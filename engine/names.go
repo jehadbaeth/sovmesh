@@ -47,6 +47,15 @@ func nameTable(all []named) map[string]byte {
 	return out
 }
 
+// cleanName drops a name that no honest hub gives. It ends up in terminals and
+// notifications.
+func cleanName(s string) string {
+	if !goodName.MatchString(s) {
+		return ""
+	}
+	return s
+}
+
 // hostLabel turns "Anna's Phone" into annas-phone.
 func hostLabel(s string) string {
 	var b strings.Builder
@@ -124,7 +133,8 @@ func (d *daemon) publishNames(path string) {
 		}
 		if os.Chmod(path+".new", 0o644) == nil && os.Rename(path+".new", path) == nil { // despite our umask
 			if writesHosts {
-				if err := ApplyHosts(path, HostsFile()); err != nil {
+				// Not from the file: on Windows other users can write there.
+				if err := applyHosts(strings.NewReader(t), HostsFile()); err != nil {
 					log.Print("names: ", err)
 					time.Sleep(10 * time.Second) // another program may hold the file
 					continue
@@ -146,18 +156,25 @@ var hostsLine = regexp.MustCompile(`^10\.77\.0\.[0-9]{1,3}( [a-z0-9][a-z0-9-]{0,
 // root and does not trust the source: only mesh addresses and .mesh names pass.
 // Without from it removes the names.
 func ApplyHosts(from, hosts string) error {
+	if from == "" {
+		return applyHosts(nil, hosts)
+	}
+	f, err := openNoFollow(from)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return applyHosts(f, hosts)
+}
+
+func applyHosts(from io.Reader, hosts string) error {
 	var lines []string
-	if from != "" {
-		f, err := openNoFollow(from)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		s := bufio.NewScanner(io.LimitReader(f, 64<<10))
+	if from != nil {
+		s := bufio.NewScanner(io.LimitReader(from, 64<<10))
 		for s.Scan() {
 			l := s.Text()
 			if !hostsLine.MatchString(l) {
-				return fmt.Errorf("unexpected line in %s", from)
+				return errors.New("unexpected line in the list of names")
 			}
 			if _, err := netip.ParseAddr(strings.Fields(l)[0]); err != nil {
 				return err
