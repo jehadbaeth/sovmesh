@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +19,9 @@ import (
 
 // Everything the app on a phone does, except for showing it.
 func TestPhoneCommands(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a phone has no Windows, and there the internet through home is refused")
+	}
 	const port = 41991
 	hd := newDaemon(t)
 	if err := hd.becomeHub(InitRequest{Port: port}); err != nil {

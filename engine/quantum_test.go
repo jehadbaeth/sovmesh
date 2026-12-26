@@ -2,6 +2,7 @@ package engine
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -101,7 +102,7 @@ func TestSecretSurvivesRestart(t *testing.T) {
 	}
 	waitFor(t, "agreement", 20*time.Second, func() bool { return safe(dd.node, h) })
 	first := dd.node.secretNow()
-	if i, err := os.Stat(filepath.Join(dd.dir, secretsFile)); err != nil || i.Mode().Perm() != 0o600 {
+	if i, err := os.Stat(filepath.Join(dd.dir, secretsFile)); err != nil || runtime.GOOS != "windows" && i.Mode().Perm() != 0o600 { // there the folder protects it
 		t.Fatal(i, err)
 	}
 	dd.node.stop()
