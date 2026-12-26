@@ -42,16 +42,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            val dark = isSystemInDarkTheme()
-            val colors = when {
-                Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
-                dark -> darkColorScheme(primary = Color(0xFF7FD1B9))
-                else -> lightColorScheme(primary = Color(0xFF1F6F5C))
-            }
-            MaterialTheme(colors) { Surface(Modifier.fillMaxSize()) { App() } }
-        }
+        val finger = Finger(this)
+        setContent { AppTheme { CompositionLocalProvider(LocalPinKeeper provides finger) { Surface(Modifier.fillMaxSize()) { App() } } } }
     }
+}
+
+@Composable
+internal fun AppTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colors = when {
+        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme(primary = Color(0xFF7FD1B9))
+        else -> lightColorScheme(primary = Color(0xFF1F6F5C))
+    }
+    MaterialTheme(colors, content = content)
 }
 
 @Composable
@@ -59,6 +64,7 @@ private fun App() {
     val context = LocalContext.current
     var status by remember { mutableStateOf<Status?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var checking by rememberSaveable { mutableStateOf(false) }
     var explain by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -67,7 +73,7 @@ private fun App() {
     LaunchedEffect(owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                status = withContext(Dispatchers.IO) { Engine.status(context) }
+                status = withContext(Dispatchers.IO) { Engine.status(context).also { Files.refresh(context, it) } }
                 delay(700)
             }
         }
@@ -114,8 +120,9 @@ private fun App() {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {
             val d = s.devices.find { it.address == opened }
-            if (d != null) DeviceScreen(d, s) { opened = null }
-            else Home(s, message ?: Engine.lastError?.let { stringResource(R.string.failed, it) }, turnOn) { opened = it }
+            if (checking) CheckScreen { checking = false }
+            else if (d != null) DeviceScreen(d, s) { opened = null }
+            else Home(s, message ?: Engine.lastError?.let { stringResource(R.string.failed, it) } ?: Files.problem, turnOn, { checking = true }) { opened = it }
         }
     }
     if (explain) AlertDialog(
@@ -179,7 +186,7 @@ private fun Welcome(busy: Boolean, error: String?, join: (String) -> Unit, clear
 }
 
 @Composable
-private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String) -> Unit) {
+private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -188,6 +195,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
     var adding by rememberSaveable { mutableStateOf(false) }
     val direct = s.devices.any { it.state == "direct" }
     val (color, title, text) = when {
+        s.starting -> Triple(Amber, R.string.starting, R.string.starting_text)
         !s.running -> Triple(MaterialTheme.colorScheme.outline, R.string.off, R.string.off_text)
         s.homeOk -> Triple(Green, R.string.on, R.string.on_text)
         direct -> Triple(Amber, R.string.hub_lost, R.string.hub_lost_text)
@@ -199,6 +207,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
             Box {
                 TextButton({ menu = true }) { Text(stringResource(R.string.menu)) }
                 DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(R.string.check)) }, { menu = false; check() })
                     DropdownMenuItem({ Text(stringResource(R.string.always_on)) }, { menu = false; always = true })
                     DropdownMenuItem({ Text(stringResource(R.string.leave)) }, { menu = false; leaving = true })
                 }
@@ -213,10 +222,14 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
                     }
                     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
                 }
-                Switch(s.running, { if (it) turnOn() else MeshService.stop(context) })
+                Switch(s.running || s.starting, { if (it) turnOn() else MeshService.stop(context) })
             }
         }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        NewerCard(s.newer, stringResource(R.string.newer_text)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASES))) } }
+        if (s.limited) Text(stringResource(R.string.limited) + if (s.ends > 0) " " + stringResource(R.string.until, day(s.ends)) else "", style = MaterialTheme.typography.bodySmall)
+        ThroughHomeCard(s, true, true) { what, on -> Engine.api(context).use(what, on) }
+        FilesCard(Files.all, Files.saved, null, false, stringResource(R.string.downloads), Files::stop, { scope.launch(Dispatchers.IO) { runCatching { Engine.api(context).forget(it.id) } } })
         Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleMedium)
         Card(Modifier.fillMaxWidth()) {
             for (d in s.devices) {
@@ -229,7 +242,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
         Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
     if (adding) {
-        if (s.admin) AddDialog(s.devices, true, { copy(context, "sovmesh", it) }, { adding = false }) { name, pin -> Engine.get(context).add(name, pin) }
+        if (s.admin) AddDialog(s, true, { copy(context, "sovmesh", it) }, { adding = false }) { name, pin, access -> Engine.api(context).add(name, pin, access) }
         else HowToAllow(s.name) { adding = false }
     }
     if (always) AlertDialog(
@@ -245,10 +258,25 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
             Button({
                 leaving = false
                 MeshService.stop(context)
-                scope.launch(Dispatchers.IO) { runCatching { Engine.get(context).leave() } }
+                scope.launch(Dispatchers.IO) { runCatching { Engine.get(context).leave(); Finger.clear(context) } }
             }) { Text(stringResource(R.string.leave)) }
         },
         dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
+
+@Composable
+private fun CheckScreen(back: () -> Unit) {
+    val context = LocalContext.current
+    val api = remember { Engine.api(context) }
+    androidx.activity.compose.BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(back) { Text("‹  " + stringResource(R.string.devices)) }
+        CheckCard(api::check, api::report, { text ->
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.takeLast(200_000))
+            context.startActivity(Intent.createChooser(send, null))
+        }, stringResource(R.string.share_report))
+        LogCard({ api.log() }) { copy(context, "sovmesh", it.takeLast(200_000)) }
+    }
+}

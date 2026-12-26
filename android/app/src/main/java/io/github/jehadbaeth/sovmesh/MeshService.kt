@@ -14,6 +14,8 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.system.OsConstants
 import java.util.concurrent.Executors
 
@@ -59,7 +61,11 @@ class MeshService : VpnService() {
             try {
                 Engine.lastError = null
                 Engine.get(this).start()
+                Files.take(this)
+                main.removeCallbacks(look)
+                main.postDelayed(look, 5_000)
             } catch (e: Exception) {
+                Engine.get(this).note("android", "the start has failed: $e")
                 Engine.lastError = e.message
                 stopSelf()
             }
@@ -67,16 +73,51 @@ class MeshService : VpnService() {
         return START_STICKY
     }
 
-    fun open(address: String, prefix: Int, mtu: Int, dns: String): Int {
+    private val main = Handler(Looper.getMainLooper())
+    private val watch = Watch()
+
+    /** Looks for devices that have gone. It does not wake a sleeping phone, the notice then comes later. */
+    private val look = object : Runnable {
+        override fun run() {
+            main.postDelayed(this, 60_000)
+            val chosen = watched(this@MeshService)
+            if (chosen.isEmpty()) return
+            worker.execute {
+                for ((d, here) in watch.look(Engine.status(this@MeshService), chosen, System.currentTimeMillis() / 1000))
+                    Notices.show(this@MeshService, "gone", R.string.channel_gone, d.address.hashCode(), d.title, getString(if (here) R.string.back else R.string.gone))
+            }
+        }
+    }
+
+    /** The routes belong to the interface, so new ones need a new interface. */
+    fun reopen() = worker.execute {
+        val m = Engine.get(this)
+        m.note("android", "starting again for other routes")
+        m.stop()
+        try {
+            m.start()
+        } catch (e: Exception) {
+            m.note("android", "that has failed: $e")
+            Engine.lastError = e.message
+            stopSelf()
+        }
+    }
+
+    fun open(address: String, prefix: Int, mtu: Int, dns: String, routes: List<String>): Int {
         val b = Builder().setSession(getString(R.string.app_name)).addAddress(address, prefix)
             .addRoute(address.substringBeforeLast('.') + ".0", prefix).setMtu(mtu)
-            // Without this Android blocks all IPv6 traffic of the phone.
-            .allowFamily(OsConstants.AF_INET6)
             .setConfigureIntent(screen())
+        val internet = "0.0.0.0/0" in routes
+        // Android blocks all IPv6 traffic of the phone without this. That is right
+        // only while the internet goes through home, or IPv6 would go past it.
+        if (!internet) b.allowFamily(OsConstants.AF_INET6)
+        for (r in routes) b.addRoute(r.substringBefore('/'), r.substringAfter('/').toInt())
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
         // From here on the phone asks us for all names, see dns.go in the engine.
         if (!Engine.fixedDns(this) && Engine.servers(this).isNotEmpty()) b.addDnsServer(dns).addRoute(dns, 32).addSearchDomain("mesh")
-        return b.establish()?.detachFd() ?: -1
+        val fd = b.establish()?.detachFd() ?: -1
+        Engine.get(this).note("android", "interface $address, routes $routes, fd $fd")
+        return fd
     }
 
     private fun screen() = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -98,6 +139,7 @@ class MeshService : VpnService() {
     override fun onRevoke() = shutDown()
 
     override fun onDestroy() {
+        main.removeCallbacks(look)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         worker.execute { Engine.get(this).stop(); if (Engine.service === this) Engine.service = null }
         worker.shutdown()
@@ -106,6 +148,11 @@ class MeshService : VpnService() {
 
     companion object {
         private const val STOP = "stop"
+        private fun store(c: Context) = c.getSharedPreferences("watch", Context.MODE_PRIVATE)
+        fun watched(c: Context): Set<String> = store(c).getStringSet("devices", setOf()).orEmpty().toSet()
+        fun watch(c: Context, address: String, on: Boolean) {
+            store(c).edit().putStringSet("devices", watched(c).let { if (on) it + address else it - address }).apply()
+        }
         fun start(c: Context) { c.startForegroundService(Intent(c, MeshService::class.java)) }
         fun stop(c: Context) { c.startService(Intent(c, MeshService::class.java).setAction(STOP)) }
     }

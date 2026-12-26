@@ -22,8 +22,10 @@ object Engine {
         val app = context.applicationContext
         val dir = app.noBackupFilesDir.resolve("mesh").apply { mkdirs() }
         Mobile.new_(dir.path, object : Phone {
-            override fun openTun(address: String, prefix: Long, mtu: Long, dns: String): Long =
-                (service?.open(address, prefix.toInt(), mtu.toInt(), dns) ?: -1).toLong()
+            override fun openTun(address: String, prefix: Long, mtu: Long, dns: String, routes: String): Long =
+                (service?.open(address, prefix.toInt(), mtu.toInt(), dns, routes.split(" ").filter { it.isNotEmpty() }) ?: -1).toLong()
+            override fun reopen() { service?.reopen() }
+            override fun got() = Files.take(app)
             override fun protect(fd: Long): Boolean = service?.protect(fd.toInt()) ?: false
             override fun addresses(): String = addresses(app)
             override fun servers(): String = servers(app)
@@ -32,16 +34,16 @@ object Engine {
         }).also { mesh = it }
     }
 
+    /** The commands of the engine, the same as on a computer. */
+    fun api(context: Context): Api = context.applicationContext.let { app ->
+        object : Api {
+            override fun ask(method: String, path: String, body: String, pin: String): String = get(app).ask(method, path, body, pin)
+        }
+    }
+
     fun status(context: Context): Status {
         val m = get(context)
         return parseStatus(m.status()).copy(address = m.address())
-    }
-
-    /** Takes up to 3 s. */
-    fun ping(context: Context, address: String): Pong = try {
-        parsePong(get(context).ping(address))
-    } catch (e: Exception) {
-        Pong(null, false)
     }
 
     /** The network that carries the phone's traffic below any VPN. */
