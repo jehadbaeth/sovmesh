@@ -74,6 +74,7 @@ soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168
 t=$(date +%s%N); ! in_ pc curl -s -m 4 'http://[2001:db8:9::80]/'; [ $((($(date +%s%N) - t) / 1000000)) -lt 1000 ]; ok $? "IPv6 does not go past home, and fails at once"
 : > dns.hotel; : > dns.home; [ "$(in_ pc python3 ask.py 192.168.7.1)" = 203.0.113.80 ] && [ ! -s dns.hotel ] && grep -q 192.168.5.14 dns.home; ok $? "a DNS question to the hotel is answered at home"
 r=$(in_ pc curl -s -m 30 -o /dev/null -w '%{size_download} %{speed_download}' http://203.0.113.80/big); [ "${r% *}" = 20000000 ]; ok $? "a large download: $(python3 -c "print(round(${r#* }*8/1e6), 'Mbit/s')")"
+mesh hub status -json | python3 -c 'import json,sys; d=[d for d in json.load(sys.stdin)["devices"] if d["name"]=="pc"][0]; sys.exit(not (d["sent"] > 2e7 and d["received"] > 1e4))'; ok $? "the hub counts this traffic"
 in_ pc ping -c 1 -W 1 192.168.7.1 >/dev/null; ok $? "the hotel's own network stays usable"
 ! in_ pc curl -s -m 2 http://127.0.0.1:81/ && ! in_ pc curl -s -m 2 http://172.17.0.1:81/; ok $? "nothing else on the hub's side is reachable"
 mesh hub access pc hub >/dev/null; soon sh -c "$M status -socket $W/pc.sock -json | grep -q '\"limited\":true'"; sleep 1; ! in_ pc curl -s -m 2 http://192.168.5.9/ >/dev/null; ok $? "a limited device may not"

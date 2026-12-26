@@ -182,6 +182,7 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		}
 		if r.me == HubID && inNet(p[12:], netMesh) && !ownNet(p[16:]) {
 			if g := r.gateway.Load(); g != nil {
+				r.received[p[15]].Add(uint64(len(p)))
 				g.take(p)
 			}
 			continue

@@ -389,6 +389,7 @@ func resolvConf() (out []netip.AddrPort) {
 // gatewayLoop keeps what the hub offers up to date.
 func (h *hub) gatewayLoop(wanted func() (internet, home bool)) {
 	g, err := newGateway(func(p []byte) {
+		h.st.route.sent[p[19]].Add(uint64(len(p)))
 		select {
 		case h.st.route.out <- p:
 		case <-h.st.done:
