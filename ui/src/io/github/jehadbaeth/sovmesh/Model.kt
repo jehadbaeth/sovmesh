@@ -17,6 +17,14 @@ data class Device(
     val received: Long = 0,
     val dns: String = "",
     val admin: Boolean = false,
+    /** What it may reach, empty for everything. See Access. */
+    val access: String = "",
+    val ends: Long = 0,
+    /** It is off and can be woken. */
+    val wakes: Boolean = false,
+    /** It can receive files now. */
+    val files: Boolean = false,
+    val quantum: Boolean = false,
 ) {
     val reachable get() = state == "online" || state == "direct" || state == "through the hub"
 
@@ -36,6 +44,18 @@ data class Status(
     val pinSet: Boolean,
     val stun: String,
     val devices: List<Device>,
+    val starting: Boolean = false,
+    val problem: String = "",
+    val limited: Boolean = false,
+    val ends: Long = 0,
+    /** What the hub can do. An older one cannot do everything. */
+    val can: Set<String> = setOf(),
+    val offers: Set<String> = setOf(),
+    val uses: Set<String> = setOf(),
+    val useError: String = "",
+    val services: List<Shortcut> = listOf(),
+    val newer: String = "",
+    val filesNr: Long = 0,
 ) {
     val running get() = role != "none"
     val isHub get() = role == "hub"
@@ -46,8 +66,11 @@ data class Pong(val ms: Float?, val direct: Boolean)
 private fun device(d: JSONObject) = Device(
     d.optString("name"), d.optString("address"), d.optString("state"), d.optBoolean("hub"), d.optString("host"), d.optString("os"),
     d.optString("kind"), d.optString("version"), d.optLong("waiting"), d.optLong("last_seen"), d.optLong("sent"), d.optLong("received"),
-    d.optString("dns"), d.optBoolean("admin"),
+    d.optString("dns"), d.optBoolean("admin"), d.optString("access"), d.optLong("ends"), d.optBoolean("wakes"), d.optBoolean("files"), d.optBoolean("quantum"),
 )
+
+/** The names of those that are true. */
+private fun flags(j: JSONObject?): Set<String> = listOf("internet", "home").filter { j?.optBoolean(it) == true }.toSet()
 
 fun parseStatus(json: String): Status {
     val j = JSONObject(json)
@@ -66,6 +89,17 @@ fun parseStatus(json: String): Status {
         pinSet = j.optBoolean("pin_set"),
         stun = j.optString("stun"),
         devices = listOfNotNull(j.optJSONObject("hub")?.let { device(it) }) + all,
+        starting = j.optBoolean("starting"),
+        problem = j.optString("problem"),
+        limited = j.optBoolean("limited"),
+        ends = j.optLong("ends"),
+        can = j.optJSONArray("can")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: setOf(),
+        offers = flags(j.optJSONObject("offers")),
+        uses = flags(j.optJSONObject("use")),
+        useError = j.optString("use_error"),
+        services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls")) } } ?: listOf(),
+        newer = j.optString("newer"),
+        filesNr = j.optLong("files_nr"),
     )
 }
 

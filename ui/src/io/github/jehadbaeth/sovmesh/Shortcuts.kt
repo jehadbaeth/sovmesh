@@ -26,14 +26,22 @@ fun shortcutsJson(all: List<Shortcut>): String =
 
 /** Web pages on a device, such as a homepage or a media server. */
 @Composable
-fun ShortcutsCard(d: Device, load: (String) -> List<Shortcut>, save: (String, List<Shortcut>) -> Unit, open: (Shortcut) -> Unit) {
+fun ShortcutsCard(d: Device, found: List<Shortcut>, load: (String) -> List<Shortcut>, save: (String, List<Shortcut>) -> Unit, open: (Shortcut) -> Unit) {
     var all by remember(d.address) { mutableStateOf(load(d.address)) }
     var adding by rememberSaveable(d.address) { mutableStateOf(false) }
     fun change(new: List<Shortcut>) { all = new; save(d.address, new) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Text("Shortcuts", style = MaterialTheme.typography.titleMedium)
-            if (all.isEmpty()) Text("Open web pages on this device with one tap, such as your homepage or media server.", style = MaterialTheme.typography.bodySmall)
+            // The hub finds its own web pages. One that is saved here is not shown twice.
+            for (x in found) if (all.none { it.port == x.port }) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable { open(x) }.padding(vertical = 10.dp)) {
+                    Text(x.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Found by itself, port ${x.port}", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton({ change(all + x) }) { Text("Keep") }
+            }
+            if (all.isEmpty() && found.isEmpty()) Text("Open web pages on this device with one tap, such as your homepage or media server.", style = MaterialTheme.typography.bodySmall)
             for (x in all) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable { open(x) }.padding(vertical = 10.dp)) {
                     Text(x.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
@@ -56,10 +64,7 @@ fun ShortcutsCard(d: Device, load: (String) -> List<Shortcut>, save: (String, Li
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
                     OutlinedTextField(port, { port = it }, singleLine = true, label = { Text("Port, the number after the colon") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(secure, { secure = it })
-                        Text("Uses https")
-                    }
+                    Tick(secure, "Uses https") { secure = it }
                 }
             },
             confirmButton = { Button({ change(all + Shortcut(name.trim().ifEmpty { d.title }, nr!!, secure)); adding = false }, enabled = nr != null) { Text("Save") } },

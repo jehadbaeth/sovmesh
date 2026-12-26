@@ -55,6 +55,8 @@ class WindowsDesktop private constructor(private val open: () -> Unit) : Desktop
         }
     }
 
+    override fun tell(title: String, text: String) = SwingUtilities.invokeLater { icon?.displayMessage(title, text, TrayIcon.MessageType.INFO) }
+
     override fun close() { icon?.let { SystemTray.getSystemTray().remove(it) } }
 
     companion object {

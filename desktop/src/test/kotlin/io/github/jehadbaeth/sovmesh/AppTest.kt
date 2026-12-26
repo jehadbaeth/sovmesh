@@ -10,6 +10,7 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 /** Uses three real services, started by test.sh: a hub, and two computers that are in no mesh yet. */
@@ -17,7 +18,7 @@ import kotlin.test.*
 class AppTest {
     private val dir = System.getenv("MESH_TEST_DIR") ?: error("please run test.sh")
     private val shots = File(dir, "shots").apply { mkdirs() }
-    private fun app(name: String) = AppState(Service("$dir/$name.sock"))
+    private fun app(name: String) = AppState(Service("$dir/$name.sock"), File(dir, "down-$name"))
 
     private fun show(name: String, dark: Boolean = false, test: ComposeUiTest.(AppState) -> Unit) = runDesktopComposeUiTest(980, 720) {
         val app = app(name)
@@ -70,9 +71,9 @@ class AppTest {
             onNodeWithText("Measure").performClick()
             until("of 4", 10); shot("device")
             onNodeWithText("Stop").performClick()
-            onNode(isToggleable()).performClick()
+            onAllNodes(isToggleable()).onFirst().performClick()
             until("Turn it on to reach your devices."); shot("off")
-            onNode(isToggleable()).performClick()
+            onAllNodes(isToggleable()).onFirst().performClick()
             until("You can reach your devices.")
         }
         val laptop = Service("$dir/a.sock")
@@ -86,7 +87,7 @@ class AppTest {
             until("10.77.0.2")
             onNodeWithText("10.77.0.2", substring = true).performClick()
             onNodeWithText("May add and remove devices").performScrollTo(); shot("right")
-            onNode(isToggleable()).performClick()
+            onAllNodes(isToggleable())[1].performClick()
             onNodeWithText("Settings").performScrollTo().performClick()
             onNodeWithText("Set a PIN").performClick()
             onNodeWithText("New PIN, 6 to 12 digits").performTextInput("408216")
@@ -115,6 +116,9 @@ class AppTest {
             val seen = MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(BufferedImageLuminanceSource(shot("code-from-laptop"))))).text
             assertTrue(seen.startsWith("mesh1-"))
         }
+        files(hub, laptop)
+        guest(hub)
+        checkAndLog()
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
         assertFails { laptop.remove("tv") }
         laptop.remove("tv", "408216")
@@ -132,6 +136,70 @@ class AppTest {
             waitUntil("tablet gone", 5000) { onAllNodesWithText("10.77.0.3", substring = true).fetchSemanticsNodes().isEmpty() }
         }
         assertEquals(listOf("laptop"), hub.status().devices.map { it.name })
+    }
+
+    /** From the hub to the laptop and back, with the app of the laptop taking them out. */
+    private fun files(hub: Service, laptop: Service) {
+        val bytes = kotlin.random.Random(1).nextBytes(9_000_001)
+        val photo = File(dir, "photo ü.jpg").apply { writeBytes(bytes) }
+        val other = app("a")
+        fun taken(name: String) = File(dir, "down-a/$name").let { it.exists() && it.readBytes().contentEquals(bytes) }
+        show("hub") { app ->
+            until("10.77.0.2")
+            onNodeWithText("10.77.0.2", substring = true).performClick()
+            waitUntil("files are possible", 15_000) { app.status!!.devices.first { it.name == "laptop" }.files }
+            onNodeWithText("Send files").performScrollTo().assertIsEnabled()
+            val to = app.status!!.devices.first { it.name == "laptop" }
+            app.send(to, listOf(photo))
+            until("Clear", 20); onNodeWithText("Clear").performScrollTo(); shot("files")
+            onNodeWithText("Clear").performScrollTo().performClick()
+            waitUntil("cleared", 5000) { hub.files().isEmpty() }
+            runBlocking { other.refresh() }
+            waitUntil("saved", 10_000) { taken("photo ü.jpg") }
+            app.send(to, listOf(photo))
+            waitUntil("saved beside the first", 20_000) { runBlocking { other.refresh() }; taken("photo ü (1).jpg") }
+            app.send(to, listOf(File(dir, "missing")))
+            until("missing was not sent")
+        }
+        assertEquals(listOf(), laptop.files())
+        assertEquals(listOf("photo ü.jpg", "photo ü (1).jpg"), other.saved.map { it.name })
+        assertEquals(2, File(dir, "down-a").list()!!.size, "nothing unfinished is left")
+    }
+
+    private fun guest(hub: Service) = show("hub") {
+        until("Add a device")
+        onNodeWithText("Add a device").performClick()
+        onNodeWithText("Name").performTextInput("guest")
+        onNodeWithText("It belongs to a guest").performClick()
+        onAllNodes(isToggleable() and hasAnyAncestor(isDialog())).onFirst().performClick()
+        onNodeWithText("Ports, empty for all").performTextInput("8096, 80-90")
+        onNodeWithText("1 week").performScrollTo().performClick(); shot("guest")
+        onNodeWithText("Next").performClick()
+        until("Scan this code")
+        onNodeWithText("Close").performClick()
+        val d = hub.status().devices.first { it.name == "guest" }
+        assertTrue(d.access.endsWith(":8096,80-90"), d.access)
+        assertTrue(d.ends > System.currentTimeMillis() / 1000 + 6 * 86400)
+        until(d.address)
+        onNodeWithText(d.address, substring = true).performClick()
+        until("(port 8096,80-90)")
+        onNodeWithText("Change").performScrollTo(); shot("access")
+        onNodeWithText("Change").performClick()
+        onNodeWithText("Everything").performClick()
+        onNodeWithText("Always").performScrollTo().performClick()
+        onNodeWithText("Save").performClick()
+        waitUntil("no limit", 8000) { hub.status().devices.first { it.name == "guest" }.run { access.isEmpty() && ends == 0L } }
+        hub.remove("guest")
+    }
+
+    private fun checkAndLog() = show("a") {
+        until("Network check")
+        onNodeWithText("Network check").performClick()
+        waitUntil("the check has ended", 20_000) { onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() && onAllNodes(isEnabled() and hasText("Check again")).fetchSemanticsNodes().isNotEmpty() }
+        shot("check")
+        onNodeWithText("Show the log").performScrollTo().performClick()
+        until("hub connected after")
+        onNodeWithText("Refresh").performScrollTo(); shot("log")
     }
 
     @Test

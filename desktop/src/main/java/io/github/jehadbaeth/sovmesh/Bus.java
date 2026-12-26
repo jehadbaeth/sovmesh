@@ -23,6 +23,11 @@ public final class Bus {
         void Open();
     }
 
+    @DBusInterfaceName("org.freedesktop.Notifications")
+    public interface Notifications extends DBusInterface {
+        UInt32 Notify(String app, UInt32 replaces, String icon, String title, String text, List<String> actions, Map<String, Variant<?>> hints, int timeout);
+    }
+
     @DBusInterfaceName("org.kde.StatusNotifierWatcher")
     public interface Watcher extends DBusInterface {
         void RegisterStatusNotifierItem(String service);

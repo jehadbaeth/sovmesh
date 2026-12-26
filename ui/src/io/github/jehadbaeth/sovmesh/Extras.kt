@@ -1,0 +1,321 @@
+package io.github.jehadbaeth.sovmesh
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+
+// Files, the network check, the log, and the way through home, the same on the
+// phone and the computer.
+
+fun day(unixSeconds: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(unixSeconds * 1000))
+
+/** A box to tick. The words count too. */
+@Composable
+fun Tick(on: Boolean, text: String, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clickable { set(!on) }, verticalAlignment = Alignment.CenterVertically) {
+    Checkbox(on, set)
+    Text(text)
+}
+
+/** A line with a switch. */
+@Composable
+fun Choice(title: String, text: String, on: Boolean, enabled: Boolean = true, set: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Text(title)
+        if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall)
+    }
+    Switch(on, set, enabled = enabled)
+}
+
+/** A switch whose change can take a moment or fail. [change] blocks. */
+@Composable
+fun SlowChoice(title: String, text: String, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var wish by remember { mutableStateOf<Boolean?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(on) { wish = null }
+    Column {
+        Choice(title, text, wish ?: on, enabled && wish == null) { new ->
+            wish = new
+            error = null
+            scope.launch {
+                error = attempt { change(new) }
+                if (error != null) wish = null else { kotlinx.coroutines.delay(4000); wish = null }
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/**
+ * Internet through home, and the home network, on a device. Shown once the hub
+ * offers it. [canInternet] is false where it cannot be made safe.
+ */
+@Composable
+fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, use: (String, Boolean) -> Unit) {
+    val internet = canInternet && ("internet" in s.offers || "internet" in s.uses)
+    val home = "home" in s.offers || "home" in s.uses
+    if (s.isHub || !s.running || !internet && !home) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("On the way", style = MaterialTheme.typography.titleMedium)
+            if (internet) SlowChoice(
+                "Internet through home",
+                "For Wi-Fi in hotels and cafés: they see only an encrypted connection, and websites see your home. It is as fast as your upload at home." +
+                    if ("internet" in s.uses && !s.homeOk) " Home is not reachable now, so there is no internet until you turn this off." else "",
+                "internet" in s.uses, enabled,
+            ) { use("internet", it) }
+            if (home) SlowChoice("Home network", "Reach things without sovmesh, such as your printer or router, under their usual addresses.", "home" in s.uses, enabled) { use("home", it) }
+            if (s.useError.isNotEmpty()) Text("This does not work now: " + s.useError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** What the hub offers to the others. With [askPin] another device changes it. [share] blocks. */
+@Composable
+fun OffersCard(s: Status, askPin: Boolean, enabled: Boolean, share: (String, Boolean, String) -> Unit) {
+    if ("share" !in s.can || !s.admin) return
+    var asking by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    @Composable
+    fun line(what: String, title: String, text: String) {
+        val on = what in s.offers
+        if (askPin) Choice(title, text, on, enabled) { asking = what to it }
+        else SlowChoice(title, text, on, enabled) { share(what, it, "") }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("What home offers when you are away", style = MaterialTheme.typography.titleMedium)
+            line("internet", "Internet through home", "Your devices may send their internet traffic through here. Each one decides by itself.")
+            line("home", "Home network", "Your devices may reach the printer, the router and everything else here. Limited devices may not, unless you allow it.")
+        }
+    }
+    asking?.let { (what, on) ->
+        Changing({ asking = null }, if (on) "Allow this?" else "Stop this?", if (on) "Allow" else "Stop", { true }, "", true, { _, pin -> share(what, on, pin) }) { _, _ ->
+            Text(if (what == "internet") "Internet through home" else "The home network, for your devices that are away")
+        }
+    }
+}
+
+/** Runs the check at once, and shows what is wrong first. [check] and [report] block. */
+@Composable
+fun CheckCard(check: () -> List<Finding>, report: () -> String, give: (String) -> Unit, giveText: String) {
+    val scope = rememberCoroutineScope()
+    var all by remember { mutableStateOf<List<Finding>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var round by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(true) }
+    LaunchedEffect(round) {
+        busy = true
+        var got: List<Finding>? = null
+        error = attempt { got = check() }
+        all = got
+        busy = false
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Network check", style = MaterialTheme.typography.titleMedium)
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            for (f in all.orEmpty()) Row {
+                Box(Modifier.padding(top = 5.dp)) { Dot(when (f.level) { "good" -> Green; "bad" -> MaterialTheme.colorScheme.error; else -> Amber }) }
+                Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(f.title)
+                    if (f.text.isNotEmpty()) Text(f.text, style = MaterialTheme.typography.bodySmall)
+                    if (f.fix.isNotEmpty()) Text(f.fix, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button({ round++ }, enabled = !busy) { Text("Check again") }
+                OutlinedButton({ busy = true; scope.launch { error = attempt { give(report()) }; busy = false } }, enabled = !busy) { Text(giveText) }
+            }
+            Text("The report helps somebody to help you. Public addresses and the names of your devices and files are left out.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** The newest lines, only when asked for. [log] blocks. */
+@Composable
+fun LogCard(log: () -> String, copy: (String) -> Unit) {
+    var text by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var round by remember { mutableStateOf(0) }
+    LaunchedEffect(round) { if (round > 0) error = attempt { text = log().trimEnd() } }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Log", style = MaterialTheme.typography.titleMedium)
+            Text("What sovmesh has done, in detail. It stays on this device.", style = MaterialTheme.typography.bodySmall)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton({ round++ }) { Text(if (text == null) "Show the log" else "Refresh") }
+                text?.let { t -> OutlinedButton({ copy(t) }) { Text("Copy") } }
+            }
+            // The newest first, so that nobody has to scroll to the end.
+            text?.let { t -> SelectionContainer { Text(t.lines().takeLast(200).reversed().joinToString("\n"), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) } }
+        }
+    }
+}
+
+/** A file that this app has put into the person's own folder. */
+data class Saved(val name: String, val peer: String, val size: Long, val open: () -> Unit)
+
+/** Files on their way and those that have arrived. Without a [send] there is no button. */
+@Composable
+fun FilesCard(all: List<Transfer>, saved: List<Saved>, send: (() -> Unit)?, canSend: Boolean, folder: String, stop: (Transfer) -> Unit, forget: (Transfer) -> Unit) {
+    if (send == null && all.isEmpty() && saved.isEmpty()) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Files", style = MaterialTheme.typography.titleMedium)
+                    Text(if (send == null || canSend) "They go straight to the other device. Received files are in $folder." else "This device cannot receive files now. It is off, or needs a newer version.", style = MaterialTheme.typography.bodySmall)
+                }
+                if (send != null) Button(send, enabled = canSend) { Text("Send files") }
+            }
+            for (t in all.take(12)) FileLine(t, stop, forget)
+            for (x in saved.takeLast(8).reversed()) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(x.name)
+                    Text("From ${x.peer}, ${size(x.size)}", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(x.open) { Text("Open") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileLine(t: Transfer, stop: (Transfer) -> Unit, forget: (Transfer) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+        Text(t.name)
+        val way = (if (t.incoming) "From " else "To ") + t.peer
+        Text(
+            way + when (t.state) {
+                "running" -> ", ${size(t.done)} of ${size(t.size)}"
+                "waiting" -> ", interrupted at ${size(t.done)} of ${size(t.size)}. It goes on when it is sent again."
+                "done" -> ", ${size(t.size)}, " + if (t.incoming) "arrived" else "sent"
+                else -> ", not sent. " + t.error
+            },
+            style = MaterialTheme.typography.bodySmall, color = if (t.state == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (t.state == "running") LinearProgressIndicator({ if (t.size == 0L) 1f else t.done.toFloat() / t.size }, Modifier.fillMaxWidth().padding(top = 4.dp))
+    }
+    if (t.state == "running") { if (!t.incoming) TextButton({ stop(t) }) { Text("Stop") } }
+    else if (!t.incoming || t.state == "waiting") TextButton({ forget(t) }) { Text("Clear") }
+}
+
+/** Wakes a sleeping device. It takes a while until that one is back. [wake] blocks. */
+@Composable
+fun WakeCard(d: Device, wake: () -> Unit) {
+    if (!d.wakes) return
+    val scope = rememberCoroutineScope()
+    var told by remember(d.address) { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("It sleeps or is off")
+                Text(told.ifEmpty { "Your computer at home can wake it, if it is connected by cable and set up for that." }, style = MaterialTheme.typography.bodySmall)
+            }
+            Button({ told = "One moment…"; scope.launch { told = attempt(wake) ?: "The signal was sent. If it works, the device is back in about a minute." } }) { Text("Wake") }
+        }
+    }
+}
+
+/** What a device may reach, with a way to change it. [change] gets the rules and the PIN, and blocks. */
+@Composable
+fun AccessCard(d: Device, s: Status, askPin: Boolean, enabled: Boolean, change: (String, String) -> Unit) {
+    if (!s.admin || d.hub || "rules" !in s.can) return
+    var changing by remember { mutableStateOf(false) }
+    val a = Access.of(d)
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("May reach", style = MaterialTheme.typography.titleMedium)
+                Text(accessText(a))
+                if (a.ends > 0) Text("Until ${day(a.ends)}, then it is removed.", style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton({ changing = true }, enabled = enabled) { Text("Change") }
+        }
+    }
+    if (changing) {
+        var wish by remember { mutableStateOf(a) }
+        Changing({ changing = false }, "What may ${d.title} reach?", "Save", { true }, "", askPin, { _, pin -> change(wish.toString(), pin) }) { _, _ ->
+            AccessPicker(wish, s, d.name) { wish = it }
+        }
+    }
+}
+
+fun accessText(a: Access): String = when {
+    a.all -> "Everything"
+    a.to.isEmpty() -> "Nothing"
+    else -> a.to.entries.joinToString(", ") { (n, p) ->
+        when (n) { "internet" -> "the internet through home"; "home" -> "the home network"; else -> n + if (p.isEmpty()) "" else " (port $p)" }
+    }
+}
+
+private val goodPorts = Regex("""\s*\d{1,5}(\s*-\s*\d{1,5})?(\s*,\s*\d{1,5}(\s*-\s*\d{1,5})?)*\s*""")
+
+/** Everything, or a choice of devices and ports. [self] is left out, a device always reaches itself. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AccessPicker(a: Access, s: Status, self: String, set: (Access) -> Unit) {
+    @Composable
+    fun radio(on: Boolean, text: String, click: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = click), verticalAlignment = Alignment.CenterVertically) { RadioButton(on, click); Text(text) }
+    radio(a.all, "Everything") { set(a.copy(all = true)) }
+    radio(!a.all, "Only what I choose, for a guest") { set(a.copy(all = false)) }
+    if (!a.all) {
+        val hub = if (s.isHub) s.name else s.devices.find { it.hub }?.name ?: "hub"
+        val names = listOf(hub to "$hub (at home)") + (s.devices.filter { !it.hub && it.waiting == 0L }.map { it.name to it.title } + if (s.isHub) listOf() else listOf(s.name to s.name)).filter { it.first != self }
+        val nets = if ("share" in s.can) listOf("internet" to "Internet through home", "home" to "Home network, such as the printer") else listOf()
+        for ((name, title) in names + nets) {
+            val key = if (name == hub && "hub" in a.to) "hub" else name
+            val ports = a.to[key]
+            Tick(ports != null, title) { set(a.copy(to = if (it) a.to + (key to "") else a.to - key)) }
+            if (ports != null && (name to title) !in nets) Column(Modifier.padding(start = 48.dp)) {
+                if (name == hub) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val chosen = ports.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    for (x in s.services) FilterChip("${x.port}" in chosen, {
+                        val p = "${x.port}"
+                        set(a.copy(to = a.to + (key to (if (p in chosen) chosen - p else chosen + p).joinToString(","))))
+                    }, { Text(x.name) })
+                }
+                OutlinedTextField(ports, { set(a.copy(to = a.to + (key to it.take(100)))) }, singleLine = true, label = { Text("Ports, empty for all") }, isError = ports.isNotBlank() && !goodPorts.matches(ports))
+            }
+        }
+    }
+    Text("For how long", style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val now = System.currentTimeMillis() / 1000
+        var days by remember { mutableStateOf(if (a.ends > 0) -1 else 0) }
+        if (a.ends > 0 && days == -1) FilterChip(true, {}, { Text("Until ${day(a.ends)}") })
+        for ((n, text) in listOf(0 to "Always", 1 to "1 day", 7 to "1 week", 30 to "1 month"))
+            FilterChip(days == n, { days = n; set(a.copy(ends = if (n == 0) 0 else now + n * 86400L)) }, { Text(text) })
+    }
+}
+
+/** Shown when another device has a newer version already. */
+@Composable
+fun NewerCard(newer: String, text: String, open: (() -> Unit)?) {
+    if (newer.isEmpty()) return
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Version $newer is there")
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+            if (open != null) TextButton(open) { Text("Get it") }
+        }
+    }
+}
+
+const val QUANTUM = "Also safe from future quantum computers"
+const val NO_QUANTUM = "Strong, but not safe from future quantum computers yet. It becomes so when both devices and home have the newest version."
+
+const val RELEASES = "https://github.com/jehadbaeth/sovmesh/releases"

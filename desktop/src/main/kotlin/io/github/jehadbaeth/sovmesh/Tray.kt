@@ -26,6 +26,8 @@ private const val WATCHER = "org.kde.StatusNotifierWatcher"
 interface Desktop {
     val hasTray: Boolean
     fun show(tip: String, menu: List<Entry>)
+    /** A short notice that goes away by itself. */
+    fun tell(title: String, text: String)
     fun close()
 
     companion object {
@@ -142,6 +144,13 @@ class BusDesktop private constructor(private val bus: DBusConnection, private va
             this.tip = tip
             try { bus.sendMessage(Bus.Item.NewToolTip(ITEM)) } catch (_: Exception) {}
         }
+    }
+
+    override fun tell(title: String, text: String) = later.execute {
+        try {
+            bus.getRemoteObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications", Bus.Notifications::class.java)
+                .Notify("sovmesh", UInt32(0), "network-workgroup", title, text.replace("&", "&amp;").replace("<", "&lt;"), listOf(), mapOf(), -1)
+        } catch (e: Exception) { System.err.println("no notice: $e") }
     }
 
     override fun close() { try { bus.disconnect() } catch (_: Exception) {} }

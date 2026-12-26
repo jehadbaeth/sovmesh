@@ -9,6 +9,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +38,7 @@ fun main(args: Array<String>) {
     val wanted = MutableStateFlow(0) // counts the wishes to see the window
     val desktop = Desktop.connect("--hidden" in args, running = ::end) { wanted.update { it + 1 } }
     application {
-        val app = remember { AppState(Service()) }
+        val app = remember { AppState(Service()) { title, text -> desktop?.tell(title, text) } }
         var visible by remember { mutableStateOf("--hidden" !in args || desktop?.hasTray != true) }
         val state = rememberWindowState(size = DpSize(980.dp, 720.dp))
         val wish by wanted.collectAsState()
@@ -96,7 +97,7 @@ private fun trayMenu(app: AppState, s: Status?, title: String, open: () -> Unit,
 }
 
 /** What the window shows. Calls to the service never block the window. */
-class AppState(val service: Service) {
+class AppState(val service: Service, private val downloads: File = Local.downloads, private val tell: (String, String) -> Unit = { _, _ -> }) {
     var status by mutableStateOf<Status?>(null)
     var checked by mutableStateOf(false)
     var busy by mutableStateOf<String?>(null)
@@ -105,7 +106,64 @@ class AppState(val service: Service) {
     suspend fun refresh() {
         status = withContext(Dispatchers.IO) { try { service.status() } catch (e: Exception) { null } }
         checked = true
+        val s = status ?: return
+        for ((d, here) in watch.look(s, watched, System.currentTimeMillis() / 1000))
+            tell(d.title, if (here) "It is back." else "It is not reachable any more.")
+        if (s.mayChange) withContext(Dispatchers.IO) { takeFiles(s) }
     }
+
+    private val watch = Watch()
+    var watched by mutableStateOf(Local.watched)
+        private set
+    fun watch(address: String, on: Boolean) {
+        watched = if (on) watched + address else watched - address
+        Local.watched = watched
+    }
+
+    // --- files
+
+    var files by mutableStateOf(listOf<Transfer>())
+        private set
+    val saved = mutableStateListOf<Saved>()
+    private val box = FileBox(service)
+    private val stopped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val saving = java.util.concurrent.atomic.AtomicBoolean()
+
+    private fun takeFiles(s: Status) {
+        val all = try { box.refresh(s.filesNr) } catch (e: java.io.IOException) { return }
+        files = all.filter { !it.incoming || it.state != "done" }
+        val new = all.filter { it.incoming && it.state == "done" }
+        if (new.isEmpty() || !saving.compareAndSet(false, true)) return
+        scope.launch(Dispatchers.IO) { // a large one takes a while, and the window goes on
+            for (t in new) try {
+                val f = service.saveFile(t, downloads)
+                saved += Saved(f.name, t.peer, t.size) { Local.showFolder(downloads) }
+                tell(f.name, "Received from ${t.peer}, in ${downloads.name}.")
+            } catch (e: Exception) {
+                error = "${t.name} could not be saved into $downloads: ${e.message}"
+                delay(30_000)
+            }
+            saving.set(false)
+        }
+    }
+
+    /** One after the other, or they would take the bandwidth from each other. */
+    fun send(to: Device, list: List<File>) {
+        scope.launch(Dispatchers.IO) {
+            for (f in list) {
+                val key = to.name + "/" + f.name
+                stopped -= key
+                try {
+                    if (!f.isFile) throw ServiceError("this is not a file")
+                    service.sendFile(to.name, f) { key in stopped }
+                } catch (e: Exception) {
+                    if (key !in stopped) error = "${f.name} was not sent. ${e.message}"
+                }
+            }
+        }
+    }
+
+    fun stop(t: Transfer) { stopped += t.peer + "/" + t.name }
 
     // Not tied to a screen: a change often replaces the screen that asked for it.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -19,6 +19,22 @@ object Local {
         file.writeText(all().put(address, shortcutsJson(list)).toString())
     }
 
+    /** Devices whose absence is worth a notice. */
+    private val watchFile = File(config, "sovmesh/watch.txt")
+    var watched: Set<String>
+        get() = try { watchFile.readLines().filter { it.isNotBlank() }.toSet() } catch (e: java.io.IOException) { setOf() }
+        set(v) { watchFile.parentFile.mkdirs(); watchFile.writeText(v.joinToString("\n")) }
+
+    val downloads: File by lazy {
+        val home = System.getProperty("user.home")
+        System.getenv("SOVMESH_DOWNLOADS")?.let(::File)
+            ?: runCatching { Regex("^XDG_DOWNLOAD_DIR=\"(.*)\"", RegexOption.MULTILINE).find(File(config, "user-dirs.dirs").readText())?.groupValues?.get(1)?.replace("\$HOME", home)?.let(::File) }.getOrNull()
+            ?: File(home, "Downloads")
+    }
+
+    /** Shows the folder and not the file itself: that could be a program. */
+    fun showFolder(f: File) = if (WINDOWS) java.awt.Desktop.getDesktop().open(f) else open(f.path)
+
     fun open(url: String) { if (WINDOWS) java.awt.Desktop.getDesktop().browse(java.net.URI(url)) else ProcessBuilder("xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
 
     fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)

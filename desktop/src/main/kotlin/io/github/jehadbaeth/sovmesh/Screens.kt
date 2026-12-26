@@ -20,6 +20,8 @@ fun headline(app: AppState): Triple<String, String, Color> {
     val s = app.status
     return when {
         s == null -> Triple("Not running", "The background service does not answer.", Color.Gray)
+        s.problem.isNotEmpty() -> Triple("Not connected", "The network could not be set up: " + s.problem, Color.Red)
+        s.starting -> Triple("Starting…", if (WINDOWS) "Windows is setting up the network. The first time this can take some minutes." else "The network is being set up.", Amber)
         s.role == "none" && s.off -> Triple("Off", "Turn it on to reach your devices.", Color.Gray)
         s.role == "none" -> Triple("Not set up", "This computer is not in a mesh yet.", Color.Gray)
         s.isHub -> Triple("Meeting point", "Your devices find each other through this computer. Keep it on.", Green)
@@ -43,7 +45,7 @@ fun App(app: AppState) {
         when {
             !app.checked -> {}
             s == null -> Install(app)
-            s.role == "none" && !s.off -> Setup(app, s)
+            s.role == "none" && !s.off && !s.starting && s.problem.isEmpty() -> Setup(app, s)
             else -> Mesh(app, s)
         }
     }
@@ -66,10 +68,7 @@ private fun Install(app: AppState) = Page {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (Service.installed) "The background service is not running" else "First, a small background service", style = MaterialTheme.typography.titleMedium)
             Text("It keeps the connection up, also while this window is closed. " + (if (WINDOWS) "Windows asks for your permission once." else "Your system asks for your password once. This app never sees it."))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(incoming, { incoming = it })
-                Text("My other devices may use services on this computer, such as shared folders")
-            }
+            Tick(incoming, "My other devices may use services on this computer, such as shared folders") { incoming = it }
             Button({ app.run("Setting up…") { Service.install(incoming) } }, enabled = app.busy == null) { Text("Set up") }
         }
     }
@@ -153,6 +152,7 @@ private fun Mesh(app: AppState, s: Status) {
     var chosen by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     val (title, text, color) = headline(app)
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -165,10 +165,13 @@ private fun Mesh(app: AppState, s: Status) {
                         }
                         Text(text, style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (!s.isHub) Switch(s.running, { on -> app.run { turn(on) } }, enabled = s.mayChange && app.busy == null)
+                    if (!s.isHub) Switch(s.running || s.starting, { on -> app.run { turn(on) } }, enabled = s.mayChange && app.busy == null)
                 }
             }
             Permission(app, s)
+            if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
+            if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
+            ThroughHomeCard(s, !WINDOWS, s.mayChange) { what, on -> app.service.use(what, on) }
             Card(Modifier.fillMaxWidth()) {
                 for (d in s.devices) {
                     DeviceRow(d, s.running, selected = chosen == d.address && !settings) { chosen = d.address; settings = false }
@@ -177,21 +180,31 @@ private fun Mesh(app: AppState, s: Status) {
                 DeviceRow(s.me.copy(address = s.address), s.running, role = "This computer", onClick = null)
             }
             if (s.running) Button({ adding = true }, Modifier.fillMaxWidth(), enabled = s.mayChange) { Text("Add a device") }
-            TextButton({ settings = true }) { Text("Settings") }
+            Row {
+                TextButton({ settings = true; checking = false }) { Text("Settings") }
+                TextButton({ checking = true; settings = true }, enabled = s.mayChange) { Text("Network check") }
+            }
         }
         VerticalDivider()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val d = s.devices.find { it.address == chosen }
             when {
+                settings && checking -> {
+                    CheckCard(app.service::check, app.service::report, Local::copy, "Copy a report")
+                    LogCard({ app.service.log() }, Local::copy)
+                }
                 settings -> Settings(app, s)
                 d != null -> key(d.address) { Details(app, s, d) { chosen = null } }
                 s.devices.isEmpty() && s.isHub -> Text("Next, add your phone or your laptop.")
-                else -> Text("Choose a device to see its latency, shortcuts and details.")
+                else -> {
+                    Text("Choose a device to see its latency, shortcuts and details, or to send files.")
+                    FilesCard(app.files, app.saved, null, false, Local.downloads.name, app::stop, { app.run { forget(it.id) } })
+                }
             }
         }
     }
     if (adding) {
-        if (s.admin) AddDialog(s.devices, !s.isHub, Local::copy, { adding = false }) { name, pin -> app.service.add(name, pin) }
+        if (s.admin) AddDialog(s, !s.isHub, Local::copy, { adding = false }) { name, pin, access -> app.service.add(name, pin, access) }
         else HowToAllow(s.name) { adding = false }
     }
 }
@@ -208,7 +221,12 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
         }
     }
     if (s.running && d.waiting == 0L) LatencyCard(d.address, d.hub || s.isHub) { withContext(Dispatchers.IO) { app.service.ping(d.address) } }
-    ShortcutsCard(d, Local::shortcuts, Local::saveShortcuts) { Local.open(it.url(d.address)) }
+    WakeCard(d) { app.service.wake(d.name) }
+    if (s.running && d.waiting == 0L) FilesCard(
+        app.files.filter { it.peer == d.name }, app.saved.filter { it.peer == d.name }, { chooseFiles().let { if (it.isNotEmpty()) app.send(d, it) } }, s.mayChange && d.files,
+        Local.downloads.name, app::stop, { app.run { forget(it.id) } },
+    )
+    ShortcutsCard(d, if (d.hub) s.services else listOf(), Local::shortcuts, Local::saveShortcuts) { Local.open(it.url(d.address)) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -223,6 +241,8 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             if (d.os.isNotEmpty()) Fact("System", d.os)
             if (d.version.isNotEmpty()) Fact("sovmesh version", d.version)
             Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
+            if (s.running && d.reachable) Fact("Encryption", if (d.quantum) QUANTUM else NO_QUANTUM)
+            if (d.waiting == 0L) Choice("Tell me when it goes offline", "After 3 minutes, and when it is back. Only while this app runs.", d.address in app.watched) { app.watch(d.address, it) }
             if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("May add and remove devices")
@@ -232,6 +252,8 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             }
         }
     }
+    AccessCard(d, s, !s.isHub, s.mayChange) { rules, pin -> app.service.access(d.name, rules, pin) }
+    if (d.hub) OffersCard(s, true, s.mayChange) { what, on, pin -> app.service.share(what, on, pin) }
     if (s.admin && !d.hub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
     if (renaming) RenameDialog(d.name, !s.isHub, { renaming = false }) { name, pin -> app.service.rename(d.name, name, pin) }
     if (removing) RemoveDialog(d, !s.isHub, { removing = false }, gone) { pin -> app.service.remove(d.name, pin) }
@@ -281,6 +303,7 @@ private fun Settings(app: AppState, s: Status) {
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)
         }
     }
+    if (s.isHub) OffersCard(s, false, s.mayChange) { what, on, _ -> app.service.share(what, on) }
     TextButton({ leaving = true }, enabled = s.mayChange) { Text("Leave this mesh", color = MaterialTheme.colorScheme.error) }
     if (renaming) RenameDialog(s.name, false, { renaming = false }) { name, _ -> app.service.rename(s.name, name) }
     if (newPin) NewPinDialog({ newPin = false }) { app.service.setPin(it) }

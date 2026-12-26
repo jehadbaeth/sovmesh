@@ -40,11 +40,26 @@ private fun tidy(s: String) = s.lowercase().replace(' ', '-').take(31)
 private fun now() = System.currentTimeMillis() / 1000
 
 /** Runs a blocking change, and tells what went wrong in words. */
-private suspend fun attempt(change: () -> Unit): String? = withContext(Dispatchers.IO) {
+suspend fun attempt(change: () -> Unit): String? = withContext(Dispatchers.IO) {
     try { change(); null } catch (e: Exception) { (e.message ?: e.toString()).replaceFirstChar { it.uppercase() } }
 }
 
-/** Never stored, not even while the screen turns. */
+/**
+ * Keeps the PIN on a phone behind the fingerprint. The system stores it, and
+ * gives it back only after a finger that it knows.
+ */
+interface PinKeeper {
+    val possible: Boolean
+    val has: Boolean
+    /** Both ask for the finger, and call back on the main thread. Null: cancelled. */
+    fun read(done: (String?) -> Unit)
+    fun save(pin: String, done: () -> Unit)
+    fun forget()
+}
+
+val LocalPinKeeper = staticCompositionLocalOf<PinKeeper?> { null }
+
+/** The field for the PIN, or the fingerprint. Never stored by itself, not even while the screen turns. */
 @Composable
 private fun PinField(pin: String, label: String = "PIN of your mesh", set: (String) -> Unit) = OutlinedTextField(
     pin, { set(it.filter { c -> c in '0'..'9' }.take(12)) }, singleLine = true, label = { Text(label) },
@@ -53,12 +68,33 @@ private fun PinField(pin: String, label: String = "PIN of your mesh", set: (Stri
 
 private const val PIN_LENGTH = 6
 
+/** Asks for the PIN of the mesh. [keep] tells whether the finger is to replace it next time. */
+@Composable
+private fun AskPin(pin: String, keep: Boolean, setKeep: (Boolean) -> Unit, set: (String) -> Unit) {
+    val keeper = LocalPinKeeper.current
+    PinField(pin, set = set)
+    if (keeper == null || !keeper.possible) return
+    if (keeper.has) OutlinedButton({ keeper.read { it?.let(set) } }) { Text(if (pin.isEmpty()) "Use my fingerprint" else "The PIN is there") }
+    else Tick(keep, "Next time my fingerprint is enough", setKeep)
+}
+
+/** After a change: keeps a PIN that was right, and drops one that was wrong. */
+private fun afterPin(keeper: PinKeeper?, pin: String, keep: Boolean, error: String?) {
+    if (keeper == null || pin.isEmpty()) return
+    if (error == null && keep && !keeper.has) keeper.save(pin) {}
+    if (error != null && error.startsWith("Wrong PIN") && keeper.has) keeper.forget()
+}
+
 /**
  * Asks for a name, shows the code, and sees when the new device has joined.
- * [add] gets the name and the PIN, and blocks. The hub itself needs no PIN.
+ * [add] gets the name, the PIN and what it may reach, and blocks. The hub itself needs no PIN.
  */
 @Composable
-fun AddDialog(devices: List<Device>, askPin: Boolean, copy: (String) -> Unit, close: () -> Unit, add: (String, String) -> String) {
+fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> Unit, add: (String, String, String) -> String) {
+    val devices = s.devices
+    val keeper = LocalPinKeeper.current
+    var keep by remember { mutableStateOf(false) }
+    var guest by remember { mutableStateOf<Access?>(null) }
     var pin by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
@@ -75,7 +111,10 @@ fun AddDialog(devices: List<Device>, askPin: Boolean, copy: (String) -> Unit, cl
                 if (code.isEmpty()) {
                     Text("Give it a short name, such as phone or laptop.")
                     OutlinedTextField(name, { name = tidy(it) }, singleLine = true, label = { Text("Name") }, isError = name.isNotEmpty() && !goodName.matches(name))
-                    if (askPin) PinField(pin) { pin = it }
+                    if ("rules" in s.can) guest.let { g ->
+                        if (g == null) TextButton({ guest = Access(false) }) { Text("It belongs to a guest") } else AccessPicker(g, s, name) { guest = it }
+                    }
+                    if (askPin) AskPin(pin, keep, { keep = it }) { pin = it }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 } else if (joined != null) Text("${joined.title} has joined.")
@@ -89,7 +128,8 @@ fun AddDialog(devices: List<Device>, askPin: Boolean, copy: (String) -> Unit, cl
                 error = null
                 scope.launch {
                     var got = ""
-                    error = attempt { got = add(name, pin) }
+                    error = attempt { got = add(name, pin, guest?.toString() ?: "") }
+                    afterPin(keeper, pin, keep, error)
                     if (error != null) pin = ""
                     ends = now() + CODE_LASTS
                     code = got
@@ -139,11 +179,13 @@ fun RemoveDialog(d: Device, askPin: Boolean, close: () -> Unit, gone: () -> Unit
 
 /** Stays open until the change has worked, so that a problem can be read and tried again. */
 @Composable
-private fun Changing(
+fun Changing(
     close: () -> Unit, title: String, yes: String, ready: (String) -> Boolean, first: String, askPin: Boolean,
     change: (String, String) -> Unit, done: () -> Unit = {}, content: @Composable (String, (String) -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val keeper = LocalPinKeeper.current
+    var keep by remember { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf(first) }
     var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -151,9 +193,9 @@ private fun Changing(
     AlertDialog(
         onDismissRequest = close, title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content(text) { text = it }
-                if (askPin) PinField(pin) { pin = it }
+                if (askPin) AskPin(pin, keep, { keep = it }) { pin = it }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -164,6 +206,7 @@ private fun Changing(
                 error = null
                 scope.launch {
                     error = attempt { change(text, pin) }
+                    if (askPin) afterPin(keeper, pin, keep, error)
                     if (error != null) pin = ""
                     busy = false
                     if (error == null) { close(); done() }
