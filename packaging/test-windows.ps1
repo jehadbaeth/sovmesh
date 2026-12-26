@@ -32,6 +32,28 @@ Check "a device joins with the code" { (& $mesh join -socket "$d\s" $invite) -ma
 Check "the hub sees it" { (& $mesh status) -match 'laptop.*online' } 30
 Check "ping by name inside the mesh" { (& $mesh ping -c 1 laptop) -match ' ms ' } 20
 
+# What came with 0.8.
+[IO.File]::WriteAllBytes("$d\photo.bin", [byte[]](1..3000000 | ForEach-Object { $_ % 251 }))
+& $mesh send laptop "$d\photo.bin"
+New-Item -ItemType Directory "$d\in" -Force | Out-Null
+Check "a file arrives" { & $mesh get -socket "$d\s" -d "$d\in" | Out-Null; (Get-FileHash "$d\in\photo.bin").Hash -eq (Get-FileHash "$d\photo.bin").Hash } 20
+& "$d\second.exe" send -socket "$d\s" hub "$d\photo.bin"
+Check "and one comes back" { (& $mesh files) -match 'photo.bin.*from.*done' } 20
+Check "the way is safe from quantum computers" { (& $mesh status) -match 'laptop.*pq' } 20
+& $mesh access laptop none
+Check "a limit works" { (& $mesh status -json) -match '"access": ?"none"' } 10
+& $mesh access laptop all
+& $mesh check; Check "the network check answers" { (& $mesh check -json) -match '"level"' } 20
+& $mesh share internet on
+$r = (& "$d\second.exe" use -socket "$d\s" internet on 2>&1) -join ' '; $r
+Check "internet through home is refused on Windows" { $r -match 'on Windows' } 1
+$env:MESH_TEST_INTERFACE = 'mesh0'
+$r = (& go test ./engine -count=1 -run '^TestWindowsRoutes$' -v 2>&1) -join "`n"
+Check "routes to a home network" { $r -match 'PASS: TestWindowsRoutes' } 1
+if ($r -notmatch 'PASS: TestWindowsRoutes') { $r }
+"--- how long the start takes, and the log"
+(& $mesh log -all) -match 'adapter|netsh|start\]' | Select-Object -First 12
+
 # Somebody without administrator rights.
 $pw = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 10); net user guest2 $pw /add # Windows asks a question above 14 letters
 $cred = [pscredential]::new('guest2', (ConvertTo-SecureString $pw -AsPlainText -Force))

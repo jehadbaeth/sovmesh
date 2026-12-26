@@ -13,10 +13,10 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Traffic per device | done | JSON only | done on Linux |
 | Version of each device | done | shown when it differs | done on Linux |
 | Search and pinned devices | planned, useful from about ten devices | | planned |
-| Notice when a device needs an update | planned | | planned |
-| Notification when a chosen device goes offline | planned | | planned |
-| Network check: IPv4, IPv6, kind of router, and what to change | planned | planned | planned |
-| Report for asking for help, without private addresses | planned | planned | planned |
+| Notice when a device needs an update | done | `mesh status` | done |
+| Notification when a chosen device goes offline | done | | done, while the app runs |
+| Network check: IPv4, IPv6, kind of router, and what to change | done | done, `mesh check` | done |
+| Report for asking for help, without private addresses | done | done, `mesh report` | done |
 
 ## Using it every day
 
@@ -26,18 +26,18 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
-| Shortcuts found automatically: the hub looks for web pages on itself | planned |
-| Sending files between devices, also from the share menu | planned |
+| Shortcuts found automatically: the hub looks for web pages on itself | done |
+| Sending files between devices, also from the share menu | done |
 | Rename a device or the hub | done |
 | Home screen widget, and turning on by itself away from home | planned |
-| Wake a sleeping computer (Wake on LAN) through the hub | planned |
+| Wake a sleeping computer (Wake on LAN) through the hub | done, only over a cable |
 
 ## More networks
 
 | Feature | State |
 |---|---|
-| Reach other things at home, such as a printer or a router, through one device | planned |
-| Send all internet traffic through home, for hotel Wi-Fi | planned |
+| Reach other things at home, such as a printer or a router, through one device | done, through the hub |
+| Send all internet traffic through home, for hotel Wi-Fi | done on Android and Linux, missing on Windows |
 | Choose which Android apps use the mesh | planned |
 | A second hub that takes over | idea, large |
 
@@ -49,11 +49,13 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Remove a device | done |
 | Add, rename and remove devices from the phone or another computer, if the hub allows it | done |
 | Allow or block incoming connections on a computer | done on the command line for firewalld |
-| Which device may reach which port | planned |
-| Limit a guest to one service and a number of days | idea |
+| Which device may reach which port | done |
+| Limit a guest to one service and a number of days | done |
+| Protection from future quantum computers | done |
+| Fingerprint instead of the PIN | done on Android |
 | PIN for adding, renaming and removing from other devices | done |
 | Packages for Debian, Fedora and Arch, setup program for Windows, signed Android app | done |
-| Notice about a new version inside the app | planned |
+| Notice about a new version inside the app | done, once another device of yours has it |
 | Independent security review | needed before recommending it to others |
 
 ## Desktop app for Linux and Windows
@@ -76,4 +78,4 @@ Compose Multiplatform. `ui/src` holds what both apps show: models, device list, 
 
 ### State on Linux
 
-Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings, files.
+Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings.

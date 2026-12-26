@@ -20,6 +20,7 @@ jobs:
       - run: sudo modprobe tcp_bbr; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: test/nettest.sh build/mesh
       - run: test/daemontest.sh build/mesh
+      - run: test/hometest.sh build/mesh
   desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 20

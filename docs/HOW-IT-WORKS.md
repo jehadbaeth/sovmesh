@@ -63,6 +63,28 @@ The hub hands out the list of names.
 - **On Windows** the service writes them to the hosts file in the same way.
 - **On Android** the app answers questions for names that end in `.mesh` and passes all others on to the servers the phone uses anyway.
 
+## Protection from quantum computers
+
+WireGuard's own key exchange could be broken by a large quantum computer, if one is ever built. Somebody could record traffic today and read it then. So each device and the hub also exchange a secret with ML-KEM-768, a method made to withstand that. The secret goes into the handshake of WireGuard as its "preshared key", as WireGuard's authors intend it. It is renewed every hour. For a direct connection the hub makes a secret for the two devices and gives it to both.
+
+If one side does not know the newest secret, for example after a crash, both try the one before. A device that has never had a secret, because its version is old, still connects as before, and the app shows the difference.
+
+## Limits for a device
+
+The hub keeps the rules. The device that receives a packet enforces them, because direct packets never pass the hub. It remembers who has started a connection, so answers get through. A device that is too old for this gets no direct connection to a limited one, and the hub does it instead.
+
+## Internet and home network
+
+Traffic for the outside goes to the hub inside the mesh. There a small network stack inside the service ends each connection and opens a new one, as a program on the hub would. So the hub needs no special rights, no forwarding in the system and no firewall rules. The hub refuses its own addresses and anything that is not meant to be reached.
+
+On Linux the device sets rules of its own next to the routing table, which vanish with the service's network interface or are removed at its next start. While the internet goes through home, IPv6 is answered with "no route", because it would go past home, and all questions for names go to the hub.
+
+If you are at home, the device notices it and uses the network directly.
+
+## Files
+
+Files use one port of the mesh address in a small network stack inside the service. So they need no firewall rule. The receiver keeps them until the app or `mesh get` takes them, because the service may not write into your folders. The sender first asks how much is there already, and goes on from that point.
+
 ## Battery
 
 A phone that is not being used asks the hub one question, and the hub keeps it open until there is news. After two minutes without traffic, direct connections go to sleep. The first packet wakes them.

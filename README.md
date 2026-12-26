@@ -12,6 +12,10 @@
 - Every device has a name: `http://laptop.mesh`.
 - Devices talk directly to each other whenever the networks between them allow it. The app shows whether they do, and how fast it is.
 - A new device joins with a QR code that works once.
+- Send files of any size straight to another device, on Android from the share menu. They go on where they stopped.
+- In a hotel or café, send all your internet traffic through home, or reach the printer and the router there.
+- Give a guest one service for a week, and nothing else.
+- When something does not work, the network check says why, and what you can do.
 
 You need one computer at home that is always on, such as a small server or an old laptop. sovmesh calls it the **hub**, or in the app the meeting point.
 
@@ -33,7 +37,7 @@ flowchart LR
 2. The hub tells two devices to call each other at the same moment. That opens the way through both routers, and from then on they talk directly.
 3. If a network does not allow that, the traffic goes through your hub instead. Slower, but it works.
 
-The encryption is [WireGuard](https://www.wireguard.com). [How it works](docs/HOW-IT-WORKS.md) explains the details.
+The encryption is [WireGuard](https://www.wireguard.com), with an additional key exchange that protects against future quantum computers. [How it works](docs/HOW-IT-WORKS.md) explains the details.
 
 ## Install
 
@@ -81,6 +85,35 @@ sudo mesh admin phone
 
 In the app on the hub, both are in the settings and on the page of the device.
 
+### Away from home
+
+The hub offers two things only after you have allowed them there once, in the app or with:
+
+```
+sudo mesh share internet on      # devices may send all their internet traffic through home
+sudo mesh share home on          # devices may reach the printer, the router and so on
+```
+
+Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. On Windows only the home network works, see [Limits](#limits).
+
+### Guests and limits
+
+Normally every device may reach every other one. You can limit a device, in the app or on the hub:
+
+```
+sudo mesh add -only "hub:8096" -days 7 anna     # a guest: only the media server, for a week
+sudo mesh access tv hub:445,8096 internet       # a device you have already
+sudo mesh access tv all                         # no limit any more
+```
+
+### Files
+
+`mesh send laptop photo.jpg` sends a file, `mesh get` takes received ones out into the current folder. The apps put them into Downloads by themselves.
+
+### When something does not work
+
+`mesh check` explains the network in plain words. `mesh log` shows in detail what the service has done, and `mesh report` makes a text for somebody who helps you, without public addresses and without the names of your devices and files. All three are in the apps too.
+
 ## What your home needs
 
 - **A way in.** The devices must be able to reach the hub. For IPv6, allow UDP port 51900 to it in your router. For IPv4 behind a provider that shares addresses, it works if the router lets answers in from any address. Some routers do not, and then only IPv6 helps.
@@ -93,7 +126,9 @@ Your internet provider, yes. Apart from that there is one exception, and you can
 ## Limits
 
 - The hub has to be on. While it is off, devices cannot find each other.
-- Every device may reach every other one. There are no rules for single devices or ports yet.
+- Internet through home does not work on Windows yet. We could not make sure that nothing goes past home there, so the app refuses it.
+- Waking a computer works only over a cable, and only if its BIOS and system are set up for it.
+- After an update to 0.8 a device cannot go back to an older version without joining again, because of the additional keys.
 - Up to 253 devices, one hub.
 - macOS and iPhone are missing.
 

@@ -35,10 +35,10 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh files, mesh get      what has arrived, and take it out into this folder
   mesh use internet on      send all internet traffic through home, or off again
   mesh use home on          reach the printer and the router at home from elsewhere
-  mesh wake NAME start a sleeping computer at home
+  mesh wake NAME            start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
   mesh report               a text for somebody who helps you, without names and addresses
-  mesh on, mesh off  switch the connection of this device
+  mesh on, mesh off         switch the connection of this device
   mesh log                  what the service has done, -f goes on, -all gives everything
   sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
   sudo mesh install         set up the background service on this computer
@@ -50,12 +50,12 @@ On the computer that is always on:
   sudo mesh remove NAME     shut a device out
   sudo mesh rename OLD NEW  give a device another name, OLD is "hub" for the hub itself
   sudo mesh access NAME ... what a device may reach: all, none, or such as media:8096 internet
-  sudo mesh admin NAME      let that device do these three things too, -remove takes it back
+  sudo mesh admin NAME      let that device do all this too, with the PIN, -remove takes it back
   sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
   sudo mesh share internet|home on|off
                             allow the devices to use the internet or the network at home
   sudo mesh services on|off tell the devices which web pages are on the hub
-  sudo mesh pin    set the PIN that these devices need for it
+  sudo mesh pin             set the PIN that these devices need for it
 
 On every other device:
   sudo mesh join CODE       join with the code

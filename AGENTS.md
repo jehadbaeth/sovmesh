@@ -37,8 +37,17 @@ Decided:
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
 | `cmd/mesh/` | Command line, `setup_linux.go` and `setup_windows.go` install the service |
 | `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
+| `engine/logbook.go` | `detail(area, ...)` writes to the log that people can read. Never codes, PINs, keys or visited websites |
+| `engine/quantum.go` | Secrets from ML-KEM-768 for the handshakes |
+| `engine/rules.go` | What a limited device may reach, enforced by the receiver |
+| `engine/files.go`, `space_*.go` | Files between devices, on port 28700 of a built-in stack |
+| `engine/services.go`, `engine/wake.go` | Web pages on the hub, Wake on LAN |
+| `engine/check.go` | The network check in plain words, and the report |
+| `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
+| `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |
+| `engine/client.go` | The engine inside an app. `Ask` takes the same commands as the socket |
 | `engine/about.go` | Names, systems, status and ping for every UI |
-| `ui/src` | Compose screens that the Android and the desktop app share |
+| `ui/src` | What the Android and the desktop app share: `Api.kt` (all commands), models and most screens |
 | `desktop/` | The app for Linux and Windows. `WindowsTray.kt` and the `WINDOWS` branches are what differs. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
 | `packaging/` | Linux packages, licences, the Android signing key, the version check |
 | `docs/` | Design and security for readers. Keep them true when the code changes |
@@ -79,6 +88,12 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - Java's own tray icon gets no clicks on KDE. `Tray.kt` talks to the desktop over D-Bus, which also keeps the app from running twice. Test it on a private bus (`test.sh` does), or it reaches the app of the person at the computer.
 - A hidden Compose window does not run its effects. What has to bring it back belongs outside of it.
 - The launcher that Arch's JDK 21 packs crashes in a short helper process at every start ("pure virtual method called"). The app itself is not affected.
+- gVisor drops packets whose sender looks like one of its own addresses. A stack that takes packets for every address must therefore not have `HandleLocal`, see `gateway.go`.
+- `ip route add default via X` without `dev` asks the routing rules where X is, also ours. Tests must name the device.
+- With policy routing, let our own marked packets take the usual way with the first rule. "All others go into the mesh" as the only rule sent our own packets there too.
+- Of a connection of an ordinary program one end can have any port, also ours. Look at both ports before you take a packet (`ownTraffic`).
+- When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
+- In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 
 ## Lock order
@@ -97,10 +112,13 @@ GOOS=windows go vet ./...
 CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
 test/nettest.sh build/mesh
 test/daemontest.sh build/mesh
+test/hometest.sh build/mesh
 desktop/test.sh build/mesh [FOLDER FOR PICTURES]
 ```
 
-The two scripts need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.
+`test/fast.sh` runs the Go tests of the engine in parallel in about a minute.
+
+The three scripts need no root and do not touch the system. They need unprivileged user namespaces. `nettest.sh` checks BBR only when the module is loaded.
 
 For a bug, write the failing test first. Several faults here looked like bad networks and were our own.
 
@@ -115,6 +133,11 @@ The Android key belongs to the owner, who makes it with `packaging/new-android-k
 The project was called homemesh before 0.6. That name stays in three places on purpose: the key for probes (`ways.go`), reading old `/etc/hosts` blocks, and `desktop/install.sh`.
 
 ## Known limits
+
+- Ports 28700 to 29699 of a mesh address: the service takes connections between 28700 and that range for itself.
+- A device that goes back to a version below 0.8 has to join again, because the hub expects its secret.
+- Internet through home is refused on Windows. DNS and IPv6 would have to be proven not to leak.
+- Internet through home knows only IPv4.
 
 - The hub cannot learn its external address if its router does not let it reach itself from inside.
 - When the home IPv4 address is unknown, the hub asks a public STUN server, unless its owner forbids it (`mesh stun none`).
