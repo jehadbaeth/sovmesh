@@ -33,8 +33,9 @@ type nameServer struct {
 	names   func() map[string]byte
 	servers func() []netip.AddrPort
 	prepare func(fd uintptr) error
-	good    atomic.Pointer[netip.AddrPort] // the server that answered last
-	free    chan struct{}                  // limits the questions under way
+	home    func() func(ctx context.Context, network, addr string) (net.Conn, error) // when all questions go to the hub
+	good    atomic.Pointer[netip.AddrPort]                                           // the server that answered last
+	free    chan struct{}                                                            // limits the questions under way
 }
 
 func newNameServer(names func() map[string]byte, sys System) (*nameServer, error) {
@@ -189,6 +190,9 @@ func (s *nameServer) forward(q []byte, tcp bool) []byte {
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	servers := slices.Clone(s.servers())
+	if s.home != nil && s.home() != nil {
+		servers = []netip.AddrPort{netip.AddrPortFrom(homeDNS, 53)}
+	}
 	if g := s.good.Load(); g != nil { // do not wait for a silent one each time
 		if i := slices.Index(servers, *g); i > 0 {
 			servers[0], servers[i] = servers[i], servers[0]
@@ -241,7 +245,13 @@ func (s *nameServer) ask(ctx context.Context, to netip.AddrPort, q []byte, tcp b
 	if tcp {
 		network = "tcp"
 	}
-	c, err := d.DialContext(ctx, network, to.String())
+	dial := d.DialContext
+	if s.home != nil {
+		if h := s.home(); h != nil {
+			dial = h
+		}
+	}
+	c, err := dial(ctx, network, to.String())
 	if err != nil {
 		return nil
 	}

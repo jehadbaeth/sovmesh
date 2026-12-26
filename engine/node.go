@@ -22,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/jehadbaeth/sovmesh/udp"
@@ -66,6 +67,13 @@ func builtInStack(ip netip.Addr) (tun.Device, *netstack.Net, error) {
 type System struct {
 	// Tun opens the network interface for apps.
 	Tun func(id byte) (tun.Device, error)
+	// Open is Tun for a system where the routes belong to the interface. Reopen
+	// asks for a new start, because they have changed.
+	Open   func(id byte, r Routes) (tun.Device, error)
+	Reopen func()
+	// Routes sends other networks into the interface.
+	Routes func(Routes) error
+	use    Use
 	// Iface keeps our own packets on one network interface.
 	Iface string
 	// Prepare is called for each of our sockets.
@@ -92,6 +100,7 @@ type System struct {
 func Interface(name string) (s System) {
 	if name != "" {
 		s.Tun = func(id byte) (tun.Device, error) { return openTun(name, id) }
+		s.Prepare, s.Routes = markSocket, routesFor(name)
 	}
 	return
 }
@@ -234,6 +243,7 @@ type nodeState struct {
 	HubName   string `json:"hub_name,omitempty"`
 	Name      string `json:"name,omitempty"`  // of this device in the mesh
 	Admin     bool   `json:"admin,omitempty"` // may manage the mesh
+	Share     Share  `json:"share,omitzero"`  // what the hub offers
 }
 
 type peerPath struct {
@@ -287,7 +297,13 @@ type node struct {
 	secretEvery  time.Duration
 	hubAbilities []string
 	services     []Service
-	limited      bool // we may not reach everything
+	use          Use
+	routes       Routes // that are set now
+	routeProblem string
+	setRoutes    func(Routes) error
+	reopen       func()
+	reuse        chan struct{} // look at the routes now
+	limited      bool          // we may not reach everything
 	ends         int64
 
 	probeKey probeKey
@@ -306,11 +322,23 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if locals == nil {
 		locals = sys.Addrs
 	}
+	var routes Routes
+	if sys.Open != nil {
+		if sys.Addrs != nil {
+			routes = routesWanted(sys.use, st.Share, sys.Addrs(0), st.HubAddrs, netip.AddrPort{}, netip.AddrPort{})
+		}
+		sys.Tun = func(id byte) (tun.Device, error) { return sys.Open(id, routes) }
+	}
+	if sys.Prepare != nil && iface != "" {
+		tie, prepare := bindIface(iface), sys.Prepare
+		sys.Prepare = func(fd uintptr) error { return errors.Join(prepare(fd), tie(fd)) }
+	}
 	s, err := newStation(st.ID, key, sys, 0)
 	if err != nil {
 		return nil, err
 	}
-	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
+	n := &node{use: sys.use, routes: routes, setRoutes: sys.Routes, reopen: sys.Reopen, reuse: make(chan struct{}, 1),
+		station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
 		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), secretEvery: cmp.Or(sys.secretEvery, secretEvery), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
@@ -344,8 +372,8 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	s.onInvalid.Store(&invalid)
 	// Everything without a direct path goes to the hub.
 	n.bind.set(HubID, &attempt{now: st.HubAddrs})
-	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\npreshared_key=%x\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
-		hk, n.q.using[:], unknownEndpoint(HubID), netMesh, ctlIP(HubID), n.keepalive())); err != nil {
+	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\npreshared_key=%x\nendpoint=%s\n%spersistent_keepalive_interval=%d\n",
+		hk, n.q.using[:], unknownEndpoint(HubID), n.allowedIPs(routes), n.keepalive())); err != nil {
 		return nil, err
 	}
 	if sys.DNS != nil {
@@ -354,10 +382,21 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 			s.stop()
 			return nil, err
 		}
+		d.home = func() func(context.Context, string, string) (net.Conn, error) {
+			if !n.route.no6.Load() {
+				return nil
+			}
+			return n.own.DialContext
+		}
 		s.route.dns.Store(d)
 		go s.route.toPhone(d.tun)
 	}
+	if sys.Open != nil {
+		n.route.outside.Store(routes.Internet || len(routes.Home) > 0)
+		n.route.no6.Store(routes.Internet)
+	}
 	go n.hubLoop()
+	go n.routesLoop()
 	go n.quantumLoop()
 	if iface == "" && sys.Addrs == nil {
 		go n.watchNetwork()
@@ -384,7 +423,7 @@ func (n *node) sources() (out []netip.Addr) {
 	n.mu.Unlock()
 	for _, a := range to {
 		var s netip.Addr
-		if c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(a)); err == nil {
+		if c, err := dialMarked(a); err == nil {
 			s = c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap()
 			c.Close()
 		}
@@ -582,8 +621,9 @@ func (n *node) syncOnce(c *http.Client) error {
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
 	}
-	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout || r.HubName != n.st.HubName || r.Name != n.st.Name || r.Admin != n.st.Admin {
-		n.st.HubName, n.st.Name, n.st.Admin = r.HubName, r.Name, r.Admin
+	if len(r.HubAddrs) > 0 && !slices.Equal(r.HubAddrs, n.st.HubAddrs) || r.Block != [2]uint16{n.st.BlockFrom, n.st.BlockTo} || r.Hub.clean() != n.st.HubAbout || r.HubName != n.st.HubName || r.Name != n.st.Name || r.Admin != n.st.Admin || !r.Share.equal(n.st.Share) {
+		n.st.HubName, n.st.Name, n.st.Admin, n.st.Share = r.HubName, r.Name, r.Admin, r.Share
+		defer poke(n.reuse)
 		n.st.HubAbout = r.Hub.clean()
 		n.st.HubAddrs, n.st.BlockFrom, n.st.BlockTo = r.HubAddrs, r.Block[0], r.Block[1]
 		n.save()
@@ -960,4 +1000,12 @@ func (n *node) nameOf(id byte) string {
 		return cmp.Or(n.st.HubName, "hub")
 	}
 	return fmt.Sprintf("device-%d", id)
+}
+
+// dialMarked asks the system which way our own packets take. Nothing is sent.
+func dialMarked(to netip.AddrPort) (net.Conn, error) {
+	d := net.Dialer{Control: func(_, _ string, raw syscall.RawConn) error {
+		return raw.Control(func(fd uintptr) { _ = markSocket(fd) })
+	}}
+	return d.Dial("udp", to.String())
 }

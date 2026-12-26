@@ -13,6 +13,7 @@ import (
 type settings struct {
 	Managers []uint32 `json:"managers,omitempty"` // users who may change things without root
 	Users    []string `json:"users,omitempty"`    // the same on Windows, where users have no numbers
+	Use      Use      `json:"use,omitzero"`
 	Off      bool     `json:"off,omitempty"`
 }
 

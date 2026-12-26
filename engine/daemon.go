@@ -46,15 +46,17 @@ type daemon struct {
 }
 
 type hubConfig struct {
-	Name         string   `json:"name,omitempty"` // of the hub itself
-	Port         int      `json:"port"`
-	BlockFrom    int      `json:"block_from,omitempty"`
-	BlockTo      int      `json:"block_to,omitempty"`
-	LastID       byte     `json:"last_id"`        // numbers are not given out again soon
-	Stun         string   `json:"stun,omitempty"` // empty: the default server
-	HideServices bool     `json:"hide_services,omitempty"`
-	Pin          *pinHash `json:"pin,omitempty"`
-	Devices      []Device `json:"devices"`
+	Name          string   `json:"name,omitempty"` // of the hub itself
+	Port          int      `json:"port"`
+	BlockFrom     int      `json:"block_from,omitempty"`
+	BlockTo       int      `json:"block_to,omitempty"`
+	LastID        byte     `json:"last_id"`        // numbers are not given out again soon
+	Stun          string   `json:"stun,omitempty"` // empty: the default server
+	ShareInternet bool     `json:"share_internet,omitempty"`
+	ShareHome     bool     `json:"share_home,omitempty"`
+	HideServices  bool     `json:"hide_services,omitempty"`
+	Pin           *pinHash `json:"pin,omitempty"`
+	Devices       []Device `json:"devices"`
 }
 
 func (d *daemon) file(name string) string { return filepath.Join(d.dir, name) }
@@ -156,6 +158,7 @@ func (d *daemon) startHub() error {
 	d.hub = h
 	go d.serveOwn(s, func(id byte) string { h.mu.Lock(); defer h.mu.Unlock(); return h.nameOf(id) })
 	go d.expire()
+	go h.gatewayLoop(func() (bool, bool) { d.mu.Lock(); defer d.mu.Unlock(); return d.conf.ShareInternet, d.conf.ShareHome })
 	if d.sys.Tun != nil { // otherwise nobody else can reach a page here
 		go h.servicesLoop(func() bool { d.mu.Lock(); defer d.mu.Unlock(); return !d.conf.HideServices })
 	}
@@ -196,8 +199,12 @@ func (d *daemon) startNode(st nodeState) error {
 	defer took("start", "connecting this device")()
 	k, err := d.loadKey()
 	var n *node
+	d.mu.Lock()
+	sys := d.sys
+	sys.use = d.set.Use
+	d.mu.Unlock()
 	if err == nil {
-		n, err = startNodeOn(d.sys, k, st, d.file("node.json"), "", nil)
+		n, err = startNodeOn(sys, k, st, d.file("node.json"), "", nil)
 	}
 	if err != nil {
 		log.Print("the network could not be set up: ", err)
@@ -577,7 +584,7 @@ func (d *daemon) serve(l net.Listener) error {
 		}
 		return "", d.becomeHub(q)
 	})
-	for _, op := range []string{"add", "remove", "rename", "access"} {
+	for _, op := range []string{"add", "remove", "rename", "access", "share"} {
 		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r), r.Header.Get(pinHeader)) })
 	}
 	mux.HandleFunc("GET /check", func(w http.ResponseWriter, r *http.Request) {
@@ -595,6 +602,7 @@ func (d *daemon) serve(l net.Listener) error {
 		fmt.Fprint(w, d.report())
 	})
 	change("/wake", func(r *http.Request) (string, error) { return "", d.wake(text(r)) })
+	change("/use", func(r *http.Request) (string, error) { return "", d.setUse(text(r)) })
 	change("/services", func(r *http.Request) (string, error) { return "", d.setServices(text(r)) })
 	change("/stun", func(r *http.Request) (string, error) { return "", d.setStun(text(r)) })
 	change("/pin", func(r *http.Request) (string, error) { return "", d.setPin(text(r)) })

@@ -51,8 +51,12 @@ type router struct {
 	onPing func(from byte) // the direct path delivers packets to us
 	onPong func(from byte, id uint64)
 
-	guard   guard               // who may reach us, see rules.go
-	passing func(p []byte) bool // on the hub: whether a packet between two devices may go on
+	guard   guard                            // who may reach us, see rules.go
+	gateway atomic.Pointer[gateway]          // on the hub: the way to the internet and the home network
+	outside atomic.Bool                      // on a device: packets for other networks go to the hub
+	no6     atomic.Bool                      // and IPv6 is stopped
+	hubAt   atomic.Pointer[[]netip.AddrPort] // where our own packets go, which must not come back in
+	passing func(p []byte) bool              // on the hub: whether a packet between two devices may go on
 
 	forwarded, dropped atomic.Uint64
 	app                [256]atomic.Int64  // when apps last exchanged a packet with a device, Unix ms
@@ -94,7 +98,28 @@ func (r *router) pump(from tun.Device, network byte) {
 			_, _ = d.tun.Write([][]byte{p}, 0)
 			continue
 		}
-		if len(p) < 20 || p[0]>>4 != 4 || !inNet(p[12:], network) || p[15] != r.me || !inNet(p[16:], network) || p[19] == r.me {
+		if network == netMesh && len(p) >= 40 && p[0]>>4 == 6 && r.no6.Load() {
+			if a := noRoute6(p); a != nil {
+				_, _ = from.Write([][]byte{append(make([]byte, 16), a...)}, 16)
+			}
+			continue
+		}
+		if len(p) < 20 || p[0]>>4 != 4 || !inNet(p[12:], network) || p[15] != r.me {
+			continue
+		}
+		if network == netMesh && r.outside.Load() && !ownNet(p[16:]) {
+			if !r.leaves(p) {
+				continue
+			}
+			r.used(HubID)
+			r.sent[HubID].Add(uint64(len(p)))
+			select {
+			case r.out <- p:
+			case <-r.done:
+			}
+			continue
+		}
+		if !inNet(p[16:], network) || p[19] == r.me {
 			continue
 		}
 		if network == netMesh {
@@ -155,6 +180,12 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 			}
 			continue
 		}
+		if r.me == HubID && inNet(p[12:], netMesh) && !ownNet(p[16:]) {
+			if g := r.gateway.Load(); g != nil {
+				g.take(p)
+			}
+			continue
+		}
 		// Anything else stops here. The system may forward packets, so a device
 		// could otherwise reach the networks behind this one.
 		to := r.Device
@@ -172,6 +203,16 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 			}
 		case p[19] == r.me && inNet(p[12:], netCtl) && inNet(p[16:], netCtl):
 			to = r.ctl
+		case r.me != HubID && r.outside.Load() && p[19] == r.me && inNet(p[16:], netMesh) && !ownNet(p[12:]):
+			// WireGuard takes these addresses from the hub only.
+			r.viaHub.Store(time.Now().UnixMilli())
+			r.used(HubID)
+			r.received[HubID].Add(uint64(len(p)))
+			if r.own != nil && [4]byte(p[12:16]) == homeDNS.As4() {
+				to = r.own
+			}
+			_, _ = to.Write([][]byte{b}, offset)
+			continue
 		default:
 			continue
 		}
@@ -189,6 +230,28 @@ func (r *router) Write(bufs [][]byte, offset int) (int, error) {
 		}
 	}
 	return len(bufs), nil
+}
+
+// ownNet tells whether an address is one of the mesh.
+func ownNet(b []byte) bool { return b[0] == 10 && b[1] >= netDirDst && b[1] <= netCtl && b[2] == 0 }
+
+// leaves decides whether a packet for another network goes to the hub.
+func (r *router) leaves(p []byte) bool {
+	d := [4]byte(p[16:20])
+	if d[0] >= 224 || d[0] == 127 || d[0] == 0 || d[0] == 169 && d[1] == 254 {
+		return false
+	}
+	if at := r.hubAt.Load(); at != nil && p[9] == 17 {
+		if _, port, ok := portsOf(p); ok {
+			to := netip.AddrPortFrom(netip.AddrFrom4(d), port)
+			for _, a := range *at {
+				if a == to { // our own packet, the system has sent it in a circle
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // used notes that apps talk to a device. The first packet after a rest is

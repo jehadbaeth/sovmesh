@@ -33,7 +33,9 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh ping NAME            measure the way to a device, live
   mesh send NAME FILE...    send files to another device
   mesh files, mesh get      what has arrived, and take it out into this folder
-  mesh wake NAME            start a sleeping computer at home
+  mesh use internet on      send all internet traffic through home, or off again
+  mesh use home on          reach the printer and the router at home from elsewhere
+  mesh wake NAME start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
   mesh report               a text for somebody who helps you, without names and addresses
   mesh on, mesh off  switch the connection of this device
@@ -50,6 +52,8 @@ On the computer that is always on:
   sudo mesh access NAME ... what a device may reach: all, none, or such as media:8096 internet
   sudo mesh admin NAME      let that device do these three things too, -remove takes it back
   sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
+  sudo mesh share internet|home on|off
+                            allow the devices to use the internet or the network at home
   sudo mesh services on|off tell the devices which web pages are on the hub
   sudo mesh pin    set the PIN that these devices need for it
 
@@ -283,6 +287,19 @@ func command(name string, args []string) {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
 		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
+	case "share", "use":
+		_ = f.Parse(args)
+		if f.NArg() != 2 {
+			fail(errors.New("please say internet or home, and on or off: mesh " + name + " internet on"))
+		}
+		text := f.Arg(0) + " " + f.Arg(1)
+		if name == "share" {
+			_, err := change(*socket, "/share", text)
+			fail(err)
+			break
+		}
+		_, err := ask(*socket, "POST", "/use", text)
+		fail(err)
 	case "wake", "services":
 		n := one(map[string]string{"wake": "a name", "services": "on or off"}[name])
 		_, err := ask(*socket, "POST", "/"+name, n)

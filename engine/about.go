@@ -79,6 +79,12 @@ type DeviceStatus struct {
 	About
 }
 
+// Offers is Share for a UI.
+type Offers struct {
+	Internet bool `json:"internet,omitempty"`
+	Home     bool `json:"home,omitempty"`
+}
+
 type Status struct {
 	Role      string         `json:"role"` // none, hub or device
 	Address   string         `json:"address,omitempty"`
@@ -94,6 +100,9 @@ type Status struct {
 	Limited   bool           `json:"limited,omitempty"`    // this device may not reach everything
 	Ends      int64          `json:"ends,omitempty"`       // and is removed then, Unix seconds
 	Can       []string       `json:"can,omitempty"`        // what the hub can do
+	Offers    Offers         `json:"offers,omitzero"`      // what the hub offers this device, or on the hub all
+	Use       Use            `json:"use,omitzero"`         // what this device sends through home
+	UseError  string         `json:"use_error,omitempty"`  // why that does not work
 	Services  []Service      `json:"services,omitempty"`   // web pages on the hub
 	Newer     string         `json:"newer,omitempty"`      // a version that another device has already
 	FilesNr   uint64         `json:"files_nr"`             // changes with every change of the list of files
@@ -130,6 +139,7 @@ func (d *daemon) status() Status {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		s.Services = h.services
+		s.Offers = Offers{c.ShareInternet, c.ShareHome}
 		made := h.st.handshakes()
 		for _, v := range c.Devices {
 			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
@@ -157,7 +167,8 @@ func (d *daemon) status() Status {
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin = n.st.Name, n.st.Admin
-		s.Services = n.services
+		s.Services, s.Use, s.UseError = n.services, n.use, n.routeProblem
+		s.Offers = Offers{n.st.Share.Internet, len(n.st.Share.Home) > 0}
 		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")
 		made := n.handshakes()

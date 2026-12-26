@@ -185,7 +185,7 @@ func (n *node) systemWay() (w way, ok bool) {
 	if err != nil {
 		return
 	}
-	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(to))
+	c, err := dialMarked(to)
 	if err != nil {
 		return
 	}

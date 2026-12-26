@@ -33,7 +33,7 @@ type syncRequest struct {
 }
 
 // abilities is what this version can do, for others that may be older.
-var abilities = []string{canQuantum, canRules, canFiles, canWake}
+var abilities = []string{canQuantum, canRules, canFiles, canWake, canShare}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -74,6 +74,7 @@ type syncReply struct {
 	HubName   string           `json:"hub_name,omitempty"`
 	Name      string           `json:"name,omitempty"`     // of the asking device
 	Admin     bool             `json:"admin,omitempty"`    // whether it may manage the mesh
+	Share     Share            `json:"share,omitzero"`     // see gateway.go
 	Services  []Service        `json:"services,omitempty"` // web pages on the hub
 	Limited   bool             `json:"limited,omitempty"`  // the asking device may not reach everything
 	Ends      int64            `json:"ends,omitempty"`     // and is removed then, Unix seconds
@@ -120,6 +121,8 @@ type hub struct {
 	me          About
 	name        string // of the hub itself
 	keepSecrets func(id byte, s secretStore) error
+	share       Share
+	reshare     chan struct{} // something about it has changed
 	services    []Service
 	look        chan struct{} // for services now
 	keepCards   func(id byte, cards []string)
@@ -174,7 +177,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
-	r.Services = h.servicesFor(me.limit)
+	r.Services, r.Share = h.servicesFor(me.limit), h.shareFor(me.limit)
 	if r.Limited = me.limit != nil; !me.ends.IsZero() {
 		r.Ends = me.ends.Unix()
 	}
@@ -245,7 +248,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil

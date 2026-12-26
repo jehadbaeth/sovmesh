@@ -45,6 +45,8 @@ func (d *daemon) manageHere(op, text string) (string, error) {
 			return "", errors.New("please give the old and the new name")
 		}
 		return "", d.rename(p[0], p[1])
+	case "share":
+		return "", d.setShare(text)
 	case "access":
 		return "", d.setAccess(text)
 	}
