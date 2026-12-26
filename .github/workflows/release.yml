@@ -67,7 +67,7 @@ jobs:
         with: {path: dist, merge-multiple: true}
       - run: rm -f dist/screen.png
       - run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --prerelease --verify-tag --generate-notes --title "sovmesh $GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --generate-notes --title "sovmesh $GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

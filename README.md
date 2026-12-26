@@ -2,7 +2,7 @@
 
 **Your own devices, your own network.** sovmesh connects your computers and phones into one private, encrypted network, wherever they are. No account, no rented server, nobody in between.
 
-> **Beta.** Linux and Android work and are in daily use by the author. Windows is new and has been tried on few computers. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
+> **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
 
