@@ -127,7 +127,15 @@ class AppTest {
         checkAndLog()
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
         assertFails { laptop.remove("tv") }
-        laptop.remove("tv", "408216")
+        show("a") {
+            until("tv.mesh")
+            onNodeWithText("tv.mesh", substring = true).performClick()
+            until("Nobody has used this code yet"); shot("invitation")
+            onNodeWithText("Withdraw this invitation").performScrollTo().performClick()
+            onNodeWithText("PIN of your mesh").performTextInput("408216"); shot("withdraw")
+            onNodeWithText("Withdraw").performClick()
+            waitUntil("tv gone", 8000) { onAllNodesWithText("tv.mesh", substring = true).fetchSemanticsNodes().isEmpty() }
+        }
         show("hub", dark = true) {
             until("tablet".let { "10.77.0.3" })
             onNodeWithText("10.77.0.3", substring = true).performClick()

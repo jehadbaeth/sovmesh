@@ -57,6 +57,11 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
                 Text(if (running) stateText(d) else stringResource(R.string.off), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (d.waiting > 0) {
+            InviteCard(d, s, running) { removing = true }
+            AccessCard(d, s, true, running) { rules, pin -> Engine.api(context).access(d.name, rules, pin) }
+            return@Column
+        }
         if (running) LatencyCard(d.address, d.hub, { block -> owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { block() } }) {
             withContext(Dispatchers.IO) { Engine.api(context).ping(d.address) }
         }

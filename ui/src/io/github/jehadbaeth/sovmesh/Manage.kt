@@ -175,9 +175,25 @@ fun RenameDialog(old: String, askPin: Boolean, close: () -> Unit, rename: (Strin
 /** [remove] gets the PIN, and blocks. */
 @Composable
 fun RemoveDialog(d: Device, askPin: Boolean, close: () -> Unit, gone: () -> Unit, remove: (String) -> Unit) =
-    Changing(close, "Remove ${d.title}?", "Remove", { true }, "", askPin, { _, pin -> remove(pin) }, gone) { _, _ ->
+    if (d.waiting > 0) Changing(close, "Withdraw the invitation for ${d.name}?", "Withdraw", { true }, "", askPin, { _, pin -> remove(pin) }, gone) { _, _ ->
+        Text("Its code stops working at once.")
+    } else Changing(close, "Remove ${d.title}?", "Remove", { true }, "", askPin, { _, pin -> remove(pin) }, gone) { _, _ ->
         Text("It loses access to all your devices at once. To come back, it needs a new code.")
     }
+
+/** An invitation whose code nobody has used yet. It ends by itself. */
+@Composable
+fun InviteCard(d: Device, s: Status, enabled: Boolean, withdraw: () -> Unit) {
+    var left by remember { mutableStateOf(d.waiting - now()) }
+    LaunchedEffect(d.waiting) { while (true) { left = d.waiting - now(); delay(1000) } }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Nobody has used this code yet. It ends by itself in ${(left.coerceAtLeast(0) + 59) / 60} min.")
+            Text("Did it go to the wrong person? Withdraw it, and the code stops working at once.", style = MaterialTheme.typography.bodySmall)
+            if (s.admin) OutlinedButton(withdraw, enabled = enabled) { Text("Withdraw this invitation", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
 
 /** Stays open until the change has worked, so that a problem can be read and tried again. */
 @Composable

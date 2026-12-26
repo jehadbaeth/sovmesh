@@ -61,6 +61,15 @@ type raceOrder struct {
 	Token [8]byte `json:"token"` // the same for both devices
 }
 
+// invite is a code that nobody has used yet. Admins see it, never the code itself.
+type invite struct {
+	ID     byte   `json:"id"`
+	Name   string `json:"name"`
+	Until  int64  `json:"until"` // Unix seconds
+	Access string `json:"access,omitempty"`
+	Ends   int64  `json:"ends,omitempty"`
+}
+
 type syncReply struct {
 	SeenAt    string           `json:"seen_at"`
 	Reflector netip.AddrPort   `json:"reflector"` // tells a device its external IPv4
@@ -79,6 +88,7 @@ type syncReply struct {
 	Limited   bool             `json:"limited,omitempty"`  // the asking device may not reach everything
 	Ends      int64            `json:"ends,omitempty"`     // and is removed then, Unix seconds
 	Can       []string         `json:"can,omitempty"`      // the hub
+	Invites   []invite         `json:"invites,omitempty"`  // only for admins
 }
 
 type member struct {
@@ -181,6 +191,9 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if r.Limited = me.limit != nil; !me.ends.IsZero() {
 		r.Ends = me.ends.Unix()
 	}
+	if r.Admin {
+		r.Invites = h.invites(now)
+	}
 	made := h.st.handshakes()
 	for _, m := range h.members {
 		if m.ID == id {
@@ -248,10 +261,29 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share, r.Invites})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil
+}
+
+// invites lists the open invitations. The hub's lock is held.
+func (h *hub) invites(now time.Time) (out []invite) {
+	for id, d := range h.pending {
+		if now.After(d.Until) || d.joinedKey != "" {
+			continue
+		}
+		i := invite{ID: id, Name: d.Name, Until: d.Until.Unix()}
+		if d.Limit != nil || !d.Ends.IsZero() {
+			i.Access = d.Limit.text(h.nameOf)
+		}
+		if !d.Ends.IsZero() {
+			i.Ends = d.Ends.Unix()
+		}
+		out = append(out, i)
+	}
+	slices.SortFunc(out, func(a, b invite) int { return int(a.ID) - int(b.ID) })
+	return
 }
 
 const maxHold = 2 * time.Minute

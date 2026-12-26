@@ -154,7 +154,7 @@ func (d *daemon) status() Status {
 				x.Files = m.can(canFiles)
 				x.State, x.Quantum, x.Handshake = "online", protected(made, m.Key, m.secretAt), handshakeAt(made, m.Key)
 			} else if !v.Until.IsZero() {
-				x.State, x.Waiting = "waiting for its code, until "+v.Until.Format("15:04"), v.Until.Unix()
+				x.waitFor(v.Until)
 			} else if m != nil && !m.seen.IsZero() {
 				x.LastSeen = m.seen.Unix()
 			}
@@ -197,6 +197,13 @@ func (d *daemon) status() Status {
 			n.traffic(&x, id)
 			s.Devices = append(s.Devices, x)
 		}
+		for _, i := range n.invites {
+			if t := time.Unix(i.Until, 0); time.Now().Before(t) { // the hub may be out of reach
+				x := DeviceStatus{Name: i.Name, DNS: i.Name + nameSuffix, Address: MeshIP(i.ID).String(), Access: i.Access, Ends: i.Ends}
+				x.waitFor(t)
+				s.Devices = append(s.Devices, x)
+			}
+		}
 	}
 	if s.Role == "none" {
 		if b, err := os.ReadFile(d.file("node.json")); err == nil { // an app has its own switch
@@ -213,6 +220,10 @@ func (d *daemon) status() Status {
 	}
 	slices.SortFunc(s.Devices, func(a, b DeviceStatus) int { return strings.Compare(a.Name, b.Name) })
 	return s
+}
+
+func (x *DeviceStatus) waitFor(t time.Time) {
+	x.State, x.Waiting = "waiting for its code, until "+t.Format("15:04"), t.Unix()
 }
 
 func hubOr(h *DeviceStatus) []DeviceStatus {

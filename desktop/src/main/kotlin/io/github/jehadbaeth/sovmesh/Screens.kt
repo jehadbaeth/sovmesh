@@ -220,41 +220,46 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             Text(if (s.running) stateText(d) else "Off", style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (s.running && d.waiting == 0L) LatencyCard(d.address, d.hub || s.isHub) { withContext(Dispatchers.IO) { app.service.ping(d.address) } }
-    WakeCard(d) { app.service.wake(d.name) }
-    if (s.running && d.waiting == 0L) FilesCard(
-        app.files.filter { it.peer == d.name }, app.saved.filter { it.peer == d.name }, { chooseFiles().let { if (it.isNotEmpty()) app.send(d, it) } }, s.mayChange && d.files,
-        Local.downloads.name, app::stop, { app.run { forget(it.id) } },
-    )
-    ShortcutsCard(d, if (d.hub) s.services else listOf(), Local::shortcuts, Local::saveShortcuts) { Local.open(it.url(d.address)) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(Modifier.weight(1f)) { Fact("Address", d.address) }
-                OutlinedButton({ Local.copy(d.address) }) { Text("Copy") }
-            }
-            if (d.dns.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(Modifier.weight(1f)) { Fact("Name", d.dns) }
-                if (s.admin && d.waiting == 0L) TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
-                OutlinedButton({ Local.copy(d.dns) }) { Text("Copy") }
-            }
-            if (d.os.isNotEmpty()) Fact("System", d.os)
-            if (d.version.isNotEmpty()) Fact("sovmesh version", d.version)
-            Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
-            if (s.running && d.reachable) EncryptionFact(d, s.key)
-            if (d.waiting == 0L) Choice("Tell me when it goes offline", "After 3 minutes, and when it is back. Only while this app runs.", d.address in app.watched) { app.watch(d.address, it) }
-            if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("May add and remove devices")
-                    Text("With the PIN" + (if (s.pinSet) "." else ", which you have to set in the settings first.") + " Turn it off if you lose the device.", style = MaterialTheme.typography.bodySmall)
+    if (d.waiting > 0) {
+        InviteCard(d, s, s.mayChange) { removing = true }
+        AccessCard(d, s, !s.isHub, s.mayChange) { rules, pin -> app.service.access(d.name, rules, pin) }
+    } else {
+        if (s.running) LatencyCard(d.address, d.hub || s.isHub) { withContext(Dispatchers.IO) { app.service.ping(d.address) } }
+        WakeCard(d) { app.service.wake(d.name) }
+        if (s.running) FilesCard(
+            app.files.filter { it.peer == d.name }, app.saved.filter { it.peer == d.name }, { chooseFiles().let { if (it.isNotEmpty()) app.send(d, it) } }, s.mayChange && d.files,
+            Local.downloads.name, app::stop, { app.run { forget(it.id) } },
+        )
+        ShortcutsCard(d, if (d.hub) s.services else listOf(), Local::shortcuts, Local::saveShortcuts) { Local.open(it.url(d.address)) }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelectionContainer(Modifier.weight(1f)) { Fact("Address", d.address) }
+                    OutlinedButton({ Local.copy(d.address) }) { Text("Copy") }
                 }
-                Switch(d.admin, { on -> app.run { allowManaging(d.name, on) } }, enabled = s.mayChange && app.busy == null)
+                if (d.dns.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelectionContainer(Modifier.weight(1f)) { Fact("Name", d.dns) }
+                    if (s.admin) TextButton({ renaming = true }, enabled = s.mayChange) { Text("Rename") }
+                    OutlinedButton({ Local.copy(d.dns) }) { Text("Copy") }
+                }
+                if (d.os.isNotEmpty()) Fact("System", d.os)
+                if (d.version.isNotEmpty()) Fact("sovmesh version", d.version)
+                Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
+                if (s.running && d.reachable) EncryptionFact(d, s.key)
+                Choice("Tell me when it goes offline", "After 3 minutes, and when it is back. Only while this app runs.", d.address in app.watched) { app.watch(d.address, it) }
+                if (s.isHub) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("May add and remove devices")
+                        Text("With the PIN" + (if (s.pinSet) "." else ", which you have to set in the settings first.") + " Turn it off if you lose the device.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(d.admin, { on -> app.run { allowManaging(d.name, on) } }, enabled = s.mayChange && app.busy == null)
+                }
             }
         }
+        AccessCard(d, s, !s.isHub, s.mayChange) { rules, pin -> app.service.access(d.name, rules, pin) }
+        if (d.hub) OffersCard(s, true, s.mayChange) { what, on, pin -> app.service.share(what, on, pin) }
+        if (s.admin && !d.hub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
     }
-    AccessCard(d, s, !s.isHub, s.mayChange) { rules, pin -> app.service.access(d.name, rules, pin) }
-    if (d.hub) OffersCard(s, true, s.mayChange) { what, on, pin -> app.service.share(what, on, pin) }
-    if (s.admin && !d.hub) TextButton({ removing = true }, enabled = s.mayChange) { Text("Remove this device", color = MaterialTheme.colorScheme.error) }
     if (renaming) RenameDialog(d.name, !s.isHub, { renaming = false }) { name, pin -> app.service.rename(d.name, name, pin) }
     if (removing) RemoveDialog(d, !s.isHub, { removing = false }, gone) { pin -> app.service.remove(d.name, pin) }
 }

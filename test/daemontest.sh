@@ -44,6 +44,10 @@ echo 123456 | mesh hub pin 2>&1 | grep -q 'too easy'; ok $? "a simple PIN is ref
 echo 408216 | mesh hub pin >/dev/null; for _ in {1..50}; do mesh a status -json | grep -q '"admin":true' && break; sleep 0.1; done
 echo 999111 | mesh a add tv 2>&1 | grep -q 'wrong PIN'; ok $? "a wrong PIN is refused"
 pin() { echo 408216 | mesh "$@"; }
+pin a add -only hub:7 -days 1 lost >/dev/null; soon_() { local i; for i in {1..50}; do "$@" && return; sleep 0.1; done; return 1; }
+sees() { mesh $1 status -json | python3 -c 'import json,sys; sys.exit(not [d for d in json.load(sys.stdin)["devices"] if d["name"]=="lost" and d["waiting"] and d["access"]=="hub:7" and d["ends"] and not d.get("key")])'; }; sees_not() { ! mesh $1 status | grep -q lost; }
+soon_ sees a; ok $? "a sees the open invitation and what it allows"; sees_not b; ok $? "b, which may not manage, does not"
+pin a remove lost >/dev/null; soon_ sees_not a && sees_not hub; ok $? "a withdraws it"
 C1=$(pin a add tv | grep -o 'mesh1-.*'); C2=$(pin a add tv | grep -o 'mesh1-.*'); [ ${#C2} -gt 80 ] && [ "$C1" != "$C2" ]; ok $? "allowed: a gets a code, and a new one when it asks again"
 mesh b leave >/dev/null; sleep 1; start b; mesh b join $C1 >/dev/null 2>&1; [ $? != 0 ]; ok $? "the replaced code is refused"
 mesh b join $C2 >/dev/null && until_ a tv direct; ok $? "b joins with the code from a"
