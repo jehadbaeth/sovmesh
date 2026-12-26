@@ -514,6 +514,11 @@ func (d *daemon) leave() error {
 	if d.busy || !d.starting.IsZero() {
 		return errors.New("busy, please try again")
 	}
+	s := d.set
+	s.Use = Use{} // another mesh starts without it
+	if err := d.changeSettings(s); err != nil {
+		return err
+	}
 	for _, f := range []string{"hub.json", "node.json", "key", "external", secretsFile} {
 		if err := os.Remove(d.file(f)); err != nil && !os.IsNotExist(err) {
 			return err
@@ -530,8 +535,8 @@ func (d *daemon) permitted(r *http.Request) bool {
 	return ok && d.mayManage(c)
 }
 
-// serve answers local commands on the socket.
-func (d *daemon) serve(l net.Listener) error {
+// commands is everything that a program on this device may ask.
+func (d *daemon) commands() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		s := d.status()
@@ -624,7 +629,12 @@ func (d *daemon) serve(l net.Listener) error {
 	change("/disallow", manager(false))
 	d.serveFiles(mux)
 	change("/leave", func(*http.Request) (string, error) { return "", d.leave() })
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second,
+	return mux
+}
+
+// serve answers local commands on the socket.
+func (d *daemon) serve(l net.Listener) error {
+	srv := &http.Server{Handler: d.commands(), ReadHeaderTimeout: 5 * time.Second,
 		ConnContext: func(c context.Context, n net.Conn) context.Context {
 			if uid, ok := callerID(n); ok {
 				return context.WithValue(c, callerKey{}, uid)

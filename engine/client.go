@@ -1,17 +1,32 @@
 package engine
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"log"
+	"net/http"
 	"os"
+	"strings"
+	"sync"
 )
 
 // Client is one device inside an app, such as on a phone. There the app starts
 // and stops it, not a service.
-type Client struct{ d *daemon }
+type Client struct {
+	d        *daemon
+	once     sync.Once
+	commands http.Handler
+}
 
 func NewClient(dir string, sys System) *Client {
-	return &Client{&daemon{dir: dir, sys: sys, quit: func() {}}}
+	d := &daemon{dir: dir, sys: sys, quit: func() {}}
+	if err := d.loadSettings(); err != nil {
+		log.Print("settings: ", err)
+	}
+	return &Client{d: d}
 }
 
 func (c *Client) state() (st nodeState, err error) {
@@ -85,6 +100,54 @@ func (c *Client) NetworkChanged() {
 	}
 }
 
-// Manage adds, removes or renames a device, if the hub allows it to this one.
-// The answer to "add" is the code for the new device.
-func (c *Client) Manage(op, text, pin string) (string, error) { return c.d.manage(op, text, pin) }
+// answer keeps what a command answers.
+type answer struct {
+	bytes.Buffer
+	head http.Header
+	code int
+}
+
+func (a *answer) Header() http.Header { return a.head }
+func (a *answer) WriteHeader(code int) {
+	if a.code == 0 {
+		a.code = code
+	}
+}
+
+// Ask is one command, the same as over the socket of the service, see commands.
+func (c *Client) Ask(method, path, body, pin string) (string, error) {
+	c.once.Do(func() { c.commands = c.d.commands() })
+	r, err := http.NewRequest(method, "http://mesh"+path, strings.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	if pin != "" {
+		r.Header.Set(pinHeader, pin)
+	}
+	a := &answer{head: http.Header{}}
+	// The app and its person own this device.
+	c.commands.ServeHTTP(a, r.WithContext(context.WithValue(r.Context(), callerKey{}, caller{root: true})))
+	if a.code != 0 && a.code != http.StatusOK {
+		return "", errors.New(strings.TrimSpace(a.String()))
+	}
+	return a.String(), nil
+}
+
+// SendFile sends an open file and closes it. It goes on after interruptions.
+func (c *Client) SendFile(ctx context.Context, q Sending, f *os.File) error {
+	defer f.Close()
+	return c.SendAll(ctx, q, func(offset int64) (io.ReadCloser, error) {
+		// Not Seek: an attempt that has just failed may still be reading.
+		return io.NopCloser(io.NewSectionReader(f, offset, q.Size-offset)), nil
+	})
+}
+
+// FilePath is where a received file lies until the app has taken it.
+func (c *Client) FilePath(id string) (string, error) {
+	f, _, err := c.d.files().take(id)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return f.Name(), nil
+}

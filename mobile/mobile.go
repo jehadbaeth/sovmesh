@@ -5,9 +5,11 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/netip"
+	"os"
 	"strings"
 
 	"golang.zx2c4.com/wireguard/tun"
@@ -19,8 +21,14 @@ import (
 type Phone interface {
 	// OpenTun opens the VPN interface with this address and returns its file
 	// descriptor, which then belongs to the engine. Negative means failure.
-	// dns is the server for all names, unless Servers is empty.
-	OpenTun(address string, prefix, mtu int, dns string) int
+	// dns is the server for all names, unless Servers is empty. routes are other
+	// networks for it, separated by spaces. If 0.0.0.0/0 is among them, IPv6 has
+	// to be blocked, or it would go past home.
+	OpenTun(address string, prefix, mtu int, dns, routes string) int
+	// Reopen has to stop and start the engine, because the routes have changed.
+	Reopen()
+	// Got tells that a file has arrived.
+	Got()
 	// Protect keeps a socket out of every VPN.
 	Protect(fd int) bool
 	// Addresses returns the phone's own IP addresses, separated by spaces.
@@ -42,15 +50,26 @@ func New(dir string, p Phone) *Mesh {
 		About: func() engine.About {
 			return engine.About{Host: p.Name(), OS: p.System(), Kind: "android", Version: engine.Version}
 		},
-		Tun: func(id byte) (tun.Device, error) {
-			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU, engine.NameServer.String())
+		Open: func(id byte, r engine.Routes) (tun.Device, error) {
+			var routes []string
+			if r.Internet {
+				routes = append(routes, "0.0.0.0/0")
+			}
+			for _, h := range r.Home {
+				routes = append(routes, h.String())
+			}
+			fd := p.OpenTun(engine.MeshIP(id).String(), 24, engine.MTU, engine.NameServer.String(), strings.Join(routes, " "))
 			if fd < 0 {
 				return nil, errors.New("Android did not open the VPN interface")
 			}
 			return engine.TunFromFD(fd)
 		},
+		Reopen: p.Reopen,
+		Got:    p.Got,
 		Prepare: func(fd uintptr) error {
-			p.Protect(int(fd)) // fails while no VPN runs, which is harmless then
+			if !p.Protect(int(fd)) { // harmless while no VPN runs
+				engine.Note("android", "a socket could not be kept out of the VPN")
+			}
 			return nil
 		},
 		DNS: func() (out []netip.AddrPort) {
@@ -98,18 +117,35 @@ func (m *Mesh) Ping(to string) (string, error) {
 	return string(b), err
 }
 
-// Add returns a one-time code for a new device. Like Remove and Rename it works
-// only if the hub allows it to this phone, needs the PIN of the hub, and blocks
-// for up to 12 s.
-func (m *Mesh) Add(name, pin string) (string, error) { return m.c.Manage("add", name, pin) }
-func (m *Mesh) Remove(name, pin string) error {
-	_, err := m.c.Manage("remove", name, pin)
-	return err
+// Ask is one command of the service, such as "POST", "/add", the name and the
+// PIN. Some block for up to 12 s.
+func (m *Mesh) Ask(method, path, body, pin string) (string, error) {
+	return m.c.Ask(method, path, body, pin)
 }
-func (m *Mesh) Rename(old, name, pin string) error {
-	_, err := m.c.Manage("rename", old+" "+name, pin)
-	return err
+
+// FilePath is where a received file lies. The app copies it and then asks
+// DELETE /files/ID.
+func (m *Mesh) FilePath(id string) (string, error) { return m.c.FilePath(id) }
+
+// Transfer is one file on its way out.
+type Transfer struct {
+	run  func() error
+	stop context.CancelFunc
 }
+
+// Send prepares the sending of an open file, whose descriptor then belongs to the
+// engine. It must be a real file, not a pipe.
+func (m *Mesh) Send(to, name string, size, mtime int64, fd int) *Transfer {
+	ctx, stop := context.WithCancel(context.Background())
+	return &Transfer{func() error {
+		defer stop()
+		return m.c.SendFile(ctx, engine.Sending{To: to, Name: name, Size: size, MTime: mtime}, os.NewFile(uintptr(fd), name))
+	}, stop}
+}
+
+// Run blocks until the file has arrived, or until that is hopeless.
+func (t *Transfer) Run() error { return t.run() }
+func (t *Transfer) Stop()      { t.stop() }
 
 // LooksLikeCode helps the app to pick a code out of the clipboard or a QR code.
 func LooksLikeCode(s string) bool { return engine.LooksLikeCode(s) }
