@@ -135,6 +135,7 @@ func (d *daemon) startHub() error {
 		return err
 	}
 	h := newHub(s)
+	h.keepSecrets = d.keepSecrets
 	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
 	h.name, h.manage, h.checkPin, h.pinSet = d.conf.Name, d.manageHere, d.checkPin, d.conf.Pin != nil
 	for _, v := range d.conf.Devices {
@@ -217,6 +218,20 @@ func (d *daemon) startSoon(st nodeState) error {
 		log.Print("setting up the network takes long, going on in the background")
 		return nil
 	}
+}
+
+// keepSecrets runs while the hub is locked.
+func (d *daemon) keepSecrets(id byte, s secretStore) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := d.conf
+	c.Devices = slices.Clone(c.Devices)
+	i := slices.IndexFunc(c.Devices, func(o Device) bool { return o.ID == id })
+	if i < 0 {
+		return errors.New("this device was removed")
+	}
+	c.Devices[i].Secrets = s
+	return d.save(c)
 }
 
 // deviceJoined runs while the hub is locked, so it only touches the file.
@@ -457,6 +472,7 @@ func (d *daemon) pair(text string) (st nodeState, err error) {
 	s.stop()
 	st = nodeState{ID: c.id, HubKey: hubKey, HubAddrs: c.addrs}
 	d.mu.Lock()
+	_ = os.Remove(d.file(secretsFile)) // of an earlier mesh
 	err = errors.Join(d.saveKey(own), writeFile(d.file("node.json"), st))
 	d.mu.Unlock()
 	time.Sleep(joinPause) // the hub changes to the new key
@@ -469,7 +485,7 @@ func (d *daemon) leave() error {
 	if d.busy || !d.starting.IsZero() {
 		return errors.New("busy, please try again")
 	}
-	for _, f := range []string{"hub.json", "node.json", "key", "external"} {
+	for _, f := range []string{"hub.json", "node.json", "key", "external", secretsFile} {
 		if err := os.Remove(d.file(f)); err != nil && !os.IsNotExist(err) {
 			return err
 		}

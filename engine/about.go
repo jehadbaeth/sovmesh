@@ -70,7 +70,8 @@ type DeviceStatus struct {
 	RTTms    int64  `json:"rtt_ms,omitempty"`    // of the direct path
 	Sent     uint64 `json:"sent"`                // bytes of apps since the start
 	Received uint64 `json:"received"`
-	Admin    bool   `json:"admin,omitempty"` // may manage the mesh, only known on the hub
+	Admin    bool   `json:"admin,omitempty"`   // may manage the mesh, only known on the hub
+	Quantum  bool   `json:"quantum,omitempty"` // the way there is safe from quantum computers too
 	About
 }
 
@@ -118,10 +119,11 @@ func (d *daemon) status() Status {
 		s.PinSet, s.Stun = c.Pin != nil, cmp.Or(c.Stun, DefaultStun)
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		made := h.st.handshakes()
 		for _, v := range c.Devices {
 			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
-				x.State = "online"
+				x.State, x.Quantum = "online", protected(made, m.Key, m.secretAt)
 			} else if !v.Until.IsZero() {
 				x.State, x.Waiting = "waiting for its code, until "+v.Until.Format("15:04"), v.Until.Unix()
 			} else if m != nil && !m.seen.IsZero() {
@@ -137,17 +139,19 @@ func (d *daemon) status() Status {
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin = n.st.Name, n.st.Admin
 		hub := cmp.Or(n.st.HubName, "hub")
+		made := n.handshakes()
+		viaHub := protected(made, n.st.HubKey, n.q.since)
 		s.Hub = &DeviceStatus{Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
-			s.Hub.State = "online"
+			s.Hub.State, s.Hub.Quantum = "online", viaHub
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
 			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, About: p.info.About}
 			if p.direct {
-				x.State, x.RTTms = "direct", p.rtt.Milliseconds()
+				x.State, x.RTTms, x.Quantum = "direct", p.rtt.Milliseconds(), protected(made, p.info.Key, p.secretAt)
 			} else if p.info.Online {
-				x.State = "through the hub"
+				x.State, x.Quantum = "through the hub", viaHub && p.info.Quantum
 			}
 			n.traffic(&x, id)
 			s.Devices = append(s.Devices, x)

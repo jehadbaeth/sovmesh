@@ -24,10 +24,14 @@ type syncRequest struct {
 	Rest   []byte           `json:"rest,omitempty"` // peers this phone needs no direct path to now
 	// A phone in a pocket lets the hub hold the answer until there is news,
 	// compared with the state Tag, or until this time is over.
-	WaitMS int64  `json:"wait_ms,omitempty"`
-	Tag    string `json:"tag,omitempty"`
-	About  About  `json:"about,omitzero"`
+	WaitMS int64    `json:"wait_ms,omitempty"`
+	Tag    string   `json:"tag,omitempty"`
+	About  About    `json:"about,omitzero"`
+	Can    []string `json:"can,omitempty"` // see abilities
 }
+
+// abilities is what this version can do, for others that may be older.
+var abilities = []string{canQuantum}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -39,6 +43,8 @@ type peerInfo struct {
 	Rest     bool             `json:"rest,omitempty"`      // no direct path wanted now
 	LastSeen int64            `json:"last_seen,omitempty"` // Unix seconds, only while offline
 	About    About            `json:"about,omitzero"`
+	Quantum  bool             `json:"quantum,omitempty"` // its connection with the hub is protected
+	Secret   []byte           `json:"secret,omitempty"`  // for the direct path, see quantum.go
 }
 
 type raceOrder struct {
@@ -61,44 +67,53 @@ type syncReply struct {
 	HubName   string           `json:"hub_name,omitempty"`
 	Name      string           `json:"name,omitempty"`  // of the asking device
 	Admin     bool             `json:"admin,omitempty"` // whether it may manage the mesh
+	Can       []string         `json:"can,omitempty"`   // the hub
 }
 
 type member struct {
 	peerInfo
-	seen   time.Time
-	direct []byte
-	rest   []byte
-	asked  int // number of the newest question
-	admin  bool
-	known  netip.AddrPort // last public address that was not empty
+	seen      time.Time
+	direct    []byte
+	rest      []byte
+	asked     int // number of the newest question
+	admin     bool
+	abilities []string
+	secrets   secretStore
+	secretAt  time.Time      // when WireGuard got one for the first time
+	known     netip.AddrPort // last public address that was not empty
 }
 
 type pair struct {
-	token    [8]byte
-	nr       int
-	fails    int
-	start    time.Time
-	notUntil time.Time
+	token     [8]byte
+	nr        int
+	fails     int
+	start     time.Time
+	notUntil  time.Time
+	secret    secret
+	secretAt  time.Time
+	sealed    [2][]byte // for the lower and the higher number
+	sealedFor [2]secret
 }
 
 // hub knows every device's addresses and tells pairs when to start together.
 type hub struct {
-	mu        sync.Mutex
-	members   map[byte]*member
-	pairs     map[[2]byte]*pair
-	st        *station
-	pending   map[byte]*Device       // waiting for their first contact
-	joined    func(d Device) error   // stores a device that has joined
-	about     func(id byte, a About) // stores what a device says about itself
-	me        About
-	name      string                                // of the hub itself
-	manage    func(op, text string) (string, error) // changes the list for an admin
-	checkPin  func(id byte, pin string) error
-	pinSet    bool
-	block     [2]uint16
-	seenAt    func(id byte) string
-	addrs     func() []netip.AddrPort
-	reflector func() netip.AddrPort
+	mu          sync.Mutex
+	members     map[byte]*member
+	pairs       map[[2]byte]*pair
+	st          *station
+	pending     map[byte]*Device       // waiting for their first contact
+	joined      func(d Device) error   // stores a device that has joined
+	about       func(id byte, a About) // stores what a device says about itself
+	me          About
+	name        string // of the hub itself
+	keepSecrets func(id byte, s secretStore) error
+	manage      func(op, text string) (string, error) // changes the list for an admin
+	checkPin    func(id byte, pin string) error
+	pinSet      bool
+	block       [2]uint16
+	seenAt      func(id byte) string
+	addrs       func() []netip.AddrPort
+	reflector   func() netip.AddrPort
 }
 
 const (
@@ -132,25 +147,29 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if fresh {
 		detail("hub", "%s: public %s, addresses %v, seen at %s, moved %v", me.Name, q.Public, q.Addrs, h.seenAt(id), moved)
 	}
+	me.abilities = q.Can
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
-	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet}
+	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
+	made := h.st.handshakes()
 	for _, m := range h.members {
 		if m.ID == id {
 			continue
 		}
 		m.Online = now.Sub(m.seen) < onlineFor
 		i := m.peerInfo
+		i.Quantum = protected(made, m.Key, m.secretAt)
 		i.Rest = slices.Contains(m.rest, id) || slices.Contains(q.Rest, m.ID)
 		if !m.Online && !m.seen.IsZero() {
 			i.LastSeen = m.seen.Unix()
 		}
-		r.Peers = append(r.Peers, i)
 		k := [2]byte{min(id, m.ID), max(id, m.ID)}
 		p := h.pairs[k]
 		if p == nil {
 			p = &pair{}
 			h.pairs[k] = p
 		}
+		i.Secret = h.pairSecret(p, me, m, now)
+		r.Peers = append(r.Peers, i)
 		if moved && now.After(p.start) {
 			p.fails, p.start, p.notUntil = 0, time.Time{}, time.Time{} // the old race is worthless
 		} else if fresh {
@@ -232,6 +251,8 @@ func (h *hub) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /join", h.serveJoin)
 	mux.HandleFunc("POST /manage/{op}", h.serveManage)
+	mux.HandleFunc("POST /quantum/offer", h.serveOffer)
+	mux.HandleFunc("POST /quantum/commit", h.serveCommit)
 	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {
 		// WireGuard has checked the source address, so it identifies the device.
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)

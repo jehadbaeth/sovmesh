@@ -17,9 +17,11 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jehadbaeth/sovmesh/udp"
@@ -30,15 +32,16 @@ import (
 
 // station is what hub and node have in common: one WireGuard device.
 type station struct {
-	id    byte
-	key   []byte
-	dev   *device.Device
-	net   *netstack.Net // apps, nil when the system's interface is used
-	ctl   *netstack.Net // our own traffic with the hub
-	bind  *pathBind
-	route *router
-	done  chan struct{}
-	once  sync.Once
+	onInvalid atomic.Pointer[func()] // the hub has answered a handshake wrongly
+	id        byte
+	key       []byte
+	dev       *device.Device
+	net       *netstack.Net // apps, nil when the system's interface is used
+	ctl       *netstack.Net // our own traffic with the hub
+	bind      *pathBind
+	route     *router
+	done      chan struct{}
+	once      sync.Once
 }
 
 func keyHex(b64 string) (string, error) {
@@ -78,7 +81,8 @@ type System struct {
 	// functions know too little, as on a phone.
 	About func() About
 	// restAfter is how long a direct path stays without traffic, 0 for 2 minutes.
-	restAfter time.Duration
+	restAfter   time.Duration
+	secretEvery time.Duration // of quantum.go, 0 for the normal time
 }
 
 // Interface is a System with a network interface that the program creates.
@@ -111,7 +115,11 @@ func newStation(id byte, key []byte, sys System, port int) (*station, error) {
 		prepare = bindIface(sys.Iface)
 	}
 	s.bind = newPathBind(prepare)
-	s.dev = device.NewDevice(s.route, s.bind, wgLogger(id, nil))
+	s.dev = device.NewDevice(s.route, s.bind, wgLogger(id, func() {
+		if f := s.onInvalid.Load(); f != nil {
+			go (*f)() // WireGuard holds locks here
+		}
+	}))
 	if err := s.dev.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\n", hex.EncodeToString(key), port)); err != nil {
 		return nil, err
 	}
@@ -219,20 +227,22 @@ type nodeState struct {
 }
 
 type peerPath struct {
-	info    peerInfo
-	added   bool
-	raceNr  int
-	active  bool // race running, or path in use
-	started time.Time
-	pong    time.Time
-	asked   time.Time // oldest check without an answer
-	pinged  time.Time
-	good    int
-	rtt     time.Duration
-	sent    map[uint64]time.Time
-	direct  bool
-	upAfter time.Duration
-	drops   int
+	info     peerInfo
+	added    bool
+	raceNr   int
+	active   bool // race running, or path in use
+	started  time.Time
+	pong     time.Time
+	asked    time.Time // oldest check without an answer
+	pinged   time.Time
+	good     int
+	rtt      time.Duration
+	sent     map[uint64]time.Time
+	direct   bool
+	upAfter  time.Duration
+	drops    int
+	sealed   []byte    // secret for WireGuard as the hub has sent it
+	secretAt time.Time // when WireGuard got one for the first time
 }
 
 type node struct {
@@ -263,6 +273,10 @@ type node struct {
 	news      chan struct{} // ask the hub now
 	check     chan struct{} // check the direct paths now
 
+	q            quantum
+	secretEvery  time.Duration
+	hubAbilities []string
+
 	probeKey probeKey
 	wayMu    sync.Mutex
 	ways     map[way]*wayStats
@@ -284,7 +298,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 		return nil, err
 	}
 	n := &node{station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
-		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
+		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), secretEvery: cmp.Or(sys.secretEvery, secretEvery), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
 	}
@@ -308,10 +322,16 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	}
 	s.bind.onProbe = n.onProbe
 	s.bind.probeKeys.Store(st.ID, n.probeKey)
+	if file != "" {
+		n.q.file = filepath.Join(filepath.Dir(file), secretsFile)
+	}
+	n.loadSecrets()
+	invalid := n.wrongSecret
+	s.onInvalid.Store(&invalid)
 	// Everything without a direct path goes to the hub.
 	n.bind.set(HubID, &attempt{now: st.HubAddrs})
-	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
-		hk, unknownEndpoint(HubID), netMesh, ctlIP(HubID), n.keepalive())); err != nil {
+	if err := s.dev.IpcSet(fmt.Sprintf("public_key=%s\npreshared_key=%x\nendpoint=%s\nallowed_ip=10.%d.0.0/24\nallowed_ip=%s/32\npersistent_keepalive_interval=%d\n",
+		hk, n.q.using[:], unknownEndpoint(HubID), netMesh, ctlIP(HubID), n.keepalive())); err != nil {
 		return nil, err
 	}
 	if sys.DNS != nil {
@@ -324,6 +344,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 		go s.route.toPhone(d.tun)
 	}
 	go n.hubLoop()
+	go n.quantumLoop()
 	if iface == "" && sys.Addrs == nil {
 		go n.watchNetwork()
 		go n.waysLoop()
@@ -468,7 +489,7 @@ func (n *node) greetHub() {
 }
 
 func (n *node) syncOnce(c *http.Client) error {
-	q := syncRequest{Direct: []byte{}, About: n.about}
+	q := syncRequest{Direct: []byte{}, About: n.about, Can: abilities}
 	select { // this question carries all the news there is
 	case <-n.news:
 	default:
@@ -539,6 +560,7 @@ func (n *node) syncOnce(c *http.Client) error {
 	if n.seenAt != r.SeenAt || n.reflector != r.Reflector {
 		detail("hub", "it sees us at %s, its reflector is %s, answer after %s", r.SeenAt, r.Reflector, time.Since(sent).Round(time.Millisecond))
 	}
+	n.hubAbilities = r.Can
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
@@ -581,6 +603,9 @@ func (n *node) syncOnce(c *http.Client) error {
 			// Known to WireGuard before the first race, or it drops the handshake.
 			p.added = n.dev.IpcSet(fmt.Sprintf("public_key=%s\nendpoint=%s\nallowed_ip=10.%d.0.%d/32\nallowed_ip=10.%d.0.%d/32\n",
 				k, unknownEndpoint(i.ID), netDirSrc, i.ID, netDirDst, i.ID)) == nil
+		}
+		if p.added {
+			n.usePairSecret(p, i)
 		}
 	}
 	for _, o := range r.Races {
