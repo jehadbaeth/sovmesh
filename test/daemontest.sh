@@ -15,7 +15,7 @@ reach() { in_ $1 ping -c 3 -i 0.2 -W 1 $2 >/dev/null; }
 ip link add sw type bridge; ip link set sw up
 for x in hub:1 a:2 b:3; do n=${x%:*}
   ip netns add $n; in_ $n ip link set lo up; ip link add p$n type veth peer name eth0 netns $n
-  ip link set p$n master sw up; in_ $n ip addr add 10.1.0.${x#*:}/24 dev eth0; in_ $n ip link set eth0 up; start $n
+  ip link set p$n master sw up; in_ $n ip link set eth0 address 00:00:5e:00:53:0${x#*:}; in_ $n ip addr add 10.1.0.${x#*:}/24 brd + dev eth0; in_ $n ip link set eth0 up; start $n
 done
 mesh a status | grep -q 'not in a mesh yet'; ok $? "a new computer has no role"
 mesh hub init >/dev/null; ok $? "init"
@@ -80,8 +80,23 @@ in_ a tc qdisc add dev eth0 root tbf rate 40mbit burst 64k latency 50ms
 mesh a send phone big.bin > send2.out 2>&1 & X=$!; sleep 2; stop b; start b; wait $X; ok $? "the receiver restarts in the middle: $(grep going send2.out | tail -1)"
 mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin" && grep -q 'going on' send2.out; ok $? "it goes on where it stopped, and replaces no file"
 in_ a tc qdisc del dev eth0 root
-mesh hub access phone hub:7 >/dev/null; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
+mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done; sleep 1; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
+mkdir page; echo '<html><title>My &amp; Page</title>' > page/index.html; in_ hub python3 -m http.server 3010 -d page >/dev/null 2>&1 & sleep 0.5
+mesh hub services off; mesh hub services on; for _ in {1..80}; do mesh a status | grep -q 'My & Page' && break; sleep 0.1; done
+mesh a status | grep -q 'My & Page *http://10.77.0.1:3010'; ok $? "the hub finds its web page"
+mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status | grep -q 'My & Page' || break; sleep 0.1; done; ! mesh b status | grep -q 'My & Page'; ok $? "and shows it only to those who may open it"
+mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
+mesh a check > check.out; grep -q '^+ Connected to homelab' check.out && grep -q '^+ phone is connected directly' check.out; ok $? "mesh check on a device"
+mesh hub check | grep -q 'devices are here'; ok $? "mesh check on the hub"
+mesh a report > report.out; grep -q 'Newest log' report.out && ! grep -qiE '\bphone\b|homelab|big.bin' report.out; ok $? "the report has no names"
+mesh a wake phone 2>&1 | grep -q 'already on'; ok $? "a device that is on is not woken"
+stop b; cat > hear.py <<'P'
+import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("",9)); s.settimeout(25); d=s.recv(200); print(len(d), d[:6].hex(), d[6:12].hex(":"))
+P
+ip netns exec b python3 hear.py > heard & X=$!
+for _ in {1..150}; do mesh a status -json | grep -q '"wakes":true' && break; sleep 0.1; done; mesh a wake phone >/dev/null; ok $? "a device wakes another one through the hub"
+wait $X; grep -q "102 ffffffffffff $(in_ b cat /sys/class/net/eth0/address)" heard; ok $? "the signal arrives: $(cut -c1-16 heard)"; start b; until_ a phone direct; until_ b laptop direct
 stop hub; reach a $(mesh b status -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])'); ok $? "hub stopped, direct path goes on"
 start hub; stop a; start a; until_ a phone direct; ok $? "hub and a restarted, all by itself direct again"
 [ -z "$(find hub a b -type f ! -perm 600)" ]; ok $? "keys and settings are private"

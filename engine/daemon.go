@@ -46,14 +46,15 @@ type daemon struct {
 }
 
 type hubConfig struct {
-	Name      string   `json:"name,omitempty"` // of the hub itself
-	Port      int      `json:"port"`
-	BlockFrom int      `json:"block_from,omitempty"`
-	BlockTo   int      `json:"block_to,omitempty"`
-	LastID    byte     `json:"last_id"`        // numbers are not given out again soon
-	Stun      string   `json:"stun,omitempty"` // empty: the default server
-	Pin       *pinHash `json:"pin,omitempty"`
-	Devices   []Device `json:"devices"`
+	Name         string   `json:"name,omitempty"` // of the hub itself
+	Port         int      `json:"port"`
+	BlockFrom    int      `json:"block_from,omitempty"`
+	BlockTo      int      `json:"block_to,omitempty"`
+	LastID       byte     `json:"last_id"`        // numbers are not given out again soon
+	Stun         string   `json:"stun,omitempty"` // empty: the default server
+	HideServices bool     `json:"hide_services,omitempty"`
+	Pin          *pinHash `json:"pin,omitempty"`
+	Devices      []Device `json:"devices"`
 }
 
 func (d *daemon) file(name string) string { return filepath.Join(d.dir, name) }
@@ -136,7 +137,7 @@ func (d *daemon) startHub() error {
 		return err
 	}
 	h := newHub(s)
-	h.keepSecrets = d.keepSecrets
+	h.keepSecrets, h.keepCards = d.keepSecrets, d.keepCards
 	h.joined, h.about, h.me = d.deviceJoined, d.deviceAbout, d.about()
 	h.name, h.manage, h.checkPin, h.pinSet = d.conf.Name, d.manageHere, d.checkPin, d.conf.Pin != nil
 	for _, v := range d.conf.Devices {
@@ -155,6 +156,9 @@ func (d *daemon) startHub() error {
 	d.hub = h
 	go d.serveOwn(s, func(id byte) string { h.mu.Lock(); defer h.mu.Unlock(); return h.nameOf(id) })
 	go d.expire()
+	if d.sys.Tun != nil { // otherwise nobody else can reach a page here
+		go h.servicesLoop(func() bool { d.mu.Lock(); defer d.mu.Unlock(); return !d.conf.HideServices })
+	}
 	return nil
 }
 
@@ -235,6 +239,18 @@ func (d *daemon) keepSecrets(id byte, s secretStore) error {
 	}
 	c.Devices[i].Secrets = s
 	return d.save(c)
+}
+
+// keepCards runs while the hub is locked.
+func (d *daemon) keepCards(id byte, cards []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := d.conf
+	c.Devices = slices.Clone(c.Devices)
+	if i := slices.IndexFunc(c.Devices, func(o Device) bool { return o.ID == id }); i >= 0 {
+		c.Devices[i].Cards = cards
+		_ = d.save(c)
+	}
 }
 
 // deviceJoined runs while the hub is locked, so it only touches the file.
@@ -564,6 +580,22 @@ func (d *daemon) serve(l net.Listener) error {
 	for _, op := range []string{"add", "remove", "rename", "access"} {
 		change("/"+op, func(r *http.Request) (string, error) { return d.manage(op, text(r), r.Header.Get(pinHeader)) })
 	}
+	mux.HandleFunc("GET /check", func(w http.ResponseWriter, r *http.Request) {
+		if !d.permitted(r) {
+			http.Error(w, needsRoot, http.StatusForbidden)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(d.check())
+	})
+	mux.HandleFunc("GET /report", func(w http.ResponseWriter, r *http.Request) {
+		if !d.permitted(r) {
+			http.Error(w, needsRoot, http.StatusForbidden)
+			return
+		}
+		fmt.Fprint(w, d.report())
+	})
+	change("/wake", func(r *http.Request) (string, error) { return "", d.wake(text(r)) })
+	change("/services", func(r *http.Request) (string, error) { return "", d.setServices(text(r)) })
 	change("/stun", func(r *http.Request) (string, error) { return "", d.setStun(text(r)) })
 	change("/pin", func(r *http.Request) (string, error) { return "", d.setPin(text(r)) })
 	change("/admin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), true) })

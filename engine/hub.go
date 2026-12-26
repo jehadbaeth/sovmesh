@@ -28,11 +28,12 @@ type syncRequest struct {
 	WaitMS int64    `json:"wait_ms,omitempty"`
 	Tag    string   `json:"tag,omitempty"`
 	About  About    `json:"about,omitzero"`
-	Can    []string `json:"can,omitempty"` // see abilities
+	Can    []string `json:"can,omitempty"`   // see abilities
+	Cards  []string `json:"cards,omitempty"` // hardware addresses, to wake this device
 }
 
 // abilities is what this version can do, for others that may be older.
-var abilities = []string{canQuantum, canRules, canFiles}
+var abilities = []string{canQuantum, canRules, canFiles, canWake}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -48,6 +49,7 @@ type peerInfo struct {
 	Access   string           `json:"access,omitempty"` // its rules, only for admins
 	Ends     int64            `json:"ends,omitempty"`   // and until when, Unix seconds
 	Can      []string         `json:"can,omitempty"`
+	Wakes    bool             `json:"wakes,omitempty"`   // the hub can wake it
 	Quantum  bool             `json:"quantum,omitempty"` // its connection with the hub is protected
 	Secret   []byte           `json:"secret,omitempty"`  // for the direct path, see quantum.go
 }
@@ -70,11 +72,12 @@ type syncReply struct {
 	HeldMS    int64            `json:"held_ms"`
 	Hub       About            `json:"hub"`
 	HubName   string           `json:"hub_name,omitempty"`
-	Name      string           `json:"name,omitempty"`    // of the asking device
-	Admin     bool             `json:"admin,omitempty"`   // whether it may manage the mesh
-	Limited   bool             `json:"limited,omitempty"` // the asking device may not reach everything
-	Ends      int64            `json:"ends,omitempty"`    // and is removed then, Unix seconds
-	Can       []string         `json:"can,omitempty"`     // the hub
+	Name      string           `json:"name,omitempty"`     // of the asking device
+	Admin     bool             `json:"admin,omitempty"`    // whether it may manage the mesh
+	Services  []Service        `json:"services,omitempty"` // web pages on the hub
+	Limited   bool             `json:"limited,omitempty"`  // the asking device may not reach everything
+	Ends      int64            `json:"ends,omitempty"`     // and is removed then, Unix seconds
+	Can       []string         `json:"can,omitempty"`      // the hub
 }
 
 type member struct {
@@ -85,6 +88,7 @@ type member struct {
 	asked     int // number of the newest question
 	admin     bool
 	abilities []string
+	cards     []string
 	limit     *limit
 	ends      time.Time
 	secrets   secretStore
@@ -116,6 +120,9 @@ type hub struct {
 	me          About
 	name        string // of the hub itself
 	keepSecrets func(id byte, s secretStore) error
+	services    []Service
+	look        chan struct{} // for services now
+	keepCards   func(id byte, cards []string)
 	rules       atomic.Pointer[ruleTable]             // nil: no device is limited
 	manage      func(op, text string) (string, error) // changes the list for an admin
 	checkPin    func(id byte, pin string) error
@@ -157,12 +164,17 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	if fresh {
 		detail("hub", "%s: public %s, addresses %v, seen at %s, moved %v", me.Name, q.Public, q.Addrs, h.seenAt(id), moved)
 	}
+	if c := cleanHardware(q.Cards); len(c) > 0 && !slices.Equal(c, me.cards) {
+		me.cards = c
+		h.keepCards(id, c)
+	}
 	if !slices.Equal(me.abilities, q.Can) {
 		me.abilities = q.Can
 		h.spread()
 	}
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
+	r.Services = h.servicesFor(me.limit)
 	if r.Limited = me.limit != nil; !me.ends.IsZero() {
 		r.Ends = me.ends.Unix()
 	}
@@ -177,6 +189,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 		i := m.peerInfo
 		i.Ports, i.Can = m.limit.ports(id), m.abilities
+		i.Wakes = len(m.cards) > 0 && me.limit == nil
 		if me.admin && (m.limit != nil || !m.ends.IsZero()) {
 			i.Access = m.limit.text(h.nameOf)
 			if !m.ends.IsZero() {
@@ -232,7 +245,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	return r, nil
@@ -277,6 +290,7 @@ func (h *hub) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /join", h.serveJoin)
 	mux.HandleFunc("POST /manage/{op}", h.serveManage)
+	mux.HandleFunc("POST /wake", h.serveWake)
 	mux.HandleFunc("POST /quantum/offer", h.serveOffer)
 	mux.HandleFunc("POST /quantum/commit", h.serveCommit)
 	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {

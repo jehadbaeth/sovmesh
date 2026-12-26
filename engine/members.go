@@ -40,6 +40,7 @@ type Device struct {
 
 	Limit   *limit      `json:"limit,omitempty"`  // nil: it may reach everything, see rules.go
 	Ends    time.Time   `json:"ends,omitzero"`    // it is removed then
+	Cards   []string    `json:"cards,omitempty"`  // hardware addresses, see wake.go
 	Secrets secretStore `json:"secrets,omitzero"` // see quantum.go
 
 	joinedKey string // the device has sent its own key, the change is on its way
@@ -49,7 +50,8 @@ var goodName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)
 
 func newHub(s *station) *hub {
 	h := &hub{st: s, members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, pending: map[byte]*Device{},
-		reflector: func() netip.AddrPort { return netip.AddrPort{} }, joined: func(Device) error { return nil }, about: func(byte, About) {}, keepSecrets: func(byte, secretStore) error { return nil }, me: aboutThis().clean()}
+		reflector: func() netip.AddrPort { return netip.AddrPort{} }, joined: func(Device) error { return nil }, about: func(byte, About) {}, keepSecrets: func(byte, secretStore) error { return nil },
+		keepCards: func(byte, []string) {}, look: make(chan struct{}, 1), me: aboutThis().clean()}
 	h.seenAt = func(id byte) string {
 		if m := h.members[id]; m != nil {
 			k, _ := keyHex(m.Key)
@@ -93,7 +95,7 @@ func (h *hub) admit(d Device) error {
 		h.st.bind.probeKeys.Store(d.ID, p)
 	}
 	if d.Until.IsZero() {
-		m := &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}, admin: d.Admin, secrets: d.Secrets, limit: d.Limit, ends: d.Ends}
+		m := &member{peerInfo: peerInfo{ID: d.ID, Name: d.Name, Key: d.Key, About: d.About}, admin: d.Admin, secrets: d.Secrets, limit: d.Limit, ends: d.Ends, cards: d.Cards}
 		if !d.Secrets.Now.none() {
 			if err := h.st.setSecret(d.Key, d.Secrets.Now); err != nil {
 				return err

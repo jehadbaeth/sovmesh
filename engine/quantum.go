@@ -441,7 +441,7 @@ func (n *node) askHub(path string, body []byte) ([]byte, error) {
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err == nil && res.StatusCode != http.StatusOK {
-		err = fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(b)))
+		err = hubSays{res.StatusCode, strings.TrimSpace(string(b))}
 	}
 	return b, err
 }
@@ -474,3 +474,25 @@ func (n *node) usePairSecret(p *peerPath, i peerInfo) {
 }
 
 func (n *node) hubCan(what string) bool { return slices.Contains(n.hubAbilities, what) }
+
+// hubSays is a refusal from the hub, in its own words.
+type hubSays struct {
+	code int
+	text string
+}
+
+func (e hubSays) Error() string { return e.text }
+
+// plain makes an error of askHub fit for a person.
+func plain(err error) error {
+	var h hubSays
+	switch {
+	case err == nil:
+		return nil
+	case !errors.As(err, &h):
+		return errors.New("the computer at home does not answer, please try again")
+	case h.code == http.StatusNotFound:
+		return errors.New("the computer at home needs a newer version of sovmesh for this")
+	}
+	return err
+}

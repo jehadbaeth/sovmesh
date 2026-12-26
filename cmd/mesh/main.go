@@ -33,7 +33,10 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh ping NAME            measure the way to a device, live
   mesh send NAME FILE...    send files to another device
   mesh files, mesh get      what has arrived, and take it out into this folder
-  mesh on, mesh off         switch the connection of this device
+  mesh wake NAME            start a sleeping computer at home
+  mesh check                what is good and bad about this network, and what to do
+  mesh report               a text for somebody who helps you, without names and addresses
+  mesh on, mesh off  switch the connection of this device
   mesh log                  what the service has done, -f goes on, -all gives everything
   sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
   sudo mesh install         set up the background service on this computer
@@ -47,7 +50,8 @@ On the computer that is always on:
   sudo mesh access NAME ... what a device may reach: all, none, or such as media:8096 internet
   sudo mesh admin NAME      let that device do these three things too, -remove takes it back
   sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
-  sudo mesh pin             set the PIN that these devices need for it
+  sudo mesh services on|off tell the devices which web pages are on the hub
+  sudo mesh pin    set the PIN that these devices need for it
 
 On every other device:
   sudo mesh join CODE       join with the code
@@ -279,6 +283,35 @@ func command(name string, args []string) {
 			fmt.Printf("On a phone: open sovmesh and scan this code.\n\n")
 		}
 		fmt.Printf(forSystem("On a computer: run this on %s:\n\n  sudo mesh join %s\n\nThe code works once, for 15 minutes.\n"), n, c)
+	case "wake", "services":
+		n := one(map[string]string{"wake": "a name", "services": "on or off"}[name])
+		_, err := ask(*socket, "POST", "/"+name, n)
+		fail(err)
+		if name == "wake" {
+			fmt.Println("The signal is sent. A computer needs up to a minute to start.")
+		}
+	case "check":
+		raw := f.Bool("json", false, "for programs")
+		_ = f.Parse(args)
+		out, err := ask(*socket, "GET", "/check", "")
+		fail(err)
+		if *raw {
+			fmt.Print(out)
+			break
+		}
+		var all []engine.Finding
+		fail(json.Unmarshal([]byte(out), &all))
+		for _, x := range all {
+			fmt.Println(strings.TrimRight(map[string]string{"good": "+ ", "info": "  ", "bad": "! "}[x.Level]+x.Title+". "+x.Text, " "))
+			if x.Fix != "" {
+				fmt.Println("    What to do: " + x.Fix)
+			}
+		}
+	case "report":
+		_ = f.Parse(args)
+		out, err := ask(*socket, "GET", "/report", "")
+		fail(err)
+		fmt.Print(out)
 	case "send":
 		_ = f.Parse(args)
 		if f.NArg() < 2 {
@@ -328,7 +361,7 @@ func command(name string, args []string) {
 		}
 		_, err := change(*socket, "/access", rules(f.Arg(0), words, *days))
 		fail(err)
-		fmt.Println("Saved. It counts at once.")
+		fmt.Println("Saved. It counts from now on, on all devices within about a second.")
 	case "stun":
 		_ = f.Parse(args)
 		if f.NArg() == 0 {
@@ -506,6 +539,13 @@ func printStatus(w io.Writer, s engine.Status) {
 			state = "connected to the hub"
 		}
 		fmt.Fprintf(w, "This device is %s, %s\n", s.Address, state)
+	}
+	for _, p := range s.Services {
+		scheme := "http"
+		if p.TLS {
+			scheme = "https"
+		}
+		defer fmt.Fprintf(w, "  %-28s %s://%s:%d\n", p.Name, scheme, engine.MeshIP(engine.HubID), p.Port)
 	}
 	all := s.Devices
 	if s.Hub != nil {

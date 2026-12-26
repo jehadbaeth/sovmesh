@@ -73,6 +73,7 @@ type DeviceStatus struct {
 	Admin    bool   `json:"admin,omitempty"`   // may manage the mesh, only known on the hub
 	Access   string `json:"access,omitempty"`  // what it may reach if that is not all, only for those who manage
 	Ends     int64  `json:"ends,omitempty"`    // it is removed then, Unix seconds
+	Wakes    bool   `json:"wakes,omitempty"`   // is off and can be woken
 	Files    bool   `json:"files,omitempty"`   // can receive files
 	Quantum  bool   `json:"quantum,omitempty"` // the way there is safe from quantum computers too
 	About
@@ -93,6 +94,8 @@ type Status struct {
 	Limited   bool           `json:"limited,omitempty"`    // this device may not reach everything
 	Ends      int64          `json:"ends,omitempty"`       // and is removed then, Unix seconds
 	Can       []string       `json:"can,omitempty"`        // what the hub can do
+	Services  []Service      `json:"services,omitempty"`   // web pages on the hub
+	Newer     string         `json:"newer,omitempty"`      // a version that another device has already
 	FilesNr   uint64         `json:"files_nr"`             // changes with every change of the list of files
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
 	Stun      string         `json:"stun,omitempty"`       // on the hub: the server that tells its IPv4 address, or none
@@ -126,6 +129,7 @@ func (d *daemon) status() Status {
 		s.PinSet, s.Stun = c.Pin != nil, cmp.Or(c.Stun, DefaultStun)
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		s.Services = h.services
 		made := h.st.handshakes()
 		for _, v := range c.Devices {
 			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
@@ -137,6 +141,7 @@ func (d *daemon) status() Status {
 			} else if m != nil && !m.seen.IsZero() {
 				x.LastSeen = m.seen.Unix()
 			}
+			x.Wakes = x.State == "offline" && len(v.Cards) > 0
 			if x.Access = v.Limit.text(h.nameOf); v.Limit == nil && v.Ends.IsZero() {
 				x.Access = ""
 			}
@@ -152,6 +157,7 @@ func (d *daemon) status() Status {
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin = n.st.Name, n.st.Admin
+		s.Services = n.services
 		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")
 		made := n.handshakes()
@@ -162,7 +168,7 @@ func (d *daemon) status() Status {
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
-			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Files: p.info.Online && slices.Contains(p.info.Can, canFiles), Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
+			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Wakes: p.info.Wakes && !p.info.Online, Files: p.info.Online && slices.Contains(p.info.Can, canFiles), Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
 			if p.direct {
 				x.State, x.RTTms, x.Quantum = "direct", p.rtt.Milliseconds(), protected(made, p.info.Key, p.secretAt)
 			} else if p.info.Online {
@@ -180,8 +186,20 @@ func (d *daemon) status() Status {
 			}
 		}
 	}
+	for _, v := range append(slices.Clone(s.Devices), hubOr(s.Hub)...) {
+		if newer(v.Version, cmp.Or(s.Newer, Version)) {
+			s.Newer = v.Version
+		}
+	}
 	slices.SortFunc(s.Devices, func(a, b DeviceStatus) int { return strings.Compare(a.Name, b.Name) })
 	return s
+}
+
+func hubOr(h *DeviceStatus) []DeviceStatus {
+	if h == nil {
+		return nil
+	}
+	return []DeviceStatus{*h}
 }
 
 // Pong is the result of one Ping.

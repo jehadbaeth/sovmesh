@@ -286,6 +286,7 @@ type node struct {
 	q            quantum
 	secretEvery  time.Duration
 	hubAbilities []string
+	services     []Service
 	limited      bool // we may not reach everything
 	ends         int64
 
@@ -503,6 +504,9 @@ func (n *node) greetHub() {
 
 func (n *node) syncOnce(c *http.Client) error {
 	q := syncRequest{Direct: []byte{}, About: n.about, Can: abilities}
+	if !n.saver {
+		q.Cards = hardware()
+	}
 	select { // this question carries all the news there is
 	case <-n.news:
 	default:
@@ -573,7 +577,7 @@ func (n *node) syncOnce(c *http.Client) error {
 	if n.seenAt != r.SeenAt || n.reflector != r.Reflector {
 		detail("hub", "it sees us at %s, its reflector is %s, answer after %s", r.SeenAt, r.Reflector, time.Since(sent).Round(time.Millisecond))
 	}
-	n.hubAbilities, n.limited, n.ends = r.Can, r.Limited, r.Ends
+	n.hubAbilities, n.limited, n.ends, n.services = r.Can, r.Limited, r.Ends, r.Services
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
