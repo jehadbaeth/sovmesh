@@ -29,7 +29,7 @@ import (
 
 const usage = `mesh connects your own devices, without anybody else's server.
 
-  mesh status               show this computer and the other devices
+  mesh status               show this computer and the other devices, -crypto for the encryption
   mesh ping NAME            measure the way to a device, live
   mesh send NAME FILE...    send files to another device
   mesh files, mesh get      what has arrived, and take it out into this folder
@@ -193,6 +193,7 @@ func command(name string, args []string) {
 		fail(service(func() error { return engine.RunDaemon(*dir, *socket, *tunName, *names) }))
 	case "status":
 		raw := f.Bool("json", false, "for programs")
+		crypto := f.Bool("crypto", false, "how each connection is encrypted, and the public keys")
 		_ = f.Parse(args)
 		out, err := ask(*socket, "GET", "/status", "")
 		fail(err)
@@ -202,6 +203,10 @@ func command(name string, args []string) {
 		}
 		var s engine.Status
 		fail(json.Unmarshal([]byte(out), &s))
+		if *crypto {
+			printCrypto(os.Stdout, s)
+			break
+		}
 		printStatus(os.Stdout, s)
 	case "ping":
 		count := f.Int("c", 0, "stop after this many, 0: go on until Ctrl+C")
@@ -529,6 +534,40 @@ func newLines(old, now string) string {
 		return strings.TrimLeft(now[i+len(last):], "\n")
 	}
 	return now
+}
+
+// printCrypto is for people who want to know exactly. The values are those of
+// WireGuard and of engine/quantum.go.
+func printCrypto(w io.Writer, s engine.Status) {
+	if s.Role == "none" {
+		printStatus(w, s)
+		return
+	}
+	fmt.Fprint(w, `protocol       WireGuard, Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s
+data           ChaCha20-Poly1305, 256 bit keys
+key exchange   X25519, new keys about every 2 minutes while there is traffic
+hash           BLAKE2s, HKDF
+pq             ML-KEM-768 (FIPS 203), as preshared key, renewed about every hour
+
+`)
+	fmt.Fprintf(w, "this device    %s\n", s.Key)
+	all := s.Devices
+	if s.Hub != nil {
+		all = append([]engine.DeviceStatus{*s.Hub}, all...)
+	}
+	for _, d := range all {
+		if d.Handshake == 0 {
+			continue // not connected
+		}
+		pq, way := "without pq", d.State
+		if d.Quantum {
+			pq = "with pq"
+		}
+		if d.State == "through the hub" {
+			way += ", which can read it"
+		}
+		fmt.Fprintf(w, "%-14s %s\n               %s, %s, handshake %d s ago\n", d.Name, d.Key, pq, way, max(0, time.Now().Unix()-d.Handshake))
+	}
 }
 
 func printStatus(w io.Writer, s engine.Status) {

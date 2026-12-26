@@ -168,6 +168,15 @@ func protected(all map[string]time.Time, key string, since time.Time) bool {
 	return err == nil && !since.IsZero() && all[k].After(since)
 }
 
+// handshakeAt gives the time of the last handshake with a peer in Unix seconds.
+func handshakeAt(all map[string]time.Time, key string) int64 {
+	k, err := keyHex(key)
+	if t := all[k]; err == nil && !t.IsZero() {
+		return t.Unix()
+	}
+	return 0
+}
+
 // --- the hub
 
 // serveOffer is the first step for one device.

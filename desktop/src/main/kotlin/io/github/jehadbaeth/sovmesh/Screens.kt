@@ -241,7 +241,7 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             if (d.os.isNotEmpty()) Fact("System", d.os)
             if (d.version.isNotEmpty()) Fact("sovmesh version", d.version)
             Fact("Traffic since the start", "${size(d.received)} received, ${size(d.sent)} sent")
-            if (s.running && d.reachable) Fact("Encryption", if (d.quantum) QUANTUM else NO_QUANTUM)
+            if (s.running && d.reachable) EncryptionFact(d, s.key)
             if (d.waiting == 0L) Choice("Tell me when it goes offline", "After 3 minutes, and when it is back. Only while this app runs.", d.address in app.watched) { app.watch(d.address, it) }
             if (s.isHub && d.waiting == 0L) Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -93,7 +93,7 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
                 if (d.os.isNotEmpty()) Fact(stringResource(R.string.system), d.os)
                 if (d.version.isNotEmpty()) Fact(stringResource(R.string.version), d.version)
                 Fact(stringResource(R.string.traffic), stringResource(R.string.traffic_text, size(d.received), size(d.sent)))
-                if (running && d.reachable) Fact(stringResource(R.string.encryption), if (d.quantum) QUANTUM else NO_QUANTUM)
+                if (running && d.reachable) EncryptionFact(d, s.key)
                 Choice(stringResource(R.string.tell), stringResource(R.string.tell_text), told) { told = it; MeshService.watch(context, d.address, it) }
             }
         }

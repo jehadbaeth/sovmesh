@@ -76,6 +76,9 @@ type DeviceStatus struct {
 	Wakes    bool   `json:"wakes,omitempty"`   // is off and can be woken
 	Files    bool   `json:"files,omitempty"`   // can receive files
 	Quantum  bool   `json:"quantum,omitempty"` // the way there is safe from quantum computers too
+	// Of the session in use, which is the one with the hub if the way goes through it. Unix seconds.
+	Handshake int64  `json:"handshake,omitempty"`
+	Key       string `json:"key,omitempty"` // public key of the device
 	About
 }
 
@@ -91,6 +94,7 @@ type Status struct {
 	HubOK     bool           `json:"hub_ok"`
 	Me        About          `json:"me"`
 	Name      string         `json:"name,omitempty"` // of this device in the mesh
+	Key       string         `json:"key,omitempty"`  // its public key
 	Hub       *DeviceStatus  `json:"hub,omitempty"`  // on a device
 	Devices   []DeviceStatus `json:"devices"`
 	Starting  bool           `json:"starting,omitempty"`   // the network is being set up
@@ -138,14 +142,17 @@ func (d *daemon) status() Status {
 		s.PinSet, s.Stun = c.Pin != nil, cmp.Or(c.Stun, DefaultStun)
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if h.st != nil {
+			s.Key = publicKey(h.st.key)
+		}
 		s.Services = h.services
 		s.Offers = Offers{c.ShareInternet, c.ShareHome}
 		made := h.st.handshakes()
 		for _, v := range c.Devices {
-			x := DeviceStatus{Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
+			x := DeviceStatus{Key: v.Key, Name: v.Name, DNS: v.Name + nameSuffix, Address: MeshIP(v.ID).String(), State: "offline", About: v.About, Admin: v.Admin}
 			if m := h.members[v.ID]; m != nil && time.Since(m.seen) < onlineFor {
 				x.Files = m.can(canFiles)
-				x.State, x.Quantum = "online", protected(made, m.Key, m.secretAt)
+				x.State, x.Quantum, x.Handshake = "online", protected(made, m.Key, m.secretAt), handshakeAt(made, m.Key)
 			} else if !v.Until.IsZero() {
 				x.State, x.Waiting = "waiting for its code, until "+v.Until.Format("15:04"), v.Until.Unix()
 			} else if m != nil && !m.seen.IsZero() {
@@ -166,24 +173,26 @@ func (d *daemon) status() Status {
 		n.mu.Lock()
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
-		s.Name, s.Admin = n.st.Name, n.st.Admin
+		s.Name, s.Admin, s.Key = n.st.Name, n.st.Admin, publicKey(n.key)
 		s.Services, s.Use, s.UseError = n.services, n.use, n.routeProblem
 		s.Offers = Offers{n.st.Share.Internet, len(n.st.Share.Home) > 0}
 		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")
 		made := n.handshakes()
 		viaHub := protected(made, n.st.HubKey, n.q.since)
-		s.Hub = &DeviceStatus{Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
+		s.Hub = &DeviceStatus{Key: n.st.HubKey, Name: hub, DNS: hub + nameSuffix, Hub: true, Address: MeshIP(HubID).String(), State: "offline", About: n.st.HubAbout}
 		if s.HubOK {
-			s.Hub.State, s.Hub.Quantum, s.Hub.Files = "online", viaHub, n.hubCan(canFiles)
+			s.Hub.State, s.Hub.Quantum, s.Hub.Files, s.Hub.Handshake = "online", viaHub, n.hubCan(canFiles), handshakeAt(made, n.st.HubKey)
 		}
 		n.traffic(s.Hub, HubID)
 		for id, p := range n.peers {
-			x := DeviceStatus{Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Wakes: p.info.Wakes && !p.info.Online, Files: p.info.Online && slices.Contains(p.info.Can, canFiles), Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
+			x := DeviceStatus{Key: p.info.Key, Name: p.info.Name, DNS: p.info.Name + nameSuffix, Address: MeshIP(id).String(), State: "offline", LastSeen: p.info.LastSeen, Wakes: p.info.Wakes && !p.info.Online, Files: p.info.Online && slices.Contains(p.info.Can, canFiles), Access: p.info.Access, Ends: p.info.Ends, About: p.info.About}
 			if p.direct {
 				x.State, x.RTTms, x.Quantum = "direct", p.rtt.Milliseconds(), protected(made, p.info.Key, p.secretAt)
+				x.Handshake = handshakeAt(made, p.info.Key)
 			} else if p.info.Online {
 				x.State, x.Quantum = "through the hub", viaHub && p.info.Quantum
+				x.Handshake = handshakeAt(made, n.st.HubKey)
 			}
 			n.traffic(&x, id)
 			s.Devices = append(s.Devices, x)

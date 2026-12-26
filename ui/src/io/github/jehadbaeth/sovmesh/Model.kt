@@ -25,6 +25,10 @@ data class Device(
     /** It can receive files now. */
     val files: Boolean = false,
     val quantum: Boolean = false,
+    /** Last handshake of the session in use, Unix seconds. */
+    val handshake: Long = 0,
+    /** Its public key. */
+    val key: String = "",
 ) {
     val reachable get() = state == "online" || state == "direct" || state == "through the hub"
 
@@ -56,6 +60,7 @@ data class Status(
     val services: List<Shortcut> = listOf(),
     val newer: String = "",
     val filesNr: Long = 0,
+    val key: String = "",
 ) {
     val running get() = role != "none"
     val isHub get() = role == "hub"
@@ -67,6 +72,7 @@ private fun device(d: JSONObject) = Device(
     d.optString("name"), d.optString("address"), d.optString("state"), d.optBoolean("hub"), d.optString("host"), d.optString("os"),
     d.optString("kind"), d.optString("version"), d.optLong("waiting"), d.optLong("last_seen"), d.optLong("sent"), d.optLong("received"),
     d.optString("dns"), d.optBoolean("admin"), d.optString("access"), d.optLong("ends"), d.optBoolean("wakes"), d.optBoolean("files"), d.optBoolean("quantum"),
+    d.optLong("handshake"), d.optString("key"),
 )
 
 /** The names of those that are true. */
@@ -100,6 +106,7 @@ fun parseStatus(json: String): Status {
         services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls")) } } ?: listOf(),
         newer = j.optString("newer"),
         filesNr = j.optLong("files_nr"),
+        key = j.optString("key"),
     )
 }
 

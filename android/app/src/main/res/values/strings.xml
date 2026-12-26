@@ -70,7 +70,6 @@
     <string name="channel_gone">Devices going offline</string>
     <string name="gone">It is not reachable any more.</string>
     <string name="back">It is back.</string>
-    <string name="encryption">Encryption</string>
     <string name="tell">Tell me when it goes offline</string>
     <string name="tell_text">After 3 minutes, and when it is back. While the phone sleeps it can take longer.</string>
     <string name="finger_use">Confirm with your fingerprint</string>

@@ -123,6 +123,10 @@ func TestSecretSurvivesRestart(t *testing.T) {
 		t.Fatal("the device has lost the secret")
 	}
 	waitFor(t, "a protected session right away", 12*time.Second, func() bool { return dd2.status().Hub.Quantum })
+	st := dd2.status()
+	if age := time.Now().Unix() - st.Hub.Handshake; age < 0 || age > 60 || st.Hub.Key != dd2.node.st.HubKey || st.Key != publicKey(dd2.node.key) || st.Key == st.Hub.Key {
+		t.Fatalf("handshake %d s ago, keys %q and %q", age, st.Key, st.Hub.Key)
+	}
 	waitFor(t, "a fresh secret after the restart", 20*time.Second, func() bool { return safe(dd2.node, hd2.hub) && dd2.node.secretNow() != first })
 }
 

@@ -69,6 +69,19 @@ WireGuard's own key exchange could be broken by a large quantum computer, if one
 
 If one side does not know the newest secret, for example after a crash, both try the one before. A device that has never had a secret, because its version is old, still connects as before, and the app shows the difference.
 
+### The exact methods
+
+| | |
+| --- | --- |
+| Protocol | WireGuard, `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` |
+| Data | ChaCha20-Poly1305, 256 bit keys |
+| Key exchange | X25519, new keys about every 2 minutes while there is traffic |
+| Hash and key derivation | BLAKE2s with HKDF |
+| Against quantum computers | ML-KEM-768 (FIPS 203), HKDF-SHA-256, a 256 bit secret as preshared key, renewed about every hour |
+| Secret for a direct connection | 256 random bits from the hub, sealed for each device with AES-256-GCM |
+
+The app shows them for each device under "Encryption", with the time of the last handshake and the public keys. On the command line it is `mesh status -crypto`.
+
 ## Limits for a device
 
 The hub keeps the rules. The device that receives a packet enforces them, because direct packets never pass the hub. It remembers who has started a connection, so answers get through. A device that is too old for this gets no direct connection to a limited one, and the hub does it instead.

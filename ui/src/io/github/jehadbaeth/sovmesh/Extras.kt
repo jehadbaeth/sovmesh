@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -315,7 +316,48 @@ fun NewerCard(newer: String, text: String, open: (() -> Unit)?) {
     }
 }
 
-const val QUANTUM = "Also safe from future quantum computers"
+const val QUANTUM = "Also safe from future quantum computers (ML-KEM-768)"
 const val NO_QUANTUM = "Strong, but not safe from future quantum computers yet. It becomes so when both devices and home have the newest version."
+
+/** What the encryption consists of, as label and value. The values are those of WireGuard and of engine/quantum.go. */
+fun encryption(d: Device, ownKey: String, now: Long = System.currentTimeMillis() / 1000): List<Pair<String, String>> {
+    val relayed = d.state == "through the hub"
+    val age = (now - d.handshake).coerceAtLeast(0)
+    return listOfNotNull(
+        "Protocol" to "WireGuard, Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s",
+        "Your data" to "ChaCha20-Poly1305 with 256 bit keys. It hides the content and notices any change.",
+        "Key exchange" to "X25519 (Curve25519). New keys about every 2 minutes while there is traffic.",
+        "Hash and key derivation" to "BLAKE2s with HKDF",
+        "Against quantum computers" to when {
+            !d.quantum -> "Not active for this connection"
+            d.state == "direct" -> "A random 256 bit secret in every handshake, as WireGuard's preshared key. Home makes a new one about every hour and sends it to both devices, sealed with AES-256-GCM under a key from ML-KEM-768 (FIPS 203)."
+            else -> "A 256 bit secret in every handshake, as WireGuard's preshared key. It comes from ML-KEM-768 (FIPS 203) with HKDF-SHA-256 and is renewed about every hour."
+        },
+        "Who can read it" to if (relayed) "The two devices, and your meeting point at home. The traffic is decrypted there and encrypted again for the other device."
+        else "Only the two devices",
+        if (d.handshake > 0) (if (relayed) "Last handshake, with home" else "Last handshake") to (if (age == 1L) "1 second ago" else if (age < 120) "$age seconds ago" else ago(d.handshake)) else null,
+        if (d.key.isNotEmpty()) "Public key of ${d.title}" to d.key else null,
+        if (ownKey.isNotEmpty()) "Public key of this device" to ownKey else null,
+    )
+}
+
+/** One line for everybody, and the details for those who want them. */
+@Composable
+fun EncryptionFact(d: Device, ownKey: String) {
+    var open by rememberSaveable(d.address) { mutableStateOf(false) }
+    Column {
+        Fact("Encryption", "WireGuard with ChaCha20-Poly1305, 256 bit")
+        Text(if (d.quantum) QUANTUM else NO_QUANTUM, style = MaterialTheme.typography.bodySmall)
+        TextButton({ open = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) "Hide details" else "Show details") }
+        if (open) SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((label, value) in encryption(d, ownKey)) Column {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(value, style = MaterialTheme.typography.bodyMedium, fontFamily = if (label.startsWith("Public key")) FontFamily.Monospace else null)
+                }
+            }
+        }
+    }
+}
 
 const val RELEASES = "https://github.com/jehadbaeth/sovmesh/releases"
