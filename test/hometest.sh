@@ -85,9 +85,9 @@ mesh pc use internet off; mesh pc use home off; soon sh -c "ip netns exec pc cur
 [ -z "$(in_ pc ip rule | grep 527)$(in_ pc ip -6 rule | grep 527)" ]; ok $? "no rule is left"
 # the pc comes home: the same network, so nothing takes the way round
 mesh pc use home on; soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"
-ip link set ppc nomaster; ip link set ppc master br-home; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.5.2/24 dev eth0; in_ pc ip route add default via 192.168.5.1
+ip link set ppc nomaster; ip link set ppc master br-home; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.5.2/24 dev eth0; in_ pc ip route add default via 192.168.5.1 dev eth0
 soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.2"; ok $? "at home the printer sees the pc itself"
-ip link set ppc nomaster; ip link set ppc master br-hotel; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.7.2/24 dev eth0; in_ pc ip route add default via 192.168.7.1
+ip link set ppc nomaster; ip link set ppc master br-hotel; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.7.2/24 dev eth0; in_ pc ip route add default via 192.168.7.1 dev eth0
 soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"; ok $? "and away from home it is reached through the hub again"
 [ $fail = 0 ] && echo "all fine" || { tail -15 pc.log; echo; tail -5 hub.log; }
 exit $fail
