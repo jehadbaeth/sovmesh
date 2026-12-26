@@ -59,6 +59,9 @@ func builtInStack(ip netip.Addr) (tun.Device, *netstack.Net, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if t, err = newStackTun(t, n); err != nil {
+		return nil, nil, err
+	}
 	return t, n, noRACK(n)
 }
 

@@ -83,6 +83,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - When testing with a phone hotspot, compare the external address first. The phone may share its home Wi-Fi instead of mobile data.
 - A gVisor connection needs RACK turned off (`netstack.go`), or it crawls after a burst of losses.
 
+- The device of wireguard-go for the built-in stack closes a channel that may still be written to, which ends the program. `stackTun` in `netstack.go` replaces it.
 - The built-in stack holds a lock while it waits for us to take a packet. Whoever reads from it must go on until it is closed, or closing hangs.
 - On Android a VPN with a DNS server gets all questions of the phone, not only ours.
 - Java's own tray icon gets no clicks on KDE. `Tray.kt` talks to the desktop over D-Bus, which also keeps the app from running twice. Test it on a private bus (`test.sh` does), or it reaches the app of the person at the computer.
