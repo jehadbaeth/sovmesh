@@ -9,7 +9,7 @@ import (
 )
 
 func TestCode(t *testing.T) {
-	c := code{id: 7, addrs: []netip.AddrPort{netip.MustParseAddrPort("192.0.2.1:51900"), netip.MustParseAddrPort("[2001:db8::1]:51900")}}
+	c := code{id: 7, addrs: []netip.AddrPort{netip.MustParseAddrPort("192.0.2.1:41900"), netip.MustParseAddrPort("[2001:db8::1]:41900")}}
 	c.hubKey[3], c.secret[5] = 9, 8
 	s := c.String()
 	got, err := parseCode("  " + s[:40] + "\n" + s[40:] + " ")
@@ -38,14 +38,14 @@ func TestPairing(t *testing.T) {
 	if err := hd.becomeHub(InitRequest{Port: 0}); err == nil {
 		t.Fatal("accepted port 0")
 	}
-	if err := hd.becomeHub(InitRequest{Port: 51987}); err != nil {
+	if err := hd.becomeHub(InitRequest{Port: 41987}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(hd.hub.st.stop)
 	hd.hub.mu.Lock()
-	hd.hub.addrs = func() []netip.AddrPort { return loopback(51987) }
+	hd.hub.addrs = func() []netip.AddrPort { return loopback(41987) }
 	hd.hub.mu.Unlock()
-	if err := hd.becomeHub(InitRequest{Port: 51988}); err == nil {
+	if err := hd.becomeHub(InitRequest{Port: 41988}); err == nil {
 		t.Fatal("two roles")
 	}
 	for _, n := range []string{"", "A", "a b", "../x", "-a", strings.Repeat("a", 40)} {

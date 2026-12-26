@@ -286,6 +286,7 @@ type quantum struct {
 	agreed  time.Time // when the hub confirmed the newest one in this run
 	try     int
 	wrongAt time.Time
+	greeted time.Time // when we last called the hub because it was silent
 }
 
 func (n *node) loadSecrets() {
@@ -315,11 +316,14 @@ func (n *node) keepSecrets(s secretStore) error {
 // wrongSecret runs when the hub's answer to a handshake was invalid.
 func (n *node) wrongSecret() {
 	n.mu.Lock()
-	if n.hubOK() || time.Since(n.q.wrongAt) < 500*time.Millisecond {
+	// The message does not tell who has sent it. It was the hub if we have just
+	// called that one, and have heard nothing else from it since.
+	called := n.q.greeted.After(time.UnixMilli(n.route.viaHub.Load())) && time.Since(n.q.greeted) < 3*time.Second
+	if n.hubOK() && !called || time.Since(n.q.wrongAt) < 500*time.Millisecond {
 		n.mu.Unlock()
 		return
 	}
-	n.q.wrongAt = time.Now()
+	n.q.wrongAt, n.q.greeted = time.Now(), time.Now() // it is called again below
 	all := []secret{n.q.store.Now, n.q.store.Next, {}}
 	for range all { // the next one that is different
 		n.q.try++
@@ -334,6 +338,7 @@ func (n *node) wrongSecret() {
 	if err := n.setSecret(n.st.HubKey, use); err != nil {
 		detail("quantum", "%v", err)
 	}
+	time.Sleep(120 * time.Millisecond) // WireGuard ignores two calls within 50 ms
 	n.handshakeWith(n.st.HubKey, true)
 }
 

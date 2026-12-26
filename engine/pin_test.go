@@ -18,7 +18,7 @@ func TestGoodPin(t *testing.T) {
 func TestPinLock(t *testing.T) {
 	t.Parallel()
 	d := newDaemon(t)
-	if err := d.becomeHub(InitRequest{Port: 51986, Devices: []Device{{ID: 2, Name: "phone", Key: publicKey(newPrivateKey())}, {ID: 3, Name: "pc", Key: publicKey(newPrivateKey())}}}); err != nil {
+	if err := d.becomeHub(InitRequest{Port: 41986, Devices: []Device{{ID: 2, Name: "phone", Key: publicKey(newPrivateKey())}, {ID: 3, Name: "pc", Key: publicKey(newPrivateKey())}}}); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { d.hub.st.stop() }()
@@ -87,7 +87,7 @@ func TestStunChoice(t *testing.T) {
 		}
 	}
 	d := newDaemon(t)
-	if err := d.becomeHub(InitRequest{Port: 51985, Stun: "none"}); err != nil {
+	if err := d.becomeHub(InitRequest{Port: 41985, Stun: "none"}); err != nil {
 		t.Fatal(err)
 	}
 	defer d.hub.st.stop()

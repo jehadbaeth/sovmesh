@@ -38,8 +38,8 @@ func TestBookTurnsOver(t *testing.T) {
 }
 
 func TestMaskAll(t *testing.T) {
-	in := "via 203.0.113.9:51900 and [2001:db8:1:2::5]:7 on 192.168.0.4, 10.77.0.1 at 10:44:24.123456 version 1.2.3"
-	want := "via 203.0.x.x:51900 and [2001:db8:x]:7 on 192.168.0.4, 10.77.0.1 at 10:44:24.123456 version 1.2.3"
+	in := "via 203.0.113.9:41900 and [2001:db8:1:2::5]:7 on 192.168.0.4, 10.77.0.1 at 10:44:24.123456 version 1.2.3"
+	want := "via 203.0.x.x:41900 and [2001:db8:x]:7 on 192.168.0.4, 10.77.0.1 at 10:44:24.123456 version 1.2.3"
 	if got := maskAll(in); got != want {
 		t.Fatal(got)
 	}

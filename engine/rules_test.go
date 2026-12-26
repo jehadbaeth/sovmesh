@@ -164,7 +164,7 @@ func TestHubGuardsOldReceivers(t *testing.T) {
 func TestAccessCommand(t *testing.T) {
 	t.Parallel()
 	d := newDaemon(t)
-	if err := d.becomeHub(InitRequest{Port: 51978}); err != nil {
+	if err := d.becomeHub(InitRequest{Port: 41978}); err != nil {
 		t.Fatal(err)
 	}
 	defer d.hub.st.stop()

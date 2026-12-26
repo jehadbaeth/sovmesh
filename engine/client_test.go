@@ -10,12 +10,12 @@ import (
 // An app switches the connection on and off all day.
 func TestClientStartsAndStops(t *testing.T) {
 	hd := newDaemon(t)
-	if err := hd.becomeHub(InitRequest{Port: 51989}); err != nil {
+	if err := hd.becomeHub(InitRequest{Port: 41989}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(hd.hub.st.stop)
 	hd.hub.mu.Lock()
-	hd.hub.addrs = func() []netip.AddrPort { return loopback(51989) }
+	hd.hub.addrs = func() []netip.AddrPort { return loopback(41989) }
 	hd.hub.mu.Unlock()
 	code, err := hd.add("phone")
 	if err != nil {

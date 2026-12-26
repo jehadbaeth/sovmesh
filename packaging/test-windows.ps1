@@ -18,7 +18,7 @@ Check "the setup program ends well" { $code -eq 0 }
 Check "the service runs" { (Get-Service sovmesh).Status -eq 'Running' }
 Check "it answers" { (& $mesh status) -match 'not in a mesh yet' }
 Check "the command is in the path" { [Environment]::GetEnvironmentVariable('Path', 'Machine') -like "*$tools*" }
-& $mesh init -stun none -port 51944
+& $mesh init -stun none -port 41944
 Check "it is the hub" { (& $mesh status) -match 'is the hub' }
 Check "Wintun gives it an address" { (Get-NetIPAddress -IPAddress 10.77.0.1).InterfaceAlias -eq 'mesh0' } 20
 Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.0\.1 .*\.mesh' }

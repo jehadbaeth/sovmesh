@@ -356,6 +356,9 @@ func (d *daemon) becomeHub(q InitRequest) error {
 	d.conf = c
 	if err := d.startHub(); err != nil {
 		d.conf = hubConfig{}
+		if strings.Contains(err.Error(), "forbidden by its access permissions") { // Windows keeps some ranges for itself
+			return fmt.Errorf("Windows has reserved port %d, please choose another one, such as 41900", q.Port)
+		}
 		return err
 	}
 	return d.save(c)

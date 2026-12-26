@@ -18,7 +18,7 @@ import (
 
 // Everything the app on a phone does, except for showing it.
 func TestPhoneCommands(t *testing.T) {
-	const port = 51991
+	const port = 41991
 	hd := newDaemon(t)
 	if err := hd.becomeHub(InitRequest{Port: port}); err != nil {
 		t.Fatal(err)

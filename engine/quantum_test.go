@@ -85,12 +85,12 @@ func TestQuantumDisagreement(t *testing.T) {
 func TestSecretSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	hd, dd := newDaemon(t), newDaemon(t)
-	if err := hd.becomeHub(InitRequest{Port: 51979}); err != nil {
+	if err := hd.becomeHub(InitRequest{Port: 41979}); err != nil {
 		t.Fatal(err)
 	}
 	h := hd.hub
 	h.mu.Lock()
-	h.addrs = loopbackOf(loopback(51979))
+	h.addrs = loopbackOf(loopback(41979))
 	h.mu.Unlock()
 	c, err := hd.add("a")
 	if err != nil {

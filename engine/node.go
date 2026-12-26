@@ -536,6 +536,9 @@ func (n *node) greetHub() {
 	if err != nil {
 		return
 	}
+	n.mu.Lock()
+	n.q.greeted = time.Now()
+	n.mu.Unlock()
 	if p := n.dev.LookupPeer(device.NoisePublicKey(k)); p != nil {
 		_ = p.SendHandshakeInitiation(false)
 	}
