@@ -55,10 +55,12 @@ past() { has "$own" way; }
 name() { [ -n "$(dig +short +time=2 +tries=1 "$@" example.com A | grep -E '^[0-9.]+$')" ]; }
 fresh() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; dscacheutil -q host -a name "$1" | grep -q ip_address; }
 # These machines have no IPv6, so it gets a made up address. What a program says
-# about sending is not enough, so this counts packets at the network card.
-sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sleep 3; sudo ndp -s 2001:db8::2 02:00:00:00:00:02
+# about sending is not enough, so this counts packets at the network card. Over
+# IPv6 the first one is the question who has that address.
+sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sleep 3
 seen() { # 4 or 6
-  sudo tcpdump -ni "$card" udp port 9999 > $H/seen 2> /dev/null & sleep 2
+  sudo ndp -d 2001:db8::2 > /dev/null 2>&1
+  sudo tcpdump -ni "$card" udp port 9999 or icmp6 > $H/seen 2> /dev/null & sleep 2
   python3 - "$1" "$card" <<'P'
 import socket, sys
 six = sys.argv[1] == "6"
@@ -68,17 +70,16 @@ for _ in range(3):
     try: s.sendto(b"x", ("2001:db8::2" if six else "203.0.113.9", 9999))
     except OSError as e: print(e, file=sys.stderr)
 P
-  sleep 1; sudo killall tcpdump; sleep 1; grep -c 9999 $H/seen
+  sleep 1; sudo killall tcpdump; sleep 1; grep -cE "\.9999|has 2001:db8::2" $H/seen
 }
-check "without the block IPv6 leaves" 20 has '^3$' seen 6
-ifconfig "$card" | grep inet6; ndp -an | grep 2001; route -n get -inet6 2001:db8::2 | head -5; cat $H/seen; seen 6
-check "and IPv4 for a program that names the card" 20 has '^3$' seen 4
+check "without the block IPv6 leaves" 20 has '^[1-9]' seen 6
+check "and IPv4 for a program that names the card" 20 has '^[1-9]' seen 4
 echo "before: $(way), our card is $card"
 check "past home first" 10 past
 sudo $H/mesh share -socket $H/s internet on
 check "the device may use it" 10 $mesh use internet on
-check "the internet goes through home" 30 home
-if [ $bad != 0 ]; then # what it looks like from inside
+was=$bad; check "the internet goes through home" 30 home
+if [ $was != $bad ]; then # what it looks like from inside
   (sudo tcpdump -c 12 -ni "$card" udp port 41945 > $H/t1 2>&1 & sudo tcpdump -c 12 -ni lo0 udp port 41945 > $H/t2 2>&1 & sleep 6; sudo killall tcpdump); echo "-- card"; cat $H/t1; echo "-- lo0"; cat $H/t2
   curl -4 -v -m 5 $site 2>&1 | tail -5; dig +time=2 +tries=1 example.com | tail -5; $mesh ping -c 2 hub; ping -c 2 -t 3 10.77.0.1
   route -n get "$own"; route -n get -ifscope "$card" "$own"; $mesh log -all | tail -30; tail -20 $H/log; sudo pfctl -a com.apple/sovmesh -vsr; sudo pfctl -a com.apple/sovmesh -vsn; sudo pfctl -s info | head -5
