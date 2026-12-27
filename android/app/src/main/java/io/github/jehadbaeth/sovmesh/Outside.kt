@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -60,8 +59,8 @@ internal fun OutsideScreen(back: () -> Unit) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.outside), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.outside_text), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Apps that stay outside"), style = MaterialTheme.typography.titleLarge)
+                    Text(t("These apps use the internet as if sovmesh were not there, for example an app of a bank that refuses to work from elsewhere. They cannot reach your devices, and the internet through home does not protect them. If Android blocks connections without a VPN, they have no internet at all."), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (list == null) item { CircularProgressIndicator(Modifier.padding(24.dp)) }

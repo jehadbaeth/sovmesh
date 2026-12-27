@@ -23,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun Theme(dark: Boolean = isSystemInDarkTheme(), calm: Boolean = Local.calm, content: @Composable () -> Unit) = Look(dark, calm) { Surface(content = content) }
 
 fun main(args: Array<String>) {
+    Words.choice = Local.language
     val wanted = MutableStateFlow(0) // counts the wishes to see the window
     val desktop = Desktop.connect("--hidden" in args, running = ::end) { wanted.update { it + 1 } }
     application {
@@ -76,13 +77,13 @@ private fun end() = Runtime.getRuntime().halt(0)
 
 private fun trayMenu(app: AppState, s: Status?, title: String, open: () -> Unit, exit: () -> Unit) = buildList {
     add(Entry(title))
-    add(Entry("Open sovmesh", action = open))
+    add(Entry(t("Open sovmesh"), action = open))
     if (s != null && !s.isHub && s.mayChange && s.address.isNotEmpty())
-        add(Entry(if (s.running) "Turn off" else "Turn on") { app.run { turn(!s.running) } })
+        add(Entry(if (s.running) t("Turn off") else t("Turn on")) { app.run { turn(!s.running) } })
     if (s != null && s.running && s.devices.isNotEmpty())
-        add(Entry("Copy a name", s.devices.map { d -> Entry(d.title.ifEmpty { T.HOME }) { Local.copy(d.dns.ifEmpty { d.address }) } }))
+        add(Entry(t("Copy a name"), s.devices.map { d -> Entry(d.title.ifEmpty { T.HOME }) { Local.copy(d.dns.ifEmpty { d.address }) } }))
     add(Entry())
-    add(Entry("Close this app (the connection stays)", action = exit))
+    add(Entry(t("Close this app (the connection stays)"), action = exit))
 }
 
 /** What the window shows. Calls to the service never block the window. */
@@ -102,7 +103,7 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
             seen = s.me.version
         }
         for ((d, here) in watch.look(s, watched, System.currentTimeMillis() / 1000))
-            tell(d.title, if (here) "It is back." else "It is not reachable any more.")
+            tell(d.title, if (here) t("It is back.") else t("It is not reachable any more."))
         arrange(shelf.refreshed(s))
         if (place == null && s.running && !s.starting) place = Place.start(Local.place, s, shelf)
         if (s.mayChange) withContext(Dispatchers.IO) { takeFiles(s) }
@@ -128,7 +129,7 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
     fun arrange(new: Shelf) {
         if (new == shelf) return
         shelf = new
-        try { Local.shelf = new } catch (e: java.io.IOException) { error = "The favourites could not be saved: ${e.message}" }
+        try { Local.shelf = new } catch (e: java.io.IOException) { error = t("The favourites could not be saved: %s", say(e.message.orEmpty())) }
     }
     val pictures = Pictures(service) { org.jetbrains.skia.Image.makeFromEncoded(it).toComposeImageBitmap() }
     var place by mutableStateOf<Place?>(null)
@@ -156,9 +157,9 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
             for (t in new) try {
                 val f = service.saveFile(t, downloads)
                 saved += Saved(f.name, t.peer, t.size) { Local.showFolder(downloads) }
-                tell(f.name, "Received from ${t.peer}, in ${downloads.name}.")
+                tell(f.name, t("Received from %s, in %s.", t.peer, downloads.name))
             } catch (e: Exception) {
-                error = "${t.name} could not be saved into $downloads: ${e.message}"
+                error = t("%s could not be saved into %s: %s", t.name, downloads, say(e.message.orEmpty()))
                 delay(30_000)
             }
             saving.set(false)
@@ -175,7 +176,7 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
                     if (!f.isFile) throw ServiceError("this is not a file")
                     service.sendFile(to.name, f) { key in stopped }
                 } catch (e: Exception) {
-                    if (key !in stopped) error = "${f.name} was not sent. ${e.message}"
+                    if (key !in stopped) error = t("%s was not sent. %s", f.name, say(e.message.orEmpty().replaceFirstChar { it.uppercase() }))
                 }
             }
         }
@@ -187,7 +188,7 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Runs one change, then done if it worked. */
-    fun run(what: String = "One moment…", done: () -> Unit = {}, change: Service.() -> Unit) {
+    fun run(what: String = t("One moment…"), done: () -> Unit = {}, change: Service.() -> Unit) {
         if (busy != null) return
         busy = what
         error = null

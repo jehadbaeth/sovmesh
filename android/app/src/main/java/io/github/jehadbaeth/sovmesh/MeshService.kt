@@ -90,7 +90,7 @@ class MeshService : VpnService() {
             if (chosen.isEmpty()) return
             worker.execute {
                 for ((d, here) in watch.look(Engine.status(this@MeshService), chosen, System.currentTimeMillis() / 1000))
-                    Notices.show(this@MeshService, "gone", R.string.channel_gone, d.address.hashCode(), d.title, getString(if (here) R.string.back else R.string.gone))
+                    Notices.show(this@MeshService, "gone", t("Devices going offline"), d.address.hashCode(), d.title, if (here) t("It is back.") else t("It is not reachable any more."))
             }
         }
     }
@@ -113,7 +113,7 @@ class MeshService : VpnService() {
     private fun usesNames() = !Engine.fixedDns(this) && Engine.servers(this).isNotEmpty()
 
     fun open(address: String, prefix: Int, mtu: Int, dns: String, routes: List<String>): Int {
-        val b = Builder().setSession(getString(R.string.app_name)).addAddress(address, prefix)
+        val b = Builder().setSession("sovmesh").addAddress(address, prefix)
             .addRoute(address.substringBeforeLast('.') + ".0", prefix).setMtu(mtu)
             .setConfigureIntent(screen())
         val internet = "0.0.0.0/0" in routes
@@ -142,10 +142,13 @@ class MeshService : VpnService() {
 
     private fun notification(): Notification {
         val m = getSystemService(NotificationManager::class.java)
-        m.createNotificationChannel(NotificationChannel("mesh", getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(this, "mesh").setSmallIcon(R.drawable.ic_mesh).setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.on_text)).setContentIntent(screen()).setOngoing(true).build()
+        m.createNotificationChannel(NotificationChannel("mesh", t("Connection"), NotificationManager.IMPORTANCE_LOW))
+        return Notification.Builder(this, "mesh").setSmallIcon(R.drawable.ic_mesh).setContentTitle("sovmesh")
+            .setContentText(t("You can reach your devices.")).setContentIntent(screen()).setOngoing(true).build()
     }
+
+    /** The notice again, in another language. */
+    fun repeatNotice() = getSystemService(NotificationManager::class.java).notify(1, notification())
 
     private fun shutDown() {
         worker.execute { opened = false; Engine.get(this).stop() }

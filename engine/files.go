@@ -410,7 +410,7 @@ func (d *daemon) sendOffset(q Sending) (int64, error) {
 	if err != nil {
 		detail("files", "to %s: %v", q.To, err)
 		if errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "refused") {
-			return 0, errors.New(q.To + " does not answer. It is off, not reachable, or needs a newer version of sovmesh")
+			return 0, fmt.Errorf("%s does not answer. It is off, not reachable, or needs a newer version of sovmesh", q.To)
 		}
 		return 0, err
 	}

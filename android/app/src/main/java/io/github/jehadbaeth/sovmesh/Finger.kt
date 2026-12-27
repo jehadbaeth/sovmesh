@@ -51,9 +51,9 @@ class Finger(private val activity: Activity) : PinKeeper {
     }
 
     @SuppressLint("NewApi") // possible is false before Android 10
-    private fun ask(cipher: Cipher, title: Int, done: (Cipher?) -> Unit) {
-        val b = BiometricPrompt.Builder(activity).setTitle(activity.getString(title))
-            .setNegativeButton(activity.getString(R.string.cancel), activity.mainExecutor) { _, _ -> done(null) }
+    private fun ask(cipher: Cipher, title: String, done: (Cipher?) -> Unit) {
+        val b = BiometricPrompt.Builder(activity).setTitle(title)
+            .setNegativeButton(t("Cancel"), activity.mainExecutor) { _, _ -> done(null) }
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         b.build().authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = done(r.cryptoObject?.cipher)
@@ -67,7 +67,7 @@ class Finger(private val activity: Activity) : PinKeeper {
     override fun read(done: (String?) -> Unit) = try {
         val (iv, data) = store.getString("pin", "")!!.split(" ").map { Base64.decode(it, Base64.NO_WRAP) }
         val c = Cipher.getInstance(KIND).apply { init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, iv)) }
-        ask(c, R.string.finger_use) { ok -> done(ok?.let { runCatching { String(it.doFinal(data)) }.getOrNull() }) }
+        ask(c, t("Confirm with your fingerprint")) { ok -> done(ok?.let { runCatching { String(it.doFinal(data)) }.getOrNull() }) }
     } catch (e: Exception) { // another finger was added, so the PIN has to be typed once more
         Engine.get(activity).note("finger", "the key is gone: ${e.javaClass.simpleName}")
         forget()
@@ -76,7 +76,7 @@ class Finger(private val activity: Activity) : PinKeeper {
 
     override fun save(pin: String, done: () -> Unit) = try {
         val c = Cipher.getInstance(KIND).apply { init(Cipher.ENCRYPT_MODE, key(true)) }
-        ask(c, R.string.finger_keep) { ok ->
+        ask(c, t("Keep the PIN behind your fingerprint")) { ok ->
             if (ok != null) runCatching {
                 val data = ok.doFinal(pin.toByteArray())
                 store.edit().putString("pin", Base64.encodeToString(ok.iv, Base64.NO_WRAP) + " " + Base64.encodeToString(data, Base64.NO_WRAP)).apply()

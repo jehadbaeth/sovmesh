@@ -31,6 +31,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 - In a hotel or café, send all your internet traffic through home, or reach the printer and the router there.
 - Give a guest one service for a week, and nothing else.
 - When something does not work, the network check says why, and what you can do.
+- The apps speak English, German and Arabic. The command line and the installers speak English only. If a sentence sounds wrong, [the language files](ui/res/lang) are easy to correct.
 
 You need one computer at home that is always on, such as a small server or an old laptop. sovmesh calls it the **hub**, or in the app the meeting point.
 

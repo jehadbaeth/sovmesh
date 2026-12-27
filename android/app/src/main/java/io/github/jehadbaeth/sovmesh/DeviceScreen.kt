@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package io.github.jehadbaeth.sovmesh
 
 import android.content.ClipData
@@ -18,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,7 +32,7 @@ import kotlinx.coroutines.withContext
 internal fun copy(context: Context, label: String, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
     // Newer versions of Android show it themselves.
-    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, t("Copied"), Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -45,8 +46,8 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
     var told by remember { mutableStateOf(d.address in MeshService.watched(context)) }
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(back) { Text("‹  " + stringResource(R.string.devices)) }
-        DeviceHead(d, if (running) stateText(d) else stringResource(R.string.off), running && d.reachable)
+        TextButton(back) { Text("‹  " + t("Your devices")) }
+        DeviceHead(d, if (running) stateText(d) else t("Off"), running && d.reachable)
         if (d.waiting > 0) {
             InviteCard(d, s, running) { removing = true }
             AccessCard(d, s, true, running) { rules, pin -> Engine.api(context).access(d.name, rules, pin) }
@@ -59,32 +60,32 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) Files.send(context, d.name, it) }
         WakeCard(d) { api.wake(d.name) }
         if (running) FilesCard(
-            Files.all.filter { it.peer == d.name }, Files.saved.filter { it.peer == d.name }, { pick.launch(arrayOf("*/*")) }, d.files, stringResource(R.string.downloads),
+            Files.all.filter { it.peer == d.name }, Files.saved.filter { it.peer == d.name }, { pick.launch(arrayOf("*/*")) }, d.files, t("Downloads"),
             Files::stop, { scope.launch(Dispatchers.IO) { runCatching { api.forget(it.id) } } },
         )
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Fact(stringResource(R.string.address), d.address)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ copy(context, d.title, d.address) }) { Text(stringResource(R.string.copy)) }
+                Fact(t("Address"), d.address)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ copy(context, d.title, d.address) }) { Text(t("Copy")) }
                     OutlinedButton({
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, d.address)
                         context.startActivity(Intent.createChooser(send, null))
-                    }) { Text(stringResource(R.string.share)) }
+                    }) { Text(t("Share")) }
                 }
-                if (d.dns.isNotEmpty()) Fact(stringResource(R.string.mesh_name), d.dns + if (Engine.fixedDns(context)) "\n" + stringResource(R.string.fixed_dns) else "")
-                if (s.admin) TextButton({ renaming = true }, enabled = running) { Text(stringResource(R.string.rename)) }
-                if (d.os.isNotEmpty()) Fact(stringResource(R.string.system), d.os)
-                if (d.version.isNotEmpty()) Fact(stringResource(R.string.version), d.version)
-                Fact(stringResource(R.string.traffic), stringResource(R.string.traffic_text, size(d.received), size(d.sent)))
+                if (d.dns.isNotEmpty()) Fact(t("Name in the mesh"), d.dns + if (Engine.fixedDns(context)) "\n" + t("Works on this phone only if Private DNS is set to Automatic in the system settings.") else "")
+                if (s.admin) TextButton({ renaming = true }, enabled = running) { Text(t("Rename")) }
+                if (d.os.isNotEmpty()) Fact(t("System"), d.os)
+                if (d.version.isNotEmpty()) Fact(t("sovmesh version"), d.version)
+                Fact(t("Traffic since the start"), t("%s received, %s sent", size(d.received), size(d.sent)))
                 if (running && d.reachable) EncryptionFact(d, s.key)
-                Choice(stringResource(R.string.tell), stringResource(R.string.tell_text), told) { told = it; MeshService.watch(context, d.address, it) }
+                Choice(t("Tell me when it goes offline"), t("After 3 minutes, and when it is back. While the phone sleeps it can take longer."), told) { told = it; MeshService.watch(context, d.address, it) }
             }
         }
         AccessCard(d, s, true, running) { rules, pin -> api.access(d.name, rules, pin) }
         if (d.hub) OffersCard(s, true, running) { what, on, pin -> api.share(what, on, pin) }
         if (s.admin && !d.hub) TextButton({ removing = true }, enabled = running) {
-            Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
+            Text(t("Remove this device"), color = MaterialTheme.colorScheme.error)
         }
     }
     if (renaming) RenameDialog(d.name, true, { renaming = false }) { name, pin -> Engine.api(context).rename(d.name, name, pin) }

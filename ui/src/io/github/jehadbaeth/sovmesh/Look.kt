@@ -5,8 +5,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -43,6 +45,16 @@ private val Letters = Typography().run {
     )
 }
 
+/** Arabic letters are joined, and any space between them tears the words apart. */
+private val joined = Letters.run {
+    fun TextStyle.whole() = copy(letterSpacing = 0.sp)
+    Typography(
+        displayLarge.whole(), displayMedium.whole(), displaySmall.whole(), headlineLarge.whole(), headlineMedium.whole(), headlineSmall.whole(),
+        titleLarge.whole(), titleMedium.whole(), titleSmall.whole(), bodyLarge.whole(), bodyMedium.whole(), bodySmall.whole(),
+        labelLarge.whole(), labelMedium.whole(), labelSmall.whole(),
+    )
+}
+
 private val Corners = Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(26.dp))
 
 /** True when the person told the system that things should not move. */
@@ -50,4 +62,6 @@ val LocalCalm = staticCompositionLocalOf { false }
 
 @Composable
 fun Look(dark: Boolean = isSystemInDarkTheme(), calm: Boolean = false, content: @Composable () -> Unit) =
-    MaterialTheme(if (dark) Dark else Light, Corners, Letters) { CompositionLocalProvider(LocalCalm provides calm, content = content) }
+    MaterialTheme(if (dark) Dark else Light, Corners, if (Words.rtl) joined else Letters) {
+        CompositionLocalProvider(LocalCalm provides calm, LocalLayoutDirection provides if (Words.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr, content = content)
+    }

@@ -29,6 +29,12 @@ object Local {
         get() = try { placeFile.readText().trim() } catch (e: java.io.IOException) { null }
         set(v) { placeFile.parentFile.mkdirs(); placeFile.writeText(v.orEmpty()) }
 
+    /** The language that was chosen for the app, or empty for the one of the system. */
+    private val languageFile = File(config, "sovmesh/language.txt")
+    var language: String
+        get() = try { languageFile.readText().trim() } catch (e: java.io.IOException) { "" }
+        set(v) { languageFile.parentFile.mkdirs(); languageFile.writeText(v) }
+
     /** Devices whose absence is worth a notice. */
     private val watchFile = File(config, "sovmesh/watch.txt")
     var watched: Set<String>

@@ -136,6 +136,7 @@ class AppTest {
         guest(hub)
         services()
         checkAndLog()
+        languages()
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
         assertFails { laptop.remove("tv") }
         show("a") {
@@ -238,6 +239,29 @@ class AppTest {
         onNodeWithText("Show the log").performScrollTo().performClick()
         until("hub connected after")
         onNodeWithText("Refresh").performScrollTo(); shot("log")
+    }
+
+    /** The same windows in the other languages, where words are longer or run the other way. */
+    private fun languages() {
+        for (l in listOf("de", "ar")) try {
+            Words.choice = l
+            show("a") {
+                until(t("You can reach your devices."))
+                waitUntil("home on the map", 15_000) { onAllNodesWithContentDescription("10.77.0.1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+                shot("$l-devices")
+                device("10.77.0.1").performClick()
+                until(t("Address")); shot("$l-device")
+                onNodeWithText(t("Show details")).performScrollTo().performClick()
+                onNodeWithText(t("Public key of this device")).performScrollTo(); shot("$l-encryption")
+            }
+            show("a", place = Place.SETTINGS) {
+                until(t("Language")); shot("$l-settings")
+                onNodeWithText(t("Network check and log")).performScrollTo().performClick(); until(t("Check again")); onNodeWithText(t("Check again")).performScrollTo(); shot("$l-check")
+            }
+            show("hub", place = Place.SETTINGS) { until(t("PIN for your devices")); shot("$l-hub") }
+            show("hub") { until(t("Add a device")); onNodeWithText(t("Add a device")).performClick(); until(t("It belongs to a guest")); onNodeWithText(t("It belongs to a guest")).performClick(); shot("$l-guest") }
+            show("missing") { until(t("Set up")); shot("$l-install") }
+        } finally { Words.choice = "" }
     }
 
     @Test

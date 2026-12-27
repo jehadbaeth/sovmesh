@@ -11,7 +11,7 @@ import java.nio.channels.SocketChannel
 import java.util.Base64
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.15.0"
+const val VERSION = "0.16.0"
 
 val WINDOWS = System.getProperty("os.name").startsWith("Windows")
 val MAC = System.getProperty("os.name").startsWith("Mac")
@@ -78,7 +78,7 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
             if (good == true) to(ByteBuffer.wrap(rest)) else start.write(rest)
         }
         if (good == true && left > 0 && left < Long.MAX_VALUE / 2) throw ServiceError("The connection to the service broke off")
-        if (good != true) throw ServiceError(start.toString(Charsets.UTF_8).trim().ifEmpty { "The service gave no answer" })
+        if (good != true) throw ServiceError(start.toString(Charsets.UTF_8).trim().ifEmpty { mark("The service gave no answer") })
     }
 
     /** One request in HTTP 1.0, so the answer simply ends with the connection. */
@@ -142,13 +142,13 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
             val p = try {
                 ProcessBuilder("pkexec", *command).redirectErrorStream(true).start()
             } catch (e: IOException) {
-                throw ServiceError("This needs a password window, but pkexec is missing. In a terminal: sudo " + command.joinToString(" "))
+                throw ServiceError("This needs a password window, but pkexec is missing. In a terminal: sudo ${command.joinToString(" ")}")
             }
             val out = p.inputStream.bufferedReader().readText()
             when (p.waitFor()) {
                 0 -> {}
                 126 -> throw ServiceError("Cancelled, nothing was changed.")
-                127 -> throw ServiceError("The password was not accepted, or no password window could open. In a terminal: sudo " + command.joinToString(" "))
+                127 -> throw ServiceError("The password was not accepted, or no password window could open. In a terminal: sudo ${command.joinToString(" ")}")
                 else -> throw ServiceError(out.trim().lines().last())
             }
         }

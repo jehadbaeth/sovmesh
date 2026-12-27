@@ -261,15 +261,15 @@ func TestCheckCountsOnlyFailures(t *testing.T) {
 		n.checkNode(func(_, title, text, _ string) { s += title + ". " + text + "\n" })
 		return
 	}
-	if s := check(); strings.Contains(s, "have failed") {
+	if s := check(); strings.Contains(s, "Failed tries") {
 		t.Error(s)
 	}
 	p.failed = 2
-	if s := check(); !strings.Contains(s, "2 tries for a direct connection have failed") {
+	if s := check(); !strings.Contains(s, "Failed tries for a direct connection: 2.") {
 		t.Error(s)
 	}
 	p.info.Rest = true
-	if s := check(); strings.Contains(s, "have failed") || !strings.Contains(s, "phone is resting") {
+	if s := check(); strings.Contains(s, "Failed tries") || !strings.Contains(s, "phone is resting") {
 		t.Error(s)
 	}
 }

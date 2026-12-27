@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -37,7 +36,7 @@ class SendActivity : ComponentActivity() {
         if (uris.isEmpty() && text == null) { finish(); return }
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { Choose(uris.size) { d ->
             if (text != null) Files.sendText(this, d.name, text) else Files.send(this, d.name, uris)
-            Toast.makeText(this, getString(R.string.sending, d.title), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("Sending to %s…", d.title), Toast.LENGTH_SHORT).show()
             finish()
         } } } }
     }
@@ -48,17 +47,17 @@ class SendActivity : ComponentActivity() {
         LaunchedEffect(Unit) { while (true) { s = withContext(Dispatchers.IO) { Engine.status(this@SendActivity) }; delay(1000) } }
         val now = s ?: return
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(if (count > 1) stringResource(R.string.send_many, count) else stringResource(R.string.send_to), style = MaterialTheme.typography.headlineSmall)
+            Text(if (count > 1) t("Send %d files to", count) else t("Send to"), style = MaterialTheme.typography.headlineSmall)
             val able = now.devices.filter { it.files }
             when {
                 !now.running -> {
-                    Text(stringResource(R.string.off_text))
-                    Button({ startActivity(Intent(this@SendActivity, MainActivity::class.java)) }) { Text(stringResource(R.string.open_app)) }
+                    Text(t("Turn it on to reach your devices."))
+                    Button({ startActivity(Intent(this@SendActivity, MainActivity::class.java)) }) { Text(t("Open sovmesh")) }
                 }
-                able.isEmpty() -> Text(stringResource(R.string.nobody))
+                able.isEmpty() -> Text(t("None of your devices can receive files now. They have to be on, with sovmesh 0.8 or newer."))
                 else -> Card(Modifier.fillMaxWidth()) { for (d in able) { DeviceRow(d, true) { chosen(d) }; HorizontalDivider() } }
             }
-            TextButton({ finish() }) { Text(stringResource(R.string.cancel)) }
+            TextButton({ finish() }) { Text(t("Cancel")) }
         }
     }
 }

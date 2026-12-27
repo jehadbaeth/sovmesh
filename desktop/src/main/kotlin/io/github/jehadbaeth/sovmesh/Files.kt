@@ -64,7 +64,7 @@ private fun place(from: File, folder: File, name: String): File {
 }
 
 /** The usual window of the system for choosing files. */
-fun chooseFiles(): List<File> = FileDialog(null as Frame?, "Send files", FileDialog.LOAD).run {
+fun chooseFiles(): List<File> = FileDialog(null as Frame?, t("Send files"), FileDialog.LOAD).run {
     isMultipleMode = true
     isVisible = true
     files.toList().also { dispose() }

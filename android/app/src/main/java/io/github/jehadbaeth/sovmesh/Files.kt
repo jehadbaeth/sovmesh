@@ -51,7 +51,7 @@ object Files {
         val app = context.applicationContext
         for (u in uris) try {
             val (name, size, time) = about(app, u)
-            val fd = app.contentResolver.openFileDescriptor(u, "r") ?: error("it cannot be opened")
+            val fd = app.contentResolver.openFileDescriptor(u, "r") ?: error(mark("it cannot be opened"))
             // Some apps hand out a pipe, or do not know the size. A copy helps, because
             // the engine has to go back after an interruption.
             val plain = fd.statSize >= 0 && runCatching { android.system.Os.lseek(fd.fileDescriptor, 0, android.system.OsConstants.SEEK_CUR) }.isSuccess
@@ -88,13 +88,13 @@ object Files {
         ways[key] = way
         try {
             way.run()
-            toast(app, app.getString(R.string.sent, name, to))
+            toast(app, t("%s was sent to %s", name, to))
         } finally { ways.remove(key, way) }
     }
 
     private fun failed(app: Context, name: String, e: Exception) {
         note(app, "sending has failed: ${e.message}")
-        val text = app.getString(R.string.not_sent, name, e.message ?: e.toString())
+        val text = t("%s was not sent: %s", name, say(e.message ?: e.toString()))
         problem = text
         toast(app, text)
     }
@@ -136,19 +136,19 @@ object Files {
                 }
                 app.mainExecutor().execute { saved += Saved(t.name, t.peer, t.size, uri?.toString()?.takeIf { type.startsWith("image/") }) { runCatching { app.startActivity(view) }
                     .recoverCatching { app.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { toast(app, app.getString(R.string.no_viewer)) } } }
-                Notices.show(app, "files", R.string.channel_files, t.id.hashCode(), t.name, app.getString(R.string.received, t.peer), view)
+                    .onFailure { toast(app, t("No app here can open this file. It is in Downloads.")) } } }
+                Notices.show(app, "files", t("Received files"), t.id.hashCode(), t.name, t("Received from %s, in Downloads", t.peer), view)
                 m.note("files", "saved a received file")
             } catch (e: Exception) {
                 m.note("files", "a received file could not be saved: $e")
-                problem = app.getString(R.string.not_saved, t.name, e.message ?: e.toString())
+                problem = t("%s could not be saved: %s", t.name, say(e.message ?: e.toString()))
             }
         }
     }
 
     private fun save(app: Context, from: File, t: Transfer, type: String): Uri? {
         if (Build.VERSION.SDK_INT < 29) { // needs no permission there
-            val dir = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: error("no storage")
+            val dir = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: error(mark("no storage"))
             var to = File(dir, t.name)
             var i = 1
             while (to.exists()) to = File(dir, "${i++} ${t.name}")
@@ -161,9 +161,9 @@ object Files {
             put(MediaStore.Downloads.MIME_TYPE, type)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no storage")
+        val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error(mark("no storage"))
         try {
-            (r.openOutputStream(uri) ?: error("no storage")).use { o -> from.inputStream().use { it.copyTo(o, 256 shl 10) } }
+            (r.openOutputStream(uri) ?: error(mark("no storage"))).use { o -> from.inputStream().use { it.copyTo(o, 256 shl 10) } }
             r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
             r.delete(uri, null, null)
@@ -177,9 +177,9 @@ object Files {
 
 /** Short notices, each kind with a switch of its own in the system settings. */
 object Notices {
-    fun show(c: Context, channel: String, name: Int, id: Int, title: String, text: String, open: Intent? = null) {
+    fun show(c: Context, channel: String, name: String, id: Int, title: String, text: String, open: Intent? = null) {
         val m = c.getSystemService(NotificationManager::class.java)
-        m.createNotificationChannel(NotificationChannel(channel, c.getString(name), NotificationManager.IMPORTANCE_DEFAULT))
+        m.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
         val i = PendingIntent.getActivity(c, id, open ?: Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         m.notify(channel, id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_mesh).setContentTitle(title).setContentText(text).setContentIntent(i).setAutoCancel(true).build())
     }

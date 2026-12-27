@@ -1,0 +1,2266 @@
+# العربية. The usual format of gettext, for example for Poedit.
+# ui/words.py checks it and adds new texts.
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\nLanguage: ar\nPlural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 \&\& n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#: DeviceScreen.kt
+msgid "Copied"
+msgstr "تم النسخ"
+
+#: DeviceScreen.kt
+msgid "Your devices"
+msgstr "أجهزتك"
+
+#: DeviceScreen.kt
+msgid "Off"
+msgstr "متوقف"
+
+#: DeviceScreen.kt
+msgid "Downloads"
+msgstr "التنزيلات"
+
+#: DeviceScreen.kt
+msgid "Address"
+msgstr "العنوان"
+
+#: DeviceScreen.kt
+msgid "Copy"
+msgstr "نسخ"
+
+#: DeviceScreen.kt
+msgid "Share"
+msgstr "مشاركة"
+
+#: DeviceScreen.kt
+msgid "Name in the mesh"
+msgstr "الاسم في شبكة أجهزتك"
+
+#: DeviceScreen.kt
+msgid "Works on this phone only if Private DNS is set to Automatic in the system settings."
+msgstr "يعمل على هذا الهاتف فقط إذا كان «نظام أسماء النطاقات الخاص» مضبوطًا على «تلقائي» في إعدادات النظام."
+
+#: DeviceScreen.kt
+msgid "Rename"
+msgstr "إعادة التسمية"
+
+#: DeviceScreen.kt
+msgid "System"
+msgstr "النظام"
+
+#: DeviceScreen.kt
+msgid "sovmesh version"
+msgstr "إصدار sovmesh"
+
+#: DeviceScreen.kt
+msgid "Traffic since the start"
+msgstr "حجم البيانات منذ التشغيل"
+
+#: DeviceScreen.kt
+msgid "%s received, %s sent"
+msgstr "تم استقبال %s وإرسال %s"
+
+#: DeviceScreen.kt
+msgid "Tell me when it goes offline"
+msgstr "التنبيه عند انقطاعه"
+
+#: DeviceScreen.kt
+msgid "After 3 minutes, and when it is back. While the phone sleeps it can take longer."
+msgstr "بعد 3 دقائق، وعند عودته أيضًا. قد يستغرق الأمر وقتًا أطول أثناء سكون الهاتف."
+
+#: DeviceScreen.kt
+msgid "Remove this device"
+msgstr "إزالة هذا الجهاز"
+
+#: Files.kt
+msgid "it cannot be opened"
+msgstr "تعذّر فتحه"
+
+#: Files.kt
+msgid "%s was sent to %s"
+msgstr "تم إرسال %s إلى %s"
+
+#: Files.kt
+msgid "%s was not sent: %s"
+msgstr "لم يتم إرسال %s: %s"
+
+#: Files.kt
+msgid "No app here can open this file. It is in Downloads."
+msgstr "لا يوجد هنا تطبيق يمكنه فتح هذا الملف. ستجده في التنزيلات."
+
+#: Files.kt
+msgid "Received files"
+msgstr "الملفات المستلمة"
+
+#: Files.kt
+msgid "Received from %s, in Downloads"
+msgstr "تم الاستلام من %s، وهو في التنزيلات"
+
+#: Files.kt
+msgid "%s could not be saved: %s"
+msgstr "تعذّر حفظ %s: %s"
+
+#: Files.kt
+msgid "no storage"
+msgstr "لا توجد مساحة تخزين متاحة"
+
+#: Finger.kt
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: Finger.kt
+msgid "Confirm with your fingerprint"
+msgstr "أكّد ببصمة إصبعك"
+
+#: Finger.kt
+msgid "Keep the PIN behind your fingerprint"
+msgstr "احفظ رمز PIN خلف بصمة إصبعك"
+
+#: MainActivity.kt
+msgid "Without this permission this device cannot connect to your devices."
+msgstr "بدون هذا الإذن لا يستطيع هذا الجهاز الاتصال بأجهزتك."
+
+#: MainActivity.kt
+msgid "This device has no window to allow a VPN. With a computer it works once with: adb shell appops set io.github.jehadbaeth.sovmesh ACTIVATE_VPN allow"
+msgstr "لا توجد في هذا الجهاز نافذة للسماح بشبكة VPN. يمكن ذلك مرة واحدة من جهاز كمبيوتر بالأمر: adb shell appops set io.github.jehadbaeth.sovmesh ACTIVATE_VPN allow"
+
+#: MainActivity.kt
+msgid "This is not a complete sovmesh code. Please copy the whole code."
+msgstr "هذا ليس رمز sovmesh كاملًا. يرجى نسخ الرمز كله."
+
+#: MainActivity.kt
+msgid "Could not start: %s"
+msgstr "تعذّر التشغيل: %s"
+
+#: MainActivity.kt
+msgid "One more step"
+msgstr "خطوة أخيرة"
+
+#: MainActivity.kt
+msgid "Android will ask whether sovmesh may set up a VPN. Only traffic between your own devices uses it. Everything else stays as it is."
+msgstr "سيسألك Android إن كان يُسمح لـ sovmesh بإعداد شبكة VPN. لا يمر عبرها إلا ما يُنقل بين أجهزتك، ويبقى كل شيء آخر كما هو."
+
+#: MainActivity.kt
+msgid "Continue"
+msgstr "متابعة"
+
+#: MainActivity.kt
+msgid "Point the camera at the code on your computer"
+msgstr "وجّه الكاميرا إلى الرمز على شاشة الكمبيوتر"
+
+#: MainActivity.kt
+msgid "Your devices, together"
+msgstr "أجهزتك معًا"
+
+#: MainActivity.kt
+msgid "Reach your computers at home from anywhere, as if you were sitting next to them. The connection is encrypted and goes through nobody else's server."
+msgstr "صِل إلى أجهزة الكمبيوتر في منزلك من أي مكان كأنك تجلس بجانبها. الاتصال مشفّر ولا يمر عبر خادم أي جهة أخرى."
+
+#: MainActivity.kt
+msgid "On a device that is already in your mesh, choose “Add a device”. Or run this on your computer at home:"
+msgstr "على جهاز موجود في شبكة أجهزتك اختر «إضافة جهاز»، أو نفّذ هذا الأمر على الكمبيوتر في منزلك:"
+
+#: MainActivity.kt
+msgid "Scan the code here within 15 minutes."
+msgstr "امسح الرمز هنا خلال 15 دقيقة."
+
+#: MainActivity.kt
+msgid "Connecting to your home…"
+msgstr "جارٍ الاتصال بمنزلك…"
+
+#: MainActivity.kt
+msgid "Code, begins with mesh1-"
+msgstr "الرمز، ويبدأ بـ mesh1-"
+
+#: MainActivity.kt
+msgid "Join"
+msgstr "انضمام"
+
+#: MainActivity.kt
+msgid "Scan the code"
+msgstr "مسح الرمز"
+
+#: MainActivity.kt
+msgid "Paste the code instead"
+msgstr "لصق الرمز بدلًا من ذلك"
+
+#: MainActivity.kt
+msgid "Point the camera at the code on the television"
+msgstr "وجّه الكاميرا إلى الرمز على شاشة التلفاز"
+
+#: MainActivity.kt
+msgid "The television has it and is joining now."
+msgstr "وصل الرمز إلى التلفاز وهو ينضم الآن."
+
+#: MainActivity.kt
+msgid "Another device of yours has it already."
+msgstr "جهاز آخر من أجهزتك يستخدمه بالفعل."
+
+#: MainActivity.kt
+msgid "This phone is a guest here and reaches only a part of the devices."
+msgstr "هذا الهاتف ضيف هنا ولا يصل إلا إلى بعض الأجهزة."
+
+#: MainActivity.kt
+msgid "Until %s."
+msgstr "حتى %s."
+
+#: MainActivity.kt
+msgid "Add a device"
+msgstr "إضافة جهاز"
+
+#: MainActivity.kt
+msgid "Keep it on all the time"
+msgstr "إبقاؤه يعمل دائمًا"
+
+#: MainActivity.kt
+msgid "Apps that stay outside"
+msgstr "تطبيقات تبقى خارج الشبكة"
+
+#: MainActivity.kt
+msgid "Network check and log"
+msgstr "فحص الشبكة والسجل"
+
+#: MainActivity.kt
+msgid "Leave this mesh"
+msgstr "مغادرة شبكة الأجهزة"
+
+#: MainActivity.kt
+msgid "Android starts it with the phone. Tap the gear next to sovmesh and choose “Always-on VPN”. Leave “Block connections without VPN” off."
+msgstr "يشغّله Android مع الهاتف. اضغط على الترس بجانب sovmesh واختر «شبكة VPN دائمة التفعيل»، واترك «حظر الاتصالات التي لا تستخدم VPN» متوقفًا."
+
+#: MainActivity.kt
+msgid "This phone loses access to your devices. To come back, you need a new code."
+msgstr "سيفقد هذا الهاتف الوصول إلى أجهزتك. وللعودة ستحتاج إلى رمز جديد."
+
+#: MainActivity.kt
+msgid "Starting…"
+msgstr "جارٍ التشغيل…"
+
+#: MainActivity.kt
+msgid "The network is being set up."
+msgstr "يجري إعداد الشبكة."
+
+#: MainActivity.kt
+msgid "Turn it on to reach your devices."
+msgstr "شغّله للوصول إلى أجهزتك."
+
+#: MainActivity.kt
+msgid "Connected"
+msgstr "متصل"
+
+#: MainActivity.kt
+msgid "You can reach your devices."
+msgstr "يمكنك الوصول إلى أجهزتك."
+
+#: MainActivity.kt
+msgid "Home not reachable"
+msgstr "تعذّر الوصول إلى المنزل"
+
+#: MainActivity.kt
+msgid "Your direct connections go on working."
+msgstr "تستمر اتصالاتك المباشرة في العمل."
+
+#: MainActivity.kt
+msgid "Looking for your home…"
+msgstr "جارٍ البحث عن منزلك…"
+
+#: MainActivity.kt
+msgid "This can take a few seconds. If it stays like this, check that the computer at home is on and has internet."
+msgstr "قد يستغرق هذا بضع ثوانٍ. إذا بقي الأمر كذلك، فتأكد من أن الكمبيوتر في المنزل يعمل ومتصل بالإنترنت."
+
+#: MainActivity.kt
+msgid "Share a report"
+msgstr "مشاركة تقرير"
+
+#: MeshService.kt
+msgid "Devices going offline"
+msgstr "انقطاع الأجهزة"
+
+#: MeshService.kt
+msgid "It is back."
+msgstr "عاد الجهاز."
+
+#: MeshService.kt
+msgid "It is not reachable any more."
+msgstr "لم يعد الوصول إليه ممكنًا."
+
+#: MeshService.kt
+msgid "Connection"
+msgstr "الاتصال"
+
+#: MeshWidget.kt
+msgid "On, tap to turn off"
+msgstr "يعمل، اضغط للإيقاف"
+
+#: MeshWidget.kt
+msgid "Off, tap to turn on"
+msgstr "متوقف، اضغط للتشغيل"
+
+#: Outside.kt
+msgid "These apps use the internet as if sovmesh were not there, for example an app of a bank that refuses to work from elsewhere. They cannot reach your devices, and the internet through home does not protect them. If Android blocks connections without a VPN, they have no internet at all."
+msgstr "تستخدم هذه التطبيقات الإنترنت كأن sovmesh غير موجود، مثل تطبيق مصرف يرفض العمل من مكان آخر. لا يمكنها الوصول إلى أجهزتك، ولا يحميها الإنترنت عبر المنزل. وإذا كان Android يحظر الاتصالات التي لا تستخدم VPN، فلن يكون لديها إنترنت على الإطلاق."
+
+#: SendActivity.kt
+msgid "Sending to %s…"
+msgstr "جارٍ الإرسال إلى %s…"
+
+#: SendActivity.kt
+msgid "Send %d files to"
+msgstr "إرسال الملفات (%d) إلى"
+
+#: SendActivity.kt
+msgid "Send to"
+msgstr "إرسال إلى"
+
+#: SendActivity.kt
+msgid "Open sovmesh"
+msgstr "فتح sovmesh"
+
+#: SendActivity.kt
+msgid "None of your devices can receive files now. They have to be on, with sovmesh 0.8 or newer."
+msgstr "لا يمكن لأي من أجهزتك استقبال الملفات الآن. يجب أن تكون قيد التشغيل وعليها sovmesh 0.8 أو أحدث."
+
+#: Tv.kt
+msgid "On your phone, open sovmesh and choose “Add a device”."
+msgstr "افتح sovmesh على هاتفك واختر «إضافة جهاز»."
+
+#: Tv.kt
+msgid "Give the television a name, such as tv."
+msgstr "أعطِ التلفاز اسمًا، مثل tv."
+
+#: Tv.kt
+msgid "Choose “It is a television”, and scan this code."
+msgstr "اختر «إنه تلفاز» وامسح هذا الرمز."
+
+#: Tv.kt
+msgid "The phone has to be in the same home network, and needs sovmesh 0.8.4 or newer."
+msgstr "يجب أن يكون الهاتف في الشبكة المنزلية نفسها وعليه sovmesh 0.8.4 أو أحدث."
+
+#: Tv.kt
+msgid "Type an invitation instead"
+msgstr "كتابة دعوة بدلًا من ذلك"
+
+#: Tv.kt
+msgid "This television is in no home network yet. Please connect it to your Wi-Fi or with a cable."
+msgstr "هذا التلفاز ليس في أي شبكة منزلية بعد. يرجى توصيله بشبكة Wi-Fi أو بكابل."
+
+#: Tv.kt
+msgid "Version %s is there. Install it in the same way as this one."
+msgstr "الإصدار %s متوفر. ثبّته بالطريقة نفسها التي ثبّتّ بها هذا الإصدار."
+
+#: Tv.kt
+msgid "Turn off"
+msgstr "إيقاف"
+
+#: Tv.kt
+msgid "Turn on"
+msgstr "تشغيل"
+
+#: Tv.kt
+msgid "Internet through home"
+msgstr "الإنترنت عبر المنزل"
+
+#: Tv.kt
+msgid "For a television that is away: apps and websites see your home. As fast as your upload at home."
+msgstr "لتلفاز خارج المنزل: ترى التطبيقات والمواقع منزلك. السرعة هي سرعة الرفع في منزلك."
+
+#: Tv.kt
+msgid "Home network"
+msgstr "الشبكة المنزلية"
+
+#: Tv.kt
+msgid "Reach things at home without sovmesh, such as a media server."
+msgstr "الوصول إلى أشياء في المنزل ليس عليها sovmesh، مثل خادم الوسائط."
+
+#: Tv.kt
+msgid "From %s, %s"
+msgstr "من %s، %s"
+
+#: Tv.kt
+msgid "This television"
+msgstr "هذا التلفاز"
+
+#: Tv.kt
+msgid "This television loses access to your devices. To come back, it needs a new code."
+msgstr "سيفقد هذا التلفاز الوصول إلى أجهزتك. وللعودة سيحتاج إلى رمز جديد."
+
+#: Tv.kt
+msgid "Services"
+msgstr "الخدمات"
+
+#: Tv.kt
+msgid "This television has no browser. The address is %s"
+msgstr "لا يوجد متصفح على هذا التلفاز. العنوان هو %s"
+
+#: Tv.kt
+msgid "Does not answer"
+msgstr "لا يستجيب"
+
+#: Tv.kt
+msgid "Hold OK to keep a page at the top, or to let it go."
+msgstr "اضغط مطولًا على OK لتثبيت صفحة في الأعلى أو لإلغاء تثبيتها."
+
+#: Tv.kt
+msgid "On"
+msgstr "يعمل"
+
+#: Tv.kt
+msgid "Wake it up"
+msgstr "إيقاظه"
+
+#: Tv.kt
+msgid "One moment…"
+msgstr "لحظة من فضلك…"
+
+#: Tv.kt
+msgid "The signal was sent."
+msgstr "تم إرسال الإشارة."
+
+#: Tv.kt
+msgid "direct"
+msgstr "مباشر"
+
+#: Tv.kt
+msgid "through home"
+msgstr "عبر المنزل"
+
+#: Tv.kt
+msgid "No answer"
+msgstr "لا استجابة"
+
+#: Tv.kt
+msgid "Encryption"
+msgstr "التشفير"
+
+#: Update.kt
+msgid "Android first asks whether sovmesh may install its own updates. Allow it, go back, and tap the button again."
+msgstr "سيسأل Android أولًا إن كان يُسمح لـ sovmesh بتثبيت تحديثاته. اسمح بذلك ثم ارجع واضغط الزر مرة أخرى."
+
+#: Update.kt
+msgid "Android did not install it: %s"
+msgstr "لم يثبّته Android: %s"
+
+#: Update.kt
+msgid "Update: %s, %s %"
+msgstr "التحديث: %s، %s %"
+
+#: Update.kt
+msgid "Update to %s"
+msgstr "التحديث إلى %s"
+
+#: Files.kt
+msgid "Stopped"
+msgstr "تم الإيقاف"
+
+#: Files.kt
+msgid "%s did not arrive completely"
+msgstr "لم يصل %s كاملًا"
+
+#: Files.kt
+msgid "There are too many files called %s"
+msgstr "هناك ملفات كثيرة جدًا باسم %s"
+
+#: Files.kt
+msgid "Send files"
+msgstr "إرسال ملفات"
+
+#: Main.kt
+msgid "Copy a name"
+msgstr "نسخ اسم"
+
+#: Main.kt
+msgid "Close this app (the connection stays)"
+msgstr "إغلاق هذا التطبيق (يبقى الاتصال)"
+
+#: Main.kt
+msgid "The favourites could not be saved: %s"
+msgstr "تعذّر حفظ المفضلة: %s"
+
+#: Main.kt
+msgid "Received from %s, in %s."
+msgstr "تم الاستلام من %s، وهو في %s."
+
+#: Main.kt
+msgid "%s could not be saved into %s: %s"
+msgstr "تعذّر حفظ %s في %s: %s"
+
+#: Main.kt
+msgid "this is not a file"
+msgstr "هذا ليس ملفًا"
+
+#: Main.kt
+msgid "%s was not sent. %s"
+msgstr "لم يتم إرسال %s. %s"
+
+#: Screens.kt
+msgid "Not running"
+msgstr "لا يعمل"
+
+#: Screens.kt
+msgid "The background service does not answer."
+msgstr "لا تستجيب خدمة الخلفية."
+
+#: Screens.kt
+msgid "Not connected"
+msgstr "غير متصل"
+
+#: Screens.kt
+msgid "The network could not be set up: %s"
+msgstr "تعذّر إعداد الشبكة: %s"
+
+#: Screens.kt
+msgid "Windows is setting up the network. The first time this can take some minutes."
+msgstr "يعمل Windows على إعداد الشبكة. قد يستغرق ذلك بضع دقائق في المرة الأولى."
+
+#: Screens.kt
+msgid "Not set up"
+msgstr "غير مُعَدّ"
+
+#: Screens.kt
+msgid "This computer is not in a mesh yet."
+msgstr "هذا الكمبيوتر ليس في شبكة أجهزة بعد."
+
+#: Screens.kt
+msgid "Meeting point"
+msgstr "نقطة الالتقاء"
+
+#: Screens.kt
+msgid "Your devices find each other through this computer. Keep it on."
+msgstr "تجد أجهزتك بعضها بعضًا عبر هذا الكمبيوتر. أبقِه قيد التشغيل."
+
+#: Screens.kt
+msgid "If it stays like this, check that the computer at home is on and has internet."
+msgstr "إذا بقي الأمر كذلك، فتأكد من أن الكمبيوتر في المنزل يعمل ومتصل بالإنترنت."
+
+#: Screens.kt
+msgid "Close"
+msgstr "إغلاق"
+
+#: Screens.kt
+msgid "Ctrl"
+msgstr "Ctrl"
+
+#: Screens.kt
+msgid "The background service is not running"
+msgstr "خدمة الخلفية لا تعمل"
+
+#: Screens.kt
+msgid "First, a small background service"
+msgstr "أولًا، خدمة صغيرة في الخلفية"
+
+#: Screens.kt
+msgid "It keeps the connection up, also while this window is closed."
+msgstr "تحافظ على الاتصال حتى عند إغلاق هذه النافذة."
+
+#: Screens.kt
+msgid "Windows asks for your permission once."
+msgstr "سيطلب Windows إذنك مرة واحدة."
+
+#: Screens.kt
+msgid "Your system asks for your password once. This app never sees it."
+msgstr "سيطلب نظامك كلمة مرورك مرة واحدة، ولن يراها هذا التطبيق أبدًا."
+
+#: Screens.kt
+msgid "My other devices may use services on this computer, such as shared folders"
+msgstr "يمكن لأجهزتي الأخرى استخدام الخدمات على هذا الكمبيوتر، مثل المجلدات المشتركة"
+
+#: Screens.kt
+msgid "Setting up…"
+msgstr "جارٍ الإعداد…"
+
+#: Screens.kt
+msgid "Set up"
+msgstr "إعداد"
+
+#: Screens.kt
+msgid "The background service is newer than this app. Please get version %s of the app too."
+msgstr "خدمة الخلفية أحدث من هذا التطبيق. يرجى الحصول على الإصدار %s من التطبيق أيضًا."
+
+#: Screens.kt
+msgid "Get it"
+msgstr "الحصول عليه"
+
+#: Screens.kt
+msgid "The background service has another version than this app. Updating it interrupts the connection for a few seconds."
+msgstr "إصدار خدمة الخلفية يختلف عن إصدار هذا التطبيق. سيقطع تحديثها الاتصال لبضع ثوانٍ."
+
+#: Screens.kt
+msgid "You can look, but not change anything yet. Allow it once."
+msgstr "يمكنك المشاهدة، لكن لا يمكنك تغيير شيء بعد. اسمح بذلك مرة واحدة."
+
+#: Screens.kt
+msgid "You can look, but not change anything yet. Allow it once with your password."
+msgstr "يمكنك المشاهدة، لكن لا يمكنك تغيير شيء بعد. اسمح بذلك مرة واحدة بكلمة مرورك."
+
+#: Screens.kt
+msgid "Waiting for your permission…"
+msgstr "في انتظار إذنك…"
+
+#: Screens.kt
+msgid "Waiting for your password…"
+msgstr "في انتظار كلمة مرورك…"
+
+#: Screens.kt
+msgid "Update"
+msgstr "تحديث"
+
+#: Screens.kt
+msgid "Allow"
+msgstr "سماح"
+
+#: Screens.kt
+msgid "If this computer cannot find out your home's IPv4 address by itself, it asks a server of Cloudflare. That server sees the address, but none of your traffic. Without it, your devices may need IPv6 to find your home."
+msgstr "إذا لم يتمكن هذا الكمبيوتر من معرفة عنوان IPv4 لمنزلك بنفسه، فإنه يسأل خادمًا لشركة Cloudflare. يرى ذلك الخادم العنوان ولا يرى شيئًا من بياناتك. وبدونه قد تحتاج أجهزتك إلى IPv6 للعثور على منزلك."
+
+#: Screens.kt
+msgid "What is this computer?"
+msgstr "ما دور هذا الكمبيوتر؟"
+
+#: Screens.kt
+msgid "One of my devices"
+msgstr "أحد أجهزتي"
+
+#: Screens.kt
+msgid "It joins the mesh you already have. You need a code from the computer that is always on."
+msgstr "ينضم إلى شبكة الأجهزة الموجودة لديك. ستحتاج إلى رمز من الكمبيوتر الذي يعمل دائمًا."
+
+#: Screens.kt
+msgid "Join with a code"
+msgstr "انضمام برمز"
+
+#: Screens.kt
+msgid "The one that is always on"
+msgstr "الكمبيوتر الذي يعمل دائمًا"
+
+#: Screens.kt
+msgid "It becomes the meeting point, where the others find each other. Choose this for a home server, once for the whole mesh."
+msgstr "يصبح نقطة الالتقاء التي تجد فيها الأجهزة بعضها بعضًا. اختر هذا لخادم منزلي، مرة واحدة لشبكة الأجهزة كلها."
+
+#: Screens.kt
+msgid "Make it the meeting point"
+msgstr "جعله نقطة الالتقاء"
+
+#: Screens.kt
+msgid "Your router must let the others in: allow UDP port %s to this computer, for IPv6 and if possible for IPv4."
+msgstr "يجب أن يسمح جهاز التوجيه (الراوتر) بدخول الأجهزة الأخرى: اسمح بمنفذ UDP رقم %s إلى هذا الكمبيوتر، لـ IPv6 وإن أمكن لـ IPv4 أيضًا."
+
+#: Screens.kt
+msgid "Port"
+msgstr "المنفذ"
+
+#: Screens.kt
+msgid "Optional: the range of external ports your provider gives your home. It helps your devices to find it again."
+msgstr "اختياري: نطاق المنافذ الخارجية الذي يمنحه مزوّد الإنترنت لمنزلك. يساعد أجهزتك على العثور عليه من جديد."
+
+#: Screens.kt
+msgid "First"
+msgstr "الأول"
+
+#: Screens.kt
+msgid "Last"
+msgstr "الأخير"
+
+#: Screens.kt
+msgid "Start"
+msgstr "بدء"
+
+#: Screens.kt
+msgid "This computer is a guest here and reaches only a part of the devices."
+msgstr "هذا الكمبيوتر ضيف هنا ولا يصل إلا إلى بعض الأجهزة."
+
+#: Screens.kt
+msgid "Next, add your phone or your laptop."
+msgstr "أضف الآن هاتفك أو حاسوبك المحمول."
+
+#: Screens.kt
+msgid "Close the details"
+msgstr "إغلاق التفاصيل"
+
+#: Screens.kt
+msgid "Name"
+msgstr "الاسم"
+
+#: Screens.kt
+msgid "After 3 minutes, and when it is back. Only while this app runs."
+msgstr "بعد 3 دقائق، وعند عودته أيضًا. فقط أثناء عمل هذا التطبيق."
+
+#: Screens.kt
+msgid "May add and remove devices"
+msgstr "يمكنه إضافة الأجهزة وإزالتها"
+
+#: Screens.kt
+msgid "With the PIN. Turn it off if you lose the device."
+msgstr "باستخدام رمز PIN. أوقف هذا الخيار إذا فقدت الجهاز."
+
+#: Screens.kt
+msgid "With the PIN, which you have to set in the settings first. Turn it off if you lose the device."
+msgstr "باستخدام رمز PIN الذي عليك تعيينه أولًا في الإعدادات. أوقف هذا الخيار إذا فقدت الجهاز."
+
+#: Screens.kt
+msgid "Copy a report"
+msgstr "نسخ تقرير"
+
+#: Screens.kt
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: Screens.kt
+msgid "Start sovmesh when I sign in"
+msgstr "تشغيل sovmesh عند تسجيل الدخول"
+
+#: Screens.kt
+msgid "As a small icon next to the clock. The connection itself always starts with the computer."
+msgstr "كأيقونة صغيرة بجانب الساعة. أما الاتصال نفسه فيبدأ دائمًا مع الكمبيوتر."
+
+#: Screens.kt
+msgid "Name of this computer"
+msgstr "اسم هذا الكمبيوتر"
+
+#: Screens.kt
+msgid "PIN for your devices"
+msgstr "رمز PIN لأجهزتك"
+
+#: Screens.kt
+msgid "Set. Devices need it to add, rename or remove others."
+msgstr "تم تعيينه. تحتاجه الأجهزة لإضافة أجهزة أخرى أو إعادة تسميتها أو إزالتها."
+
+#: Screens.kt
+msgid "Not set. Only this computer can add devices."
+msgstr "غير معيّن. هذا الكمبيوتر وحده يمكنه إضافة الأجهزة."
+
+#: Screens.kt
+msgid "Change"
+msgstr "تغيير"
+
+#: Screens.kt
+msgid "Set a PIN"
+msgstr "تعيين رمز PIN"
+
+#: Screens.kt
+msgid "Ask a public server for the address"
+msgstr "سؤال خادم عام عن العنوان"
+
+#: Screens.kt
+msgid "Show the web pages of this computer"
+msgstr "إظهار صفحات الويب على هذا الكمبيوتر"
+
+#: Screens.kt
+msgid "sovmesh looks for them by itself, and your other devices find them under Services. Guests see only what they may open."
+msgstr "يبحث عنها sovmesh تلقائيًا، وتجدها أجهزتك الأخرى ضمن «الخدمات». يرى الضيوف ما يُسمح لهم بفتحه فقط."
+
+#: Screens.kt
+msgid "Version of the service"
+msgstr "إصدار الخدمة"
+
+#: Screens.kt
+msgid "Everything else is on the command line, see: mesh help"
+msgstr "كل ما عدا ذلك متاح في سطر الأوامر، انظر: mesh help"
+
+#: Screens.kt
+msgid "Leave this mesh?"
+msgstr "هل تريد مغادرة شبكة الأجهزة؟"
+
+#: Screens.kt
+msgid "This computer is the meeting point. All your devices lose their connection and have to be added again."
+msgstr "هذا الكمبيوتر هو نقطة الالتقاء. ستفقد كل أجهزتك اتصالها ويجب إضافتها من جديد."
+
+#: Screens.kt
+msgid "This computer loses access to your devices. To come back, it needs a new code."
+msgstr "سيفقد هذا الكمبيوتر الوصول إلى أجهزتك. وللعودة سيحتاج إلى رمز جديد."
+
+#: Screens.kt
+msgid "Leave"
+msgstr "مغادرة"
+
+#: Service.kt
+msgid "The connection to the service broke off"
+msgstr "انقطع الاتصال بالخدمة"
+
+#: Service.kt
+msgid "The service gave no answer"
+msgstr "لم تُجب الخدمة"
+
+#: Service.kt
+msgid "The file has become shorter"
+msgstr "أصبح الملف أقصر"
+
+#: Service.kt
+msgid "This needs a password window, but pkexec is missing. In a terminal: sudo %s"
+msgstr "يحتاج هذا إلى نافذة لكلمة المرور، لكن pkexec غير موجود. في الطرفية: sudo %s"
+
+#: Service.kt
+msgid "Cancelled, nothing was changed."
+msgstr "تم الإلغاء ولم يتغير شيء."
+
+#: Service.kt
+msgid "The password was not accepted, or no password window could open. In a terminal: sudo %s"
+msgstr "لم تُقبل كلمة المرور، أو تعذّر فتح نافذة لها. في الطرفية: sudo %s"
+
+#: Service.kt
+msgid "That did not work. The file %s may say why."
+msgstr "لم ينجح ذلك. قد يوضح الملف %s السبب."
+
+#: Service.kt
+msgid "Windows does not tell who you are"
+msgstr "لا يخبرنا Windows من أنت"
+
+#: Extras.kt
+msgid "On the way"
+msgstr "خارج المنزل"
+
+#: Extras.kt
+msgid "For Wi-Fi in hotels and cafés: they see only an encrypted connection, and websites see your home. It is as fast as your upload at home."
+msgstr "لشبكات Wi-Fi في الفنادق والمقاهي: لا ترى سوى اتصال مشفّر، وترى المواقع منزلك. السرعة هي سرعة الرفع في منزلك."
+
+#: Extras.kt
+msgid "Home is not reachable now, so there is no internet until you turn this off."
+msgstr "تعذّر الوصول إلى المنزل الآن، لذلك لا يوجد إنترنت حتى توقف هذا الخيار."
+
+#: Extras.kt
+msgid "Reach things without sovmesh, such as your printer or router, under their usual addresses."
+msgstr "الوصول إلى أشياء ليس عليها sovmesh، مثل الطابعة أو الراوتر، بعناوينها المعتادة."
+
+#: Extras.kt
+msgid "This does not work now: %s"
+msgstr "هذا لا يعمل الآن: %s"
+
+#: Extras.kt
+msgid "Paused. For a few minutes this Wi-Fi sees where your traffic goes. It then goes through home again by itself."
+msgstr "متوقف مؤقتًا. ترى شبكة Wi-Fi هذه لبضع دقائق إلى أين تذهب بياناتك، ثم تعود تلقائيًا عبر المنزل."
+
+#: Extras.kt
+msgid "Does this Wi-Fi want you to sign in on a page first? Pause for that, or the page cannot open."
+msgstr "هل تطلب شبكة Wi-Fi هذه تسجيل الدخول في صفحة أولًا؟ أوقف الخيار مؤقتًا لذلك، وإلا فلن تُفتح الصفحة."
+
+#: Extras.kt
+msgid "Go on now"
+msgstr "المتابعة الآن"
+
+#: Extras.kt
+msgid "Pause for 5 minutes"
+msgstr "إيقاف مؤقت لمدة 5 دقائق"
+
+#: Extras.kt
+msgid "What home offers when you are away"
+msgstr "ما يقدمه المنزل عندما تكون خارجه"
+
+#: Extras.kt
+msgid "Your devices may send their internet traffic through here. Each one decides by itself."
+msgstr "يمكن لأجهزتك إرسال بيانات الإنترنت عبر هذا الجهاز، ويقرر كل جهاز بنفسه."
+
+#: Extras.kt
+msgid "Your devices may reach the printer, the router and everything else here. Limited devices may not, unless you allow it."
+msgstr "يمكن لأجهزتك الوصول إلى الطابعة والراوتر وكل شيء آخر هنا. أما الأجهزة المقيّدة فلا يمكنها ذلك إلا إذا سمحت به."
+
+#: Extras.kt
+msgid "Allow this?"
+msgstr "هل تسمح بهذا؟"
+
+#: Extras.kt
+msgid "Stop this?"
+msgstr "هل تريد إيقاف هذا؟"
+
+#: Extras.kt
+msgid "Stop"
+msgstr "إيقاف"
+
+#: Extras.kt
+msgid "The home network, for your devices that are away"
+msgstr "الشبكة المنزلية، لأجهزتك خارج المنزل"
+
+#: Extras.kt
+msgid "Network check"
+msgstr "فحص الشبكة"
+
+#: Extras.kt
+msgid "Check again"
+msgstr "إعادة الفحص"
+
+#: Extras.kt
+msgid "The report helps somebody to help you. Public addresses and the names of your devices and files are left out."
+msgstr "يساعد التقرير من يريد مساعدتك. لا يحتوي على العناوين العامة ولا على أسماء أجهزتك وملفاتك."
+
+#: Extras.kt
+msgid "Log"
+msgstr "السجل"
+
+#: Extras.kt
+msgid "What sovmesh has done, in detail. It stays on this device."
+msgstr "ما فعله sovmesh بالتفصيل. يبقى السجل على هذا الجهاز."
+
+#: Extras.kt
+msgid "Show the log"
+msgstr "عرض السجل"
+
+#: Extras.kt
+msgid "Refresh"
+msgstr "تحديث العرض"
+
+#: Extras.kt
+msgid "Files"
+msgstr "الملفات"
+
+#: Extras.kt
+msgid "They go straight to the other device. Received files are in %s."
+msgstr "تنتقل مباشرة إلى الجهاز الآخر. تجد الملفات المستلمة في %s."
+
+#: Extras.kt
+msgid "This device cannot receive files now. It is off, or needs a newer version."
+msgstr "لا يمكن لهذا الجهاز استقبال الملفات الآن. إما أنه متوقف أو يحتاج إلى إصدار أحدث."
+
+#: Extras.kt
+msgid "Open"
+msgstr "فتح"
+
+#: Extras.kt
+msgid "From %s"
+msgstr "من %s"
+
+#: Extras.kt
+msgid "To %s"
+msgstr "إلى %s"
+
+#: Extras.kt
+msgid "%s of %s"
+msgstr "%s من %s"
+
+#: Extras.kt
+msgid "Interrupted at %s of %s. It goes on when it is sent again."
+msgstr "توقف عند %s من %s. سيُستكمل عند إرسال الملف مرة أخرى."
+
+#: Extras.kt
+msgid "Arrived, %s"
+msgstr "وصل، %s"
+
+#: Extras.kt
+msgid "Sent, %s"
+msgstr "أُرسل، %s"
+
+#: Extras.kt
+msgid "Not sent. %s"
+msgstr "لم يُرسل. %s"
+
+#: Extras.kt
+msgid "Clear"
+msgstr "إزالة من القائمة"
+
+#: Extras.kt
+msgid "It sleeps or is off"
+msgstr "إما نائم أو متوقف"
+
+#: Extras.kt
+msgid "Your computer at home can wake it, if it is connected by cable and set up for that."
+msgstr "يمكن للكمبيوتر في منزلك إيقاظه إذا كان موصولًا بكابل ومُعَدًّا لذلك."
+
+#: Extras.kt
+msgid "The signal was sent. If it works, the device is back in about a minute."
+msgstr "تم إرسال الإشارة. إذا نجح الأمر، فسيعود الجهاز خلال دقيقة تقريبًا."
+
+#: Extras.kt
+msgid "Wake"
+msgstr "إيقاظ"
+
+#: Extras.kt
+msgid "May reach"
+msgstr "يمكنه الوصول إلى"
+
+#: Extras.kt
+msgid "Until %s, then it is removed."
+msgstr "حتى %s، ثم يُزال."
+
+#: Extras.kt
+msgid "What may %s reach?"
+msgstr "إلى ماذا يمكن أن يصل %s؟"
+
+#: Extras.kt
+msgid "Save"
+msgstr "حفظ"
+
+#: Extras.kt
+msgid "Everything"
+msgstr "كل شيء"
+
+#: Extras.kt
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: Extras.kt
+msgid "the internet through home"
+msgstr "الإنترنت عبر المنزل"
+
+#: Extras.kt
+msgid "the home network"
+msgstr "الشبكة المنزلية"
+
+#: Extras.kt
+msgid "%s (port %s)"
+msgstr "%s (المنفذ %s)"
+
+#: Extras.kt
+msgid "Only what I choose, for a guest"
+msgstr "ما أختاره فقط، لضيف"
+
+#: Extras.kt
+msgid "%s (at home)"
+msgstr "%s (في المنزل)"
+
+#: Extras.kt
+msgid "Home network, such as the printer"
+msgstr "الشبكة المنزلية، مثل الطابعة"
+
+#: Extras.kt
+msgid "Ports, empty for all"
+msgstr "المنافذ، اتركه فارغًا للكل"
+
+#: Extras.kt
+msgid "For how long"
+msgstr "المدة"
+
+#: Extras.kt
+msgid "Until %s"
+msgstr "حتى %s"
+
+#: Extras.kt
+msgid "Always"
+msgstr "دائمًا"
+
+#: Extras.kt
+msgid "1 day"
+msgstr "يوم واحد"
+
+#: Extras.kt
+msgid "1 week"
+msgstr "أسبوع واحد"
+
+#: Extras.kt
+msgid "1 month"
+msgstr "شهر واحد"
+
+#: Extras.kt
+msgid "Version %s is there"
+msgstr "الإصدار %s متوفر"
+
+#: Extras.kt
+msgid "Update: %s"
+msgstr "التحديث: %s"
+
+#: Extras.kt
+msgid "The connection is away for a few seconds. If the new version does not work here, the old one comes back."
+msgstr "سينقطع الاتصال لبضع ثوانٍ. إذا لم يعمل الإصدار الجديد هنا، فسيعود القديم."
+
+#: Extras.kt
+msgid "The update did not work"
+msgstr "لم ينجح التحديث"
+
+#: Extras.kt
+msgid "Try again"
+msgstr "إعادة المحاولة"
+
+#: Extras.kt
+msgid "Update now"
+msgstr "التحديث الآن"
+
+#: Extras.kt
+msgid "What is new"
+msgstr "ما الجديد"
+
+#: Extras.kt
+msgid "New versions"
+msgstr "الإصدارات الجديدة"
+
+#: Extras.kt
+msgid "sovmesh does not look for them."
+msgstr "لا يبحث sovmesh عنها."
+
+#: Extras.kt
+msgid "sovmesh asks GitHub once a day. GitHub sees your address, but nothing about your mesh."
+msgstr "يسأل sovmesh موقع GitHub مرة في اليوم. يرى GitHub عنوانك، لكنه لا يعرف شيئًا عن شبكة أجهزتك."
+
+#: Extras.kt
+msgid "Tell me"
+msgstr "إعلامي"
+
+#: Extras.kt
+msgid "Install by itself"
+msgstr "التثبيت تلقائيًا"
+
+#: Extras.kt
+msgid "Also safe from future quantum computers (ML-KEM-768)"
+msgstr "آمن أيضًا من الحواسيب الكمومية المستقبلية (ML-KEM-768)"
+
+#: Extras.kt
+msgid "Strong, but not safe from future quantum computers yet. It becomes so when both devices and home have the newest version."
+msgstr "قوي، لكنه ليس آمنًا بعد من الحواسيب الكمومية المستقبلية. يصبح كذلك عندما يكون أحدث إصدار على الجهازين وفي المنزل."
+
+#: Extras.kt
+msgid "Protocol"
+msgstr "البروتوكول"
+
+#: Extras.kt
+msgid "Your data"
+msgstr "بياناتك"
+
+#: Extras.kt
+msgid "ChaCha20-Poly1305 with 256 bit keys. It hides the content and notices any change."
+msgstr "ChaCha20-Poly1305 بمفاتيح طولها 256 بت. يخفي المحتوى ويكشف أي تغيير."
+
+#: Extras.kt
+msgid "Key exchange"
+msgstr "تبادل المفاتيح"
+
+#: Extras.kt
+msgid "X25519 (Curve25519). New keys about every 2 minutes while there is traffic."
+msgstr "X25519 (Curve25519). مفاتيح جديدة كل دقيقتين تقريبًا ما دامت البيانات تُنقل."
+
+#: Extras.kt
+msgid "Hash and key derivation"
+msgstr "التجزئة واشتقاق المفاتيح"
+
+#: Extras.kt
+msgid "Against quantum computers"
+msgstr "ضد الحواسيب الكمومية"
+
+#: Extras.kt
+msgid "Not active for this connection"
+msgstr "غير مفعّل لهذا الاتصال"
+
+#: Extras.kt
+msgid "A random 256 bit secret in every handshake, as WireGuard's preshared key. Home makes a new one about every hour and sends it to both devices, sealed with AES-256-GCM under a key from ML-KEM-768 (FIPS 203)."
+msgstr "سر عشوائي طوله 256 بت في كل مصافحة، بصفته المفتاح المشترك مسبقًا في WireGuard. ينشئ المنزل سرًا جديدًا كل ساعة تقريبًا ويرسله إلى الجهازين مختومًا بـ AES-256-GCM تحت مفتاح من ML-KEM-768 (FIPS 203)."
+
+#: Extras.kt
+msgid "A 256 bit secret in every handshake, as WireGuard's preshared key. It comes from ML-KEM-768 (FIPS 203) with HKDF-SHA-256 and is renewed about every hour."
+msgstr "سر طوله 256 بت في كل مصافحة، بصفته المفتاح المشترك مسبقًا في WireGuard. مصدره ML-KEM-768 (FIPS 203) مع HKDF-SHA-256 ويتجدد كل ساعة تقريبًا."
+
+#: Extras.kt
+msgid "Who can read it"
+msgstr "من يمكنه قراءتها"
+
+#: Extras.kt
+msgid "The two devices, and your meeting point at home. The traffic is decrypted there and encrypted again for the other device."
+msgstr "الجهازان ونقطة الالتقاء في منزلك. تُفك هناك شيفرة البيانات ثم تُشفّر من جديد للجهاز الآخر."
+
+#: Extras.kt
+msgid "Only the two devices"
+msgstr "الجهازان فقط"
+
+#: Extras.kt
+msgid "Last handshake, with home"
+msgstr "آخر مصافحة، مع المنزل"
+
+#: Extras.kt
+msgid "Last handshake"
+msgstr "آخر مصافحة"
+
+#: Extras.kt
+msgid "%s second ago"
+msgid_plural "%s seconds ago"
+msgstr[0] "الآن"
+msgstr[1] "قبل ثانية واحدة"
+msgstr[2] "قبل ثانيتين"
+msgstr[3] "قبل %s ثوانٍ"
+msgstr[4] "قبل %s ثانية"
+msgstr[5] "قبل %s ثانية"
+
+#: Extras.kt
+msgid "Public key of %s"
+msgstr "المفتاح العام لـ %s"
+
+#: Extras.kt
+msgid "Public key of this device"
+msgstr "المفتاح العام لهذا الجهاز"
+
+#: Extras.kt
+msgid "WireGuard with ChaCha20-Poly1305, 256 bit"
+msgstr "WireGuard مع ChaCha20-Poly1305 بطول 256 بت"
+
+#: Extras.kt
+msgid "Hide details"
+msgstr "إخفاء التفاصيل"
+
+#: Extras.kt
+msgid "Show details"
+msgstr "عرض التفاصيل"
+
+#: Extras.kt
+msgid "Language"
+msgstr "اللغة"
+
+#: Extras.kt
+msgid "As the system"
+msgstr "لغة النظام"
+
+#: Frame.kt
+msgid "Devices"
+msgstr "الأجهزة"
+
+#: Manage.kt
+msgid "PIN of your mesh"
+msgstr "رمز PIN لشبكة أجهزتك"
+
+#: Manage.kt
+msgid "Use my fingerprint"
+msgstr "استخدام بصمتي"
+
+#: Manage.kt
+msgid "The PIN is there"
+msgstr "رمز PIN جاهز"
+
+#: Manage.kt
+msgid "Next time my fingerprint is enough"
+msgstr "تكفي بصمتي في المرة القادمة"
+
+#: Manage.kt
+msgid "Done"
+msgstr "تم"
+
+#: Manage.kt
+msgid "Scan this code"
+msgstr "امسح هذا الرمز"
+
+#: Manage.kt
+msgid "Give it a short name, such as phone or laptop."
+msgstr "أعطِه اسمًا قصيرًا، مثل phone أو laptop."
+
+#: Manage.kt
+msgid "It belongs to a guest"
+msgstr "إنه لضيف"
+
+#: Manage.kt
+msgid "%s has joined."
+msgstr "انضم %s."
+
+#: Manage.kt
+msgid "Next"
+msgstr "التالي"
+
+#: Manage.kt
+msgid "This code is too old. Close this and add the device again."
+msgstr "انتهت صلاحية هذا الرمز. أغلق هذه النافذة وأضف الجهاز مرة أخرى."
+
+#: Manage.kt
+msgid "On the new phone, open sovmesh and scan it:"
+msgstr "افتح sovmesh على الهاتف الجديد وامسحه:"
+
+#: Manage.kt
+msgid "It is a television: scan its code"
+msgstr "إنه تلفاز: امسح رمزه"
+
+#: Manage.kt
+msgid "On a new computer, choose \"Join with a code\" and paste it."
+msgstr "على كمبيوتر جديد اختر «انضمام برمز» ثم الصقه."
+
+#: Manage.kt
+msgid "Copy the code"
+msgstr "نسخ الرمز"
+
+#: Manage.kt
+msgid "It works once, for %s:%s more minutes. Show it to nobody else."
+msgstr "يعمل مرة واحدة، والوقت المتبقي بالدقائق %s:%s. لا تُظهره لأي شخص آخر."
+
+#: Manage.kt
+msgid "Code to scan"
+msgstr "رمز للمسح"
+
+#: Manage.kt
+msgid "New name"
+msgstr "الاسم الجديد"
+
+#: Manage.kt
+msgid "Withdraw the invitation for %s?"
+msgstr "هل تريد سحب دعوة %s؟"
+
+#: Manage.kt
+msgid "Withdraw"
+msgstr "سحب"
+
+#: Manage.kt
+msgid "Its code stops working at once."
+msgstr "يتوقف رمزها عن العمل فورًا."
+
+#: Manage.kt
+msgid "Remove %s?"
+msgstr "هل تريد إزالة %s؟"
+
+#: Manage.kt
+msgid "Remove"
+msgstr "إزالة"
+
+#: Manage.kt
+msgid "It loses access to all your devices at once. To come back, it needs a new code."
+msgstr "سيفقد فورًا الوصول إلى كل أجهزتك. وللعودة سيحتاج إلى رمز جديد."
+
+#: Manage.kt
+msgid "Nobody has used this code yet. It ends by itself in %s min."
+msgstr "لم يستخدم أحد هذا الرمز بعد. تنتهي صلاحيته تلقائيًا خلال %s د."
+
+#: Manage.kt
+msgid "Did it go to the wrong person? Withdraw it, and the code stops working at once."
+msgstr "هل وصل إلى الشخص الخطأ؟ اسحبه وسيتوقف الرمز عن العمل فورًا."
+
+#: Manage.kt
+msgid "Withdraw this invitation"
+msgstr "سحب هذه الدعوة"
+
+#: Manage.kt
+msgid "Devices that may add and remove others have to enter it each time. After 5 wrong tries they have to wait."
+msgstr "على الأجهزة التي يمكنها إضافة أجهزة أخرى وإزالتها إدخاله في كل مرة. بعد 5 محاولات خاطئة عليها الانتظار."
+
+#: Manage.kt
+msgid "New PIN, 6 to 12 digits"
+msgstr "رمز PIN الجديد، من 6 إلى 12 رقمًا"
+
+#: Manage.kt
+msgid "Once more"
+msgstr "مرة أخرى"
+
+#: Manage.kt
+msgid "Allow it once"
+msgstr "السماح مرة واحدة"
+
+#: Manage.kt
+msgid "Devices are added by the computer at home that is always on. It can let this device do that too. Run this there:"
+msgstr "يضيف الأجهزةَ الكمبيوترُ الموجود في المنزل والذي يعمل دائمًا. يمكنه السماح لهذا الجهاز بذلك أيضًا. نفّذ هذا الأمر هناك:"
+
+#: Manage.kt
+msgid "If your mesh has no PIN yet, set one there too. This device then asks for it each time:"
+msgstr "إذا لم يكن لشبكة أجهزتك رمز PIN بعد، فعيّن واحدًا هناك أيضًا. سيطلبه هذا الجهاز بعد ذلك في كل مرة:"
+
+#: Manage.kt
+msgid "Take the right back if you lose this device."
+msgstr "اسحب هذا الحق إذا فقدت هذا الجهاز."
+
+#: MeshMap.kt
+msgid "This computer"
+msgstr "هذا الكمبيوتر"
+
+#: MeshMap.kt
+msgid "You are here"
+msgstr "أنت هنا"
+
+#: MeshMap.kt
+msgid "Waiting for its code"
+msgstr "في انتظار رمزه"
+
+#: MeshMap.kt
+msgid "Not reachable"
+msgstr "غير متاح"
+
+#: MeshMap.kt
+msgid "Direct"
+msgstr "مباشر"
+
+#: MeshMap.kt
+msgid "Through home"
+msgstr "عبر المنزل"
+
+#: MeshMap.kt
+msgid "Seen %s"
+msgstr "شوهد %s"
+
+#: Parts.kt
+msgid "Connected directly"
+msgstr "متصل مباشرة"
+
+#: Parts.kt
+msgid "Connected through home"
+msgstr "متصل عبر المنزل"
+
+#: Parts.kt
+msgid "Not reachable now"
+msgstr "غير متاح الآن"
+
+#: Parts.kt
+msgid "Latency"
+msgstr "زمن الاستجابة"
+
+#: Parts.kt
+msgid "How long a message takes to this device and back."
+msgstr "الوقت الذي تستغرقه رسالة إلى هذا الجهاز والعودة منه."
+
+#: Parts.kt
+msgid "a moment ago"
+msgstr "قبل لحظات"
+
+#: Parts.kt
+msgid "%s minute ago"
+msgid_plural "%s minutes ago"
+msgstr[0] "قبل لحظات"
+msgstr[1] "قبل دقيقة واحدة"
+msgstr[2] "قبل دقيقتين"
+msgstr[3] "قبل %s دقائق"
+msgstr[4] "قبل %s دقيقة"
+msgstr[5] "قبل %s دقيقة"
+
+#: Parts.kt
+msgid "%s hour ago"
+msgid_plural "%s hours ago"
+msgstr[0] "قبل لحظات"
+msgstr[1] "قبل ساعة واحدة"
+msgstr[2] "قبل ساعتين"
+msgstr[3] "قبل %s ساعات"
+msgstr[4] "قبل %s ساعة"
+msgstr[5] "قبل %s ساعة"
+
+#: Parts.kt
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "اليوم"
+msgstr[1] "قبل يوم واحد"
+msgstr[2] "قبل يومين"
+msgstr[3] "قبل %s أيام"
+msgstr[4] "قبل %s يومًا"
+msgstr[5] "قبل %s يوم"
+
+#: Parts.kt
+msgid "Waiting, its code has not been used yet"
+msgstr "في الانتظار، لم يُستخدم رمزه بعد"
+
+#: Parts.kt
+msgid "Last seen %s"
+msgstr "آخر ظهور %s"
+
+#: Parts.kt
+msgid "Measure"
+msgstr "قياس"
+
+#: Parts.kt
+msgid "Fastest %s, average %s, slowest %s ms. No answer: %s of %s"
+msgstr "الأسرع %s، المتوسط %s، الأبطأ %s ms. بلا استجابة: %s من %s"
+
+#: Parts.kt
+msgid "Search"
+msgstr "بحث"
+
+#: Services.kt
+msgid "Add a page"
+msgstr "إضافة صفحة"
+
+#: Services.kt
+msgid "Search %s service"
+msgid_plural "Search %s services"
+msgstr[0] "بحث"
+msgstr[1] "بحث في خدمة واحدة"
+msgstr[2] "بحث في خدمتين"
+msgstr[3] "بحث في %s خدمات"
+msgstr[4] "بحث في %s خدمة"
+msgstr[5] "بحث في %s خدمة"
+
+#: Services.kt
+msgid "Tap the star of a page to keep it up here."
+msgstr "اضغط على نجمة أي صفحة لإبقائها هنا في الأعلى."
+
+#: Services.kt
+msgid "Favourites"
+msgstr "المفضلة"
+
+#: Services.kt
+msgid "Port %s"
+msgstr "المنفذ %s"
+
+#: Services.kt
+msgid "All others"
+msgstr "كل ما عداها"
+
+#: Services.kt
+msgid "Found"
+msgstr "النتائج"
+
+#: Services.kt
+msgid "Nothing fits to “%s”."
+msgstr "لا شيء يطابق «%s»."
+
+#: Services.kt
+msgid "Close the hidden ones"
+msgstr "إغلاق المخفية"
+
+#: Services.kt
+msgid "%s hidden"
+msgid_plural "%s hidden"
+msgstr[0] "لا شيء مخفي"
+msgstr[1] "صفحة مخفية واحدة"
+msgstr[2] "صفحتان مخفيتان"
+msgstr[3] "%s صفحات مخفية"
+msgstr[4] "%s صفحة مخفية"
+msgstr[5] "%s صفحة مخفية"
+
+#: Services.kt
+msgid "Show again"
+msgstr "إظهار من جديد"
+
+#: Services.kt
+msgid "sovmesh is off. Turn it on under Devices to open these."
+msgstr "sovmesh متوقف. شغّله من «الأجهزة» لفتح هذه الصفحات."
+
+#: Services.kt
+msgid "Your home is not reachable now."
+msgstr "تعذّر الوصول إلى منزلك الآن."
+
+#: Services.kt
+msgid "Your computers look for their web pages by themselves. What they find appears here."
+msgstr "تبحث أجهزتك عن صفحات الويب الموجودة عليها تلقائيًا، ويظهر هنا ما تجده."
+
+#: Services.kt
+msgid "Web pages on your own devices"
+msgstr "صفحات ويب على أجهزتك"
+
+#: Services.kt
+msgid "%s favourite does not answer"
+msgid_plural "%s favourites do not answer"
+msgstr[0] "كل المفضلة تستجيب"
+msgstr[1] "صفحة مفضلة واحدة لا تستجيب"
+msgstr[2] "صفحتان مفضلتان لا تستجيبان"
+msgstr[3] "%s صفحات مفضلة لا تستجيب"
+msgstr[4] "%s صفحة مفضلة لا تستجيب"
+msgstr[5] "%s صفحة مفضلة لا تستجيب"
+
+#: Services.kt
+msgid "Remove %s from the favourites"
+msgstr "إزالة %s من المفضلة"
+
+#: Services.kt
+msgid "Make %s a favourite"
+msgstr "إضافة %s إلى المفضلة"
+
+#: Services.kt
+msgid "Port %s, only on this computer. Its firewall keeps your other devices out."
+msgstr "المنفذ %s، على هذا الكمبيوتر فقط. جداره الناري يمنع أجهزتك الأخرى."
+
+#: Services.kt
+msgid "%s, port %s"
+msgstr "%s، المنفذ %s"
+
+#: Services.kt
+msgid "More about %s"
+msgstr "المزيد عن %s"
+
+#: Services.kt
+msgid "Copy the address"
+msgstr "نسخ العنوان"
+
+#: Services.kt
+msgid "Move forward"
+msgstr "نقل إلى الأمام"
+
+#: Services.kt
+msgid "Move back"
+msgstr "نقل إلى الخلف"
+
+#: Services.kt
+msgid "Hide"
+msgstr "إخفاء"
+
+#: Services.kt
+msgid "Only on this device. Empty brings back “%s”."
+msgstr "على هذا الجهاز فقط. اتركه فارغًا لاستعادة «%s»."
+
+#: Services.kt
+msgid "For a web page that was not found by itself, on any of your devices."
+msgstr "لصفحة ويب لم يُعثر عليها تلقائيًا، على أي من أجهزتك."
+
+#: Services.kt
+msgid "Name of the page"
+msgstr "اسم الصفحة"
+
+#: Services.kt
+msgid "Port, the number after the colon"
+msgstr "المنفذ، الرقم بعد النقطتين"
+
+#: Services.kt
+msgid "Uses https"
+msgstr "يستخدم https"
+
+#: about.go
+msgid "no answer"
+msgstr "لا استجابة"
+
+#: about.go
+msgid "this device is not connected to a mesh"
+msgstr "هذا الجهاز غير متصل بشبكة أجهزة"
+
+#: about.go
+msgid "there is no device called %s"
+msgstr "لا يوجد جهاز باسم %s"
+
+#: check.go
+msgid "The network could not be set up"
+msgstr "تعذّر إعداد الشبكة"
+
+#: check.go
+msgid "Please switch sovmesh off and on again. If that does not help, restart this device."
+msgstr "يرجى إيقاف sovmesh ثم تشغيله. إذا لم يفد ذلك، فأعد تشغيل هذا الجهاز."
+
+#: check.go
+msgid "The network is still being set up"
+msgstr "ما زال إعداد الشبكة جاريًا"
+
+#: check.go
+msgid "It started %s ago."
+msgstr "بدأ ذلك قبل %s."
+
+#: check.go
+msgid "Please wait a little. On Windows the first time can take some minutes."
+msgstr "يرجى الانتظار قليلًا. قد يستغرق الأمر بضع دقائق في المرة الأولى على Windows."
+
+#: check.go
+msgid "This device is not connected"
+msgstr "هذا الجهاز غير متصل"
+
+#: check.go
+msgid "Join a mesh, or switch the connection on."
+msgstr "انضم إلى شبكة أجهزة أو شغّل الاتصال."
+
+#: check.go
+msgid "This computer cannot be woken from afar"
+msgstr "لا يمكن إيقاظ هذا الكمبيوتر عن بُعد"
+
+#: check.go
+msgid "Its network card %s does not listen while the computer sleeps."
+msgstr "بطاقة الشبكة %s لا تستمع أثناء سكون الكمبيوتر."
+
+#: check.go
+msgid "Only if you want this: switch on “Wake on LAN” in the BIOS, and in the system with: sudo ethtool -s %s wol g"
+msgstr "فقط إذا أردت ذلك: فعّل «Wake on LAN» في BIOS، وفي النظام بالأمر: sudo ethtool -s %s wol g"
+
+#: check.go
+msgid "In the router at home, allow incoming UDP to the computer that is always on, for IPv6. Many routers call this “IPv6 host exposure” or “pinhole”."
+msgstr "اسمح في الراوتر المنزلي بدخول UDP إلى الكمبيوتر الذي يعمل دائمًا، لـ IPv6. تسمي أجهزة كثيرة ذلك «IPv6 host exposure» أو «pinhole»."
+
+#: check.go
+msgid "the computer at home"
+msgstr "الكمبيوتر في المنزل"
+
+#: check.go
+msgid "Check that it is on and has internet."
+msgstr "تأكد من أنه يعمل ومتصل بالإنترنت."
+
+#: check.go
+msgid "If it is, its router may block connections from outside."
+msgstr "إذا كان كذلك، فقد يحظر الراوتر لديه الاتصالات من الخارج."
+
+#: check.go
+msgid "This network has no IPv6, and the IPv4 address of your home is not known. Try another network."
+msgstr "لا يوجد IPv6 في هذه الشبكة، وعنوان IPv4 لمنزلك غير معروف. جرّب شبكة أخرى."
+
+#: check.go
+msgid "No connection to %v"
+msgstr "لا اتصال مع %v"
+
+#: check.go
+msgid "Known addresses that were tried: %d."
+msgstr "عدد العناوين المعروفة التي جُرّبت: %d."
+
+#: check.go
+msgid "The connection goes over IPv6."
+msgstr "يمر الاتصال عبر IPv6."
+
+#: check.go
+msgid "The connection goes over IPv4."
+msgstr "يمر الاتصال عبر IPv4."
+
+#: check.go
+msgid "The connection goes inside your home network."
+msgstr "يمر الاتصال داخل شبكتك المنزلية."
+
+#: check.go
+msgid "Connected to %v"
+msgstr "متصل مع %v"
+
+#: check.go
+msgid "This network has IPv6"
+msgstr "يوجد IPv6 في هذه الشبكة"
+
+#: check.go
+msgid "Devices can reach each other without tricks."
+msgstr "يمكن للأجهزة الوصول إلى بعضها دون حيل."
+
+#: check.go
+msgid "This network has no IPv6"
+msgstr "لا يوجد IPv6 في هذه الشبكة"
+
+#: check.go
+msgid "It works, but a direct connection to other devices is harder."
+msgstr "يعمل الأمر، لكن الاتصال المباشر بالأجهزة الأخرى أصعب."
+
+#: check.go
+msgid "If this is your own router, switch IPv6 on."
+msgstr "إذا كان هذا الراوتر لك، ففعّل IPv6."
+
+#: check.go
+msgid "This network gave your device no IPv4 address"
+msgstr "لم تمنح هذه الشبكة جهازك عنوان IPv4"
+
+#: check.go
+msgid "The mesh works over IPv6, but some websites, such as GitHub, will not open."
+msgstr "تعمل شبكة الأجهزة عبر IPv6، لكن بعض المواقع، مثل GitHub، لن تُفتح."
+
+#: check.go
+msgid "Switch Wi-Fi off and on again. If that does not help, the router or access point does not hand out addresses (DHCP). Use another Wi-Fi, or restart it."
+msgstr "أوقف Wi-Fi ثم شغّله. إذا لم يفد ذلك، فالراوتر أو نقطة الوصول لا توزع العناوين (DHCP). استخدم شبكة Wi-Fi أخرى أو أعد تشغيل الجهاز."
+
+#: check.go
+msgid "IPv4 is blocked or very strict here"
+msgstr "IPv4 محظور هنا أو مقيّد جدًا"
+
+#: check.go
+msgid "The home could not be asked for the public address of this network."
+msgstr "تعذّر سؤال المنزل عن العنوان العام لهذه الشبكة."
+
+#: check.go
+msgid "Some hotels and companies block such traffic. Mobile data may work better."
+msgstr "تحظر بعض الفنادق والشركات هذا النوع من البيانات. قد تعمل بيانات الهاتف بشكل أفضل."
+
+#: check.go
+msgid "The router here is strict"
+msgstr "الراوتر هنا متشدد"
+
+#: check.go
+msgid "It uses another port for every partner. Two devices behind such routers can only meet over IPv6 or through home."
+msgstr "يستخدم منفذًا مختلفًا لكل طرف. لا يمكن لجهازين خلف راوترات كهذه أن يلتقيا إلا عبر IPv6 أو عبر المنزل."
+
+#: check.go
+msgid "Nothing to do. If it is your own router, a setting called “full cone NAT” helps."
+msgstr "لا يلزم فعل شيء. إذا كان الراوتر لك، فقد يفيد إعداد اسمه «full cone NAT»."
+
+#: check.go
+msgid "IPv4 works"
+msgstr "IPv4 يعمل"
+
+#: check.go
+msgid "The router here keeps its ports, so direct connections are possible."
+msgstr "يحافظ الراوتر هنا على منافذه، لذلك فالاتصالات المباشرة ممكنة."
+
+#: check.go
+msgid "%s is connected directly"
+msgstr "%s متصل مباشرة"
+
+#: check.go
+msgid "A message takes %d ms there and back."
+msgstr "تستغرق الرسالة ذهابًا وإيابًا %d ms."
+
+#: check.go
+msgid "%s is resting"
+msgstr "%s في وضع الراحة"
+
+#: check.go
+msgid "Its direct connection is closed to save battery. It comes back by itself when it is used."
+msgstr "أُغلق اتصاله المباشر لتوفير البطارية. يعود تلقائيًا عند استخدامه."
+
+#: check.go
+msgid "%s goes through home"
+msgstr "%s يتصل عبر المنزل"
+
+#: check.go
+msgid "A direct connection is about to be tried."
+msgstr "ستُجرّب وصلة مباشرة بعد قليل."
+
+#: check.go
+msgid "Wait a minute and check again."
+msgstr "انتظر دقيقة ثم أعد الفحص."
+
+#: check.go
+msgid "Both have IPv6, but a router or firewall between them drops the packets."
+msgstr "لدى الاثنين IPv6، لكن راوتر أو جدارًا ناريًا بينهما يُسقط الحزم."
+
+#: check.go
+msgid "Allow UDP in the firewall of both devices. In a router at home, allow outgoing and incoming UDP for IPv6."
+msgstr "اسمح بـ UDP في الجدار الناري على الجهازين. وفي الراوتر المنزلي اسمح بخروج UDP ودخوله لـ IPv6."
+
+#: check.go
+msgid "The network of %s shows no public address for IPv4."
+msgstr "لا تُظهر شبكة %s عنوانًا عامًا لـ IPv4."
+
+#: check.go
+msgid "Try it in another network, or switch IPv6 on there."
+msgstr "جرّب شبكة أخرى، أو فعّل IPv6 هناك."
+
+#: check.go
+msgid "At least one of the two routers is too strict for IPv4."
+msgstr "أحد الراوترين على الأقل متشدد جدًا مع IPv4."
+
+#: check.go
+msgid "Switch IPv6 on in both networks if you can."
+msgstr "فعّل IPv6 في الشبكتين إن استطعت."
+
+#: check.go
+msgid "Failed tries for a direct connection: %d."
+msgstr "عدد المحاولات الفاشلة للاتصال المباشر: %d."
+
+#: check.go
+msgid "It works, but it is slower."
+msgstr "يعمل الأمر، لكنه أبطأ."
+
+#: check.go
+msgid "The network card %s loses packets"
+msgstr "بطاقة الشبكة %s تفقد حزمًا"
+
+#: check.go
+msgid "Lost: %d of %d."
+msgstr "المفقود: %d من %d."
+
+#: check.go
+msgid "With Wi-Fi: move closer to the router, or use the 5 GHz network or a cable."
+msgstr "مع Wi-Fi: اقترب من الراوتر، أو استخدم شبكة 5 GHz أو كابلًا."
+
+#: check.go
+msgid "This device may not reach everything"
+msgstr "لا يمكن لهذا الجهاز الوصول إلى كل شيء"
+
+#: check.go
+msgid "The owner of the mesh has set this."
+msgstr "حدد ذلك مالك شبكة الأجهزة."
+
+#: check.go
+msgid "%v has an older version"
+msgstr "يوجد إصدار أقدم على %v"
+
+#: check.go
+msgid "Files, limits and protection from future quantum computers need the new one."
+msgstr "تحتاج الملفات والقيود والحماية من الحواسيب الكمومية المستقبلية إلى الإصدار الجديد."
+
+#: check.go
+msgid "Update sovmesh on %v."
+msgstr "حدّث sovmesh على %v."
+
+#: check.go
+msgid "This computer has no network"
+msgstr "لا توجد شبكة على هذا الكمبيوتر"
+
+#: check.go
+msgid "Check its cable or Wi-Fi."
+msgstr "افحص الكابل أو Wi-Fi."
+
+#: check.go
+msgid "Reachable from outside over IPv6"
+msgstr "يمكن الوصول إليه من الخارج عبر IPv6"
+
+#: check.go
+msgid "A device uses it right now."
+msgstr "يستخدمه جهاز الآن."
+
+#: check.go
+msgid "IPv6 is there"
+msgstr "IPv6 موجود"
+
+#: check.go
+msgid "No device uses it at the moment, so it is not proven that the router lets them in."
+msgstr "لا يستخدمه أي جهاز حاليًا، لذلك لم يثبت أن الراوتر يسمح بالدخول."
+
+#: check.go
+msgid "Try it with a phone on mobile data. If it cannot connect:"
+msgstr "جرّبه من هاتف على بيانات الجوال. إذا تعذّر الاتصال:"
+
+#: check.go
+msgid "This home has no IPv6"
+msgstr "لا يوجد IPv6 في هذا المنزل"
+
+#: check.go
+msgid "Devices can only come in over IPv4."
+msgstr "لا يمكن للأجهزة الدخول إلا عبر IPv4."
+
+#: check.go
+msgid "Switch IPv6 on in the router if it offers that."
+msgstr "فعّل IPv6 في الراوتر إن كان يدعمه."
+
+#: check.go
+msgid "Reachable from outside over IPv4"
+msgstr "يمكن الوصول إليه من الخارج عبر IPv4"
+
+#: check.go
+msgid "The public IPv4 address of this home is known"
+msgstr "عنوان IPv4 العام لهذا المنزل معروف"
+
+#: check.go
+msgid "Devices try it too."
+msgstr "تجرّبه الأجهزة أيضًا."
+
+#: check.go
+msgid "The public IPv4 address of this home is not known"
+msgstr "عنوان IPv4 العام لهذا المنزل غير معروف"
+
+#: check.go
+msgid "Devices in networks without IPv6 cannot come in."
+msgstr "لا يمكن للأجهزة في شبكات بلا IPv6 الدخول."
+
+#: check.go
+msgid "Allow a public server to tell it: sudo mesh stun %s"
+msgstr "اسمح لخادم عام بأن يخبرنا به: sudo mesh stun %s"
+
+#: check.go
+msgid "Nobody can come in from outside"
+msgstr "لا يمكن لأحد الدخول من الخارج"
+
+#: check.go
+msgid "There is no IPv6, and the public IPv4 address is not known."
+msgstr "لا يوجد IPv6، وعنوان IPv4 العام غير معروف."
+
+#: check.go
+msgid "Devices here now: %d of %d"
+msgstr "الأجهزة المتصلة هنا الآن: %d من %d"
+
+#: check.go
+msgid "This computer is too slow for the traffic"
+msgstr "هذا الكمبيوتر أبطأ من أن ينقل كل هذه البيانات"
+
+#: check.go
+msgid "It has dropped %d of %d packets between devices."
+msgstr "أسقط %d من %d من الحزم بين الأجهزة."
+
+#: check.go
+msgid "Use a cable instead of Wi-Fi for it."
+msgstr "استخدم له كابلًا بدلًا من Wi-Fi."
+
+#: client.go
+msgid "this device has not joined a mesh yet"
+msgstr "لم ينضم هذا الجهاز إلى شبكة أجهزة بعد"
+
+#: client.go
+msgid "this device already belongs to a mesh"
+msgstr "ينتمي هذا الجهاز إلى شبكة أجهزة بالفعل"
+
+#: client.go
+msgid "an update is already running"
+msgstr "هناك تحديث قيد التنفيذ بالفعل"
+
+#: client.go
+msgid "this is already the newest version"
+msgstr "هذا هو أحدث إصدار بالفعل"
+
+#: daemon.go
+msgid "this device was removed"
+msgstr "أُزيل هذا الجهاز"
+
+#: daemon.go
+msgid "this computer already belongs to a mesh, see mesh status"
+msgstr "ينتمي هذا الكمبيوتر إلى شبكة أجهزة بالفعل، انظر mesh status"
+
+#: daemon.go
+msgid "Windows has reserved port %d, please choose another one, such as 41900"
+msgstr "حجز Windows المنفذ %d، يرجى اختيار منفذ آخر مثل 41900"
+
+#: daemon.go
+msgid "a name has up to 31 small letters, digits and dashes"
+msgstr "يتكون الاسم من 31 خانة على الأكثر: حروف لاتينية صغيرة وأرقام وشرطات"
+
+#: daemon.go
+msgid "there is already a device called %s"
+msgstr "يوجد جهاز باسم %s بالفعل"
+
+#: daemon.go
+msgid "the mesh is full"
+msgstr "شبكة الأجهزة ممتلئة"
+
+#: daemon.go
+msgid "there is no device called %s on this hub"
+msgstr "لا يوجد جهاز باسم %s على نقطة الالتقاء هذه"
+
+#: daemon.go
+msgid "%s is out now, but comes back when this computer starts again, because the list could not be stored: %w"
+msgstr "أُخرج %s الآن، لكنه سيعود عند إعادة تشغيل هذا الكمبيوتر لأن القائمة لم تُحفظ: %w"
+
+#: daemon.go
+msgid "the hub did not answer. The code may be used up or older than 15 minutes, or this network blocks the way to the hub"
+msgstr "لم تستجب نقطة الالتقاء. ربما استُخدم الرمز أو مضى عليه أكثر من 15 دقيقة، أو أن هذه الشبكة تحظر الطريق إليها"
+
+#: daemon.go
+msgid "busy, please try again"
+msgstr "مشغول، يرجى المحاولة مرة أخرى"
+
+#: daemon.go
+msgid "the service is already running"
+msgstr "الخدمة تعمل بالفعل"
+
+#: files.go
+msgid "there is not enough space on the other device for %s"
+msgstr "لا توجد مساحة كافية على الجهاز الآخر لـ %s"
+
+#: files.go
+msgid "too many files are waiting there"
+msgstr "هناك ملفات كثيرة جدًا في الانتظار"
+
+#: files.go
+msgid "this file is already on its way"
+msgstr "هذا الملف في الطريق بالفعل"
+
+#: files.go
+msgid "the disk of the other device is full"
+msgstr "مساحة التخزين على الجهاز الآخر ممتلئة"
+
+#: files.go
+msgid "this file is not here"
+msgstr "هذا الملف ليس هنا"
+
+#: files.go
+msgid "this file is still on its way"
+msgstr "ما زال هذا الملف في الطريق"
+
+#: files.go
+msgid "the other device needs a newer version of sovmesh for files"
+msgstr "يحتاج الجهاز الآخر إلى إصدار أحدث من sovmesh للملفات"
+
+#: files.go
+msgid "%s does not answer. It is off, not reachable, or needs a newer version of sovmesh"
+msgstr "لا يستجيب %s. إما أنه متوقف أو غير متاح أو يحتاج إلى إصدار أحدث من sovmesh"
+
+#: files.go
+msgid "the other device gave a strange answer"
+msgstr "أعطى الجهاز الآخر إجابة غريبة"
+
+#: files.go
+msgid "the connection has broken, please send it again. It goes on where it stopped"
+msgstr "انقطع الاتصال، يرجى إعادة الإرسال. سيُستكمل من حيث توقف"
+
+#: files.go
+msgid "there is no picture"
+msgstr "لا توجد صورة"
+
+#: icon.go
+msgid "this computer does not answer"
+msgstr "لا يستجيب هذا الكمبيوتر"
+
+#: lock_unix.go
+msgid "another update is running"
+msgstr "هناك تحديث آخر قيد التنفيذ"
+
+#: manage.go
+msgid "this device may not manage the mesh yet. Allow it once on the hub: sudo mesh admin %s"
+msgstr "لا يمكن لهذا الجهاز إدارة شبكة الأجهزة بعد. اسمح بذلك مرة واحدة على نقطة الالتقاء: sudo mesh admin %s"
+
+#: manage.go
+msgid "a device cannot remove itself, please use leave"
+msgstr "لا يمكن للجهاز أن يزيل نفسه، يرجى استخدام «مغادرة»"
+
+#: manage.go
+msgid "the computer at home does not answer, please try again"
+msgstr "لا يستجيب الكمبيوتر في المنزل، يرجى المحاولة مرة أخرى"
+
+#: manage.go
+msgid "the computer at home needs a newer version of sovmesh for this"
+msgstr "يحتاج الكمبيوتر في المنزل إلى إصدار أحدث من sovmesh لهذا"
+
+#: manage.go
+msgid "this device has not joined yet"
+msgstr "لم ينضم هذا الجهاز بعد"
+
+#: manage.go
+msgid "%s may not reach everything. Lift that first: sudo mesh access %s all"
+msgstr "لا يمكن لـ %s الوصول إلى كل شيء. ألغِ هذا القيد أولًا: sudo mesh access %s all"
+
+#: members.go
+msgid "this code is used up or too old"
+msgstr "استُخدم هذا الرمز أو انتهت صلاحيته"
+
+#: members.go
+msgid "this is not a complete code, please copy it again"
+msgstr "هذا الرمز غير كامل، يرجى نسخه مرة أخرى"
+
+#: names.go
+msgid "the name %s is taken"
+msgstr "الاسم %s مستخدم"
+
+#: peercred_darwin.go
+msgid "this needs root, please use sudo"
+msgstr "يحتاج هذا إلى صلاحيات الجذر، يرجى استخدام sudo"
+
+#: peercred_windows.go
+msgid "this needs administrator rights. Please open the terminal with “Run as administrator”"
+msgstr "يحتاج هذا إلى صلاحيات المسؤول. يرجى فتح الطرفية باستخدام «تشغيل كمسؤول»"
+
+#: pin.go
+msgid "a PIN has 6 to 12 digits"
+msgstr "يتكون رمز PIN من 6 إلى 12 رقمًا"
+
+#: pin.go
+msgid "this PIN is too easy to guess"
+msgstr "رمز PIN هذا سهل التخمين"
+
+#: pin.go
+msgid "there is no PIN yet. Set one on the hub: sudo mesh pin"
+msgstr "لا يوجد رمز PIN بعد. عيّن واحدًا على نقطة الالتقاء: sudo mesh pin"
+
+#: pin.go
+msgid "too many wrong PINs, please try again in %d minutes"
+msgstr "محاولات خاطئة كثيرة لرمز PIN، يرجى المحاولة بعد (بالدقائق): %d"
+
+#: pin.go
+msgid "this needs the PIN. If you were not asked for one, please update sovmesh on this device"
+msgstr "يحتاج هذا إلى رمز PIN. إذا لم يُطلب منك، فيرجى تحديث sovmesh على هذا الجهاز"
+
+#: pin.go
+msgid "wrong PIN, %d more before a pause"
+msgstr "رمز PIN خاطئ، عدد المحاولات المتبقية قبل التوقف المؤقت: %d"
+
+#: reception.go
+msgid "this device is in no home network"
+msgstr "هذا الجهاز ليس في أي شبكة منزلية"
+
+#: reception.go
+msgid "this is not the code that a television shows"
+msgstr "هذا ليس الرمز الذي يعرضه التلفاز"
+
+#: reception.go
+msgid "a wrong answer"
+msgstr "إجابة خاطئة"
+
+#: reception.go
+msgid "the television did not answer. Both have to be in the same network, and the television has to show the code"
+msgstr "لم يستجب التلفاز. يجب أن يكون الاثنان في الشبكة نفسها وأن يعرض التلفاز الرمز"
+
+#: release.go
+msgid "this update is not signed by the project, so it is not used"
+msgstr "هذا التحديث غير موقّع من المشروع، لذلك لن يُستخدم"
+
+#: release.go
+msgid "the server answered %s"
+msgstr "أجاب الخادم بـ %s"
+
+#: release.go
+msgid "the download has stopped in the middle"
+msgstr "توقف التنزيل في منتصفه"
+
+#: release.go
+msgid "%s is not the file that the project has signed"
+msgstr "%s ليس الملف الذي وقّعه المشروع"
+
+#: routes_linux.go
+msgid "this system drops packets that take another way back (rp_filter is 1). Set net.ipv4.conf.all.rp_filter to 2"
+msgstr "يُسقط هذا النظام الحزم التي تعود من طريق آخر (rp_filter هو 1). اضبط net.ipv4.conf.all.rp_filter على 2"
+
+#: rules.go
+msgid "a device always reaches itself"
+msgstr "يصل الجهاز إلى نفسه دائمًا"
+
+#: settings.go
+msgid "this computer is the hub, the other devices need it"
+msgstr "هذا الكمبيوتر هو نقطة الالتقاء، وتحتاجه الأجهزة الأخرى"
+
+#: settings.go
+msgid "this computer is not in a mesh yet"
+msgstr "هذا الكمبيوتر ليس في شبكة أجهزة بعد"
+
+#: tun_darwin.go
+msgid "creating the network interface needs root"
+msgstr "يحتاج إنشاء واجهة الشبكة إلى صلاحيات الجذر"
+
+#: tun_darwin.go
+msgid "the addresses of the mesh cannot be protected: %w"
+msgstr "تعذّرت حماية عناوين شبكة الأجهزة: %w"
+
+#: tun_windows.go
+msgid "creating the network interface needs administrator rights"
+msgstr "يحتاج إنشاء واجهة الشبكة إلى صلاحيات المسؤول"
+
+#: update.go
+msgid "this installation cannot update itself. Get the new version from %s"
+msgstr "لا يمكن لهذا التثبيت أن يحدّث نفسه. احصل على الإصدار الجديد من %s"
+
+#: update.go
+msgid "no answer about updates: %v"
+msgstr "لا إجابة بشأن التحديثات: %v"
+
+#: update.go
+msgid "the newest version is said to be %s, but there was %s before"
+msgstr "يُقال إن أحدث إصدار هو %s، لكن %s كان موجودًا من قبل"
+
+#: update.go
+msgid "no connection to the home"
+msgstr "لا اتصال بالمنزل"
+
+#: update.go
+msgid "another program has files of sovmesh open, a restart of the computer helps"
+msgstr "برنامج آخر يفتح ملفات sovmesh، وإعادة تشغيل الكمبيوتر تفيد"
+
+#: update.go
+msgid "looking for the newest version"
+msgstr "جارٍ البحث عن أحدث إصدار"
+
+#: update.go
+msgid "without version %s there would be no way back: %w"
+msgstr "بدون الإصدار %s لن يكون هناك سبيل للرجوع: %w"
+
+#: update.go
+msgid "the service does not answer: %w"
+msgstr "لا تستجيب الخدمة: %w"
+
+#: update.go
+msgid "downloading"
+msgstr "جارٍ التنزيل"
+
+#: update.go
+msgid "installing"
+msgstr "جارٍ التثبيت"
+
+#: update.go
+msgid "checking"
+msgstr "جارٍ الفحص"
+
+#: update.go
+msgid "going back to version %s"
+msgstr "جارٍ الرجوع إلى الإصدار %s"
+
+#: update.go
+msgid "version %s does not work here (%w), and going back failed: %w"
+msgstr "لا يعمل الإصدار %s هنا (%w)، وفشل الرجوع: %w"
+
+#: update.go
+msgid "version %s does not work here, so version %s is back: %w"
+msgstr "لا يعمل الإصدار %s هنا، لذلك عاد الإصدار %s: %w"
+
+#: update.go
+msgid "the service does not answer"
+msgstr "لا تستجيب الخدمة"
+
+#: update.go
+msgid "version %s still runs"
+msgstr "ما زال الإصدار %s يعمل"
+
+#: update.go
+msgid "the computer has lost its place in the mesh"
+msgstr "فقد الكمبيوتر مكانه في شبكة الأجهزة"
+
+#: update.go
+msgid "the network is not ready"
+msgstr "الشبكة ليست جاهزة"
+
+#: use.go
+msgid "this system cannot do that yet"
+msgstr "لا يمكن لهذا النظام فعل ذلك بعد"
+
+#: use.go
+msgid "%w. There is no internet until you switch this off"
+msgstr "%w. لن يكون هناك إنترنت حتى توقف هذا الخيار"
+
+#: use.go
+msgid "the internet does not go through home, so there is nothing to pause"
+msgstr "لا يمر الإنترنت عبر المنزل، لذلك لا يوجد ما يمكن إيقافه مؤقتًا"
+
+#: use.go
+msgid "this device needs no pause, it shows login pages by itself"
+msgstr "لا يحتاج هذا الجهاز إلى إيقاف مؤقت، فهو يعرض صفحات تسجيل الدخول تلقائيًا"
+
+#: use.go
+msgid "this computer is at home already"
+msgstr "هذا الكمبيوتر في المنزل بالفعل"
+
+#: use.go
+msgid "the hub does not offer this. Allow it there once: sudo mesh share %s on"
+msgstr "لا تتيح نقطة الالتقاء هذا. اسمح به هناك مرة واحدة: sudo mesh share %s on"
+
+#: wake.go
+msgid "the hub could not send the signal"
+msgstr "لم تتمكن نقطة الالتقاء من إرسال الإشارة"
+
+#: wake.go
+msgid "%s is already on"
+msgstr "%s يعمل بالفعل"
+
+#: wake.go
+msgid "%s has not told how to wake it. It must have been here once with a new version"
+msgstr "لم يخبرنا %s كيف نوقظه. يجب أن يكون قد اتصل هنا مرة واحدة بإصدار جديد"
+
+#: wake.go
+msgid "this device may not do that"
+msgstr "لا يُسمح لهذا الجهاز بفعل ذلك"
+
+#: mobile.go
+msgid "Android did not open the VPN interface"
+msgstr "لم يفتح Android واجهة VPN"

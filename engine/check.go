@@ -32,7 +32,7 @@ func (d *daemon) check() (out []Finding) {
 		add("bad", "The network could not be set up", problem, "Please switch sovmesh off and on again. If that does not help, restart this device.")
 		return
 	case !starting.IsZero():
-		add("info", "The network is still being set up", "It started "+time.Since(starting).Round(time.Second).String()+" ago.", "Please wait a little. On Windows the first time can take some minutes.")
+		add("info", "The network is still being set up", fmt.Sprintf("It started %s ago.", time.Since(starting).Round(time.Second)), "Please wait a little. On Windows the first time can take some minutes.")
 		return
 	case h != nil:
 		d.checkHub(h, add)
@@ -43,7 +43,7 @@ func (d *daemon) check() (out []Finding) {
 		return
 	}
 	if i := sleepsDeaf(); i != "" {
-		add("info", "This computer cannot be woken from afar", "Its network card "+i+" does not listen while the computer sleeps.", "Only if you want this: switch on “Wake on LAN” in the BIOS, and in the system with: sudo ethtool -s "+i+" wol g")
+		add("info", "This computer cannot be woken from afar", fmt.Sprintf("Its network card %s does not listen while the computer sleeps.", i), fmt.Sprintf("Only if you want this: switch on “Wake on LAN” in the BIOS, and in the system with: sudo ethtool -s %s wol g", i))
 	}
 	slices.SortStableFunc(out, func(a, b Finding) int { return rank(a.Level) - rank(b.Level) })
 	return
@@ -83,13 +83,13 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 		} else if !hub4 {
 			fix += " This network has no IPv6, and the IPv4 address of your home is not known. Try another network."
 		}
-		add("bad", "No connection to "+hub, "All of its "+strconv.Itoa(len(n.st.HubAddrs))+" known addresses were tried.", fix)
+		add("bad", fmt.Sprintf("No connection to %v", hub), fmt.Sprintf("Known addresses that were tried: %d.", len(n.st.HubAddrs)), fix)
 	} else {
-		how := map[bool]string{true: "over IPv6", false: "over IPv4"}[at.Addr().Is6()]
+		how := map[bool]string{true: "The connection goes over IPv6.", false: "The connection goes over IPv4."}[at.Addr().Is6()]
 		if at.Addr().IsPrivate() {
-			how = "inside your home network"
+			how = "The connection goes inside your home network."
 		}
-		add("good", "Connected to "+hub, "The connection goes "+how+".", "")
+		add("good", fmt.Sprintf("Connected to %v", hub), how, "")
 	}
 	if has6 {
 		add("good", "This network has IPv6", "Devices can reach each other without tricks.", "")
@@ -117,12 +117,12 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 		switch {
 		case !p.info.Online || n.resting(id):
 		case p.direct:
-			add("good", p.info.Name+" is connected directly", fmt.Sprintf("A message takes %d ms there and back.", max(1, p.rtt.Milliseconds())), "")
+			add("good", fmt.Sprintf("%s is connected directly", p.info.Name), fmt.Sprintf("A message takes %d ms there and back.", max(1, p.rtt.Milliseconds())), "")
 		case len(p.info.Ports) == 0 && p.info.Ports != nil:
 		case p.info.Rest:
-			add("good", p.info.Name+" is resting", "Its direct connection is closed to save battery. It comes back by itself when it is used.", "")
+			add("good", fmt.Sprintf("%s is resting", p.info.Name), "Its direct connection is closed to save battery. It comes back by itself when it is used.", "")
 		case failed <= 0:
-			add("info", p.info.Name+" goes through home", "A direct connection is about to be tried.", "Wait a minute and check again.")
+			add("info", fmt.Sprintf("%s goes through home", p.info.Name), "A direct connection is about to be tried.", "Wait a minute and check again.")
 		default:
 			peer6 := slices.ContainsFunc(p.info.Addrs, func(a netip.AddrPort) bool { return a.Addr().Is6() })
 			why, fix := "", ""
@@ -130,11 +130,11 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 			case has6 && peer6:
 				why, fix = "Both have IPv6, but a router or firewall between them drops the packets.", "Allow UDP in the firewall of both devices. In a router at home, allow outgoing and incoming UDP for IPv6."
 			case !p.info.Public.IsValid():
-				why, fix = "The network of "+p.info.Name+" shows no public address for IPv4.", "Try it in another network, or switch IPv6 on there."
+				why, fix = fmt.Sprintf("The network of %s shows no public address for IPv4.", p.info.Name), "Try it in another network, or switch IPv6 on there."
 			default:
 				why, fix = "At least one of the two routers is too strict for IPv4.", "Switch IPv6 on in both networks if you can."
 			}
-			add("info", p.info.Name+" goes through home", fmt.Sprintf("%d tries for a direct connection have failed. %s It works, but it is slower.", failed, why), fix)
+			add("info", fmt.Sprintf("%s goes through home", p.info.Name), fmt.Sprintf("Failed tries for a direct connection: %d. ", failed)+why+" It works, but it is slower.", fix)
 		}
 	}
 	n.wayMu.Lock()
@@ -149,14 +149,14 @@ func (n *node) checkNode(add func(level, title, text, fix string)) {
 	}
 	for _, name := range slices.Sorted(mapKeys(cards)) {
 		if c := cards[name]; c.lost*100 > c.all*3 {
-			add("bad", "The network card "+name+" loses packets", fmt.Sprintf("%d of %d did not come back.", c.lost, c.all), "With Wi-Fi: move closer to the router, or use the 5 GHz network or a cable.")
+			add("bad", fmt.Sprintf("The network card %s loses packets", name), fmt.Sprintf("Lost: %d of %d.", c.lost, c.all), "With Wi-Fi: move closer to the router, or use the 5 GHz network or a cable.")
 		}
 	}
 	if n.limited {
 		add("info", "This device may not reach everything", "The owner of the mesh has set this.", "")
 	}
 	if !n.hubCan(canQuantum) && n.hubOK() {
-		add("info", hub+" has an older version", "Files, limits and protection from future quantum computers need the new one.", "Update sovmesh on "+hub+".")
+		add("info", fmt.Sprintf("%v has an older version", hub), "Files, limits and protection from future quantum computers need the new one.", fmt.Sprintf("Update sovmesh on %v.", hub))
 	}
 }
 
@@ -202,11 +202,11 @@ func (d *daemon) checkHub(h *hub, add func(level, title, text, fix string)) {
 	case ext:
 		add("good", "The public IPv4 address of this home is known", "Devices try it too.", "")
 	case v6:
-		add("info", "The public IPv4 address of this home is not known", "Devices in networks without IPv6 cannot come in.", "Allow a public server to tell it: sudo mesh stun "+DefaultStun)
+		add("info", "The public IPv4 address of this home is not known", "Devices in networks without IPv6 cannot come in.", fmt.Sprintf("Allow a public server to tell it: sudo mesh stun %s", DefaultStun))
 	default:
-		add("bad", "Nobody can come in from outside", "There is no IPv6, and the public IPv4 address is not known.", "Allow a public server to tell it: sudo mesh stun "+DefaultStun)
+		add("bad", "Nobody can come in from outside", "There is no IPv6, and the public IPv4 address is not known.", fmt.Sprintf("Allow a public server to tell it: sudo mesh stun %s", DefaultStun))
 	}
-	add("info", fmt.Sprintf("%d of %d devices are here", on, len(h.members)), "", "")
+	add("info", fmt.Sprintf("Devices here now: %d of %d", on, len(h.members)), "", "")
 	if f, x := h.st.route.forwarded.Load(), h.st.route.dropped.Load(); x > 0 && x*100 > f {
 		add("bad", "This computer is too slow for the traffic", fmt.Sprintf("It has dropped %d of %d packets between devices.", x, f+x), "Use a cable instead of Wi-Fi for it.")
 	}

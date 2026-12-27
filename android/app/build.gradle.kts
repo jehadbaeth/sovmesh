@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.jehadbaeth.sovmesh"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.15.0"
+        versionCode = 22
+        versionName = "0.16.0"
     }
     // The key stays with the person who publishes, see packaging/new-android-key.sh.
     val key = System.getenv("ANDROID_KEYSTORE_FILE")
@@ -25,6 +25,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
     sourceSets["main"].kotlin.directories.add("../../ui/src") // shared with the desktop app
+    sourceSets["main"].resources.directories.add("../../ui/res") // the language files
 }
 
 dependencies {

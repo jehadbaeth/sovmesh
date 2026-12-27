@@ -76,7 +76,7 @@ func (h *hub) serveManage(w http.ResponseWriter, r *http.Request) {
 	h.mu.Unlock()
 	switch {
 	case name == "" || !admin || h.manage == nil:
-		http.Error(w, "this device may not manage the mesh yet. Allow it once on the hub: sudo mesh admin "+name, http.StatusForbidden)
+		http.Error(w, fmt.Sprintf("this device may not manage the mesh yet. Allow it once on the hub: sudo mesh admin %s", name), http.StatusForbidden)
 		return
 	case op == "remove" && text == name:
 		http.Error(w, "a device cannot remove itself, please use leave", http.StatusConflict)

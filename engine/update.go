@@ -111,7 +111,7 @@ func (d *daemon) setUpdates(text string) error {
 		u := d.updates()
 		switch {
 		case !u.Can:
-			return errors.New("this installation cannot update itself. Get the new version from " + updateFrom)
+			return fmt.Errorf("this installation cannot update itself. Get the new version from %s", updateFrom)
 		case u.Step != "":
 			return errors.New("an update is already running")
 		}
@@ -132,7 +132,7 @@ func (d *daemon) lookForUpdate() error {
 	defer d.mu.Unlock()
 	d.update.checked, d.update.err = time.Now(), ""
 	if err != nil {
-		d.update.err = "no answer about updates: " + err.Error()
+		d.update.err = fmt.Sprintf("no answer about updates: %v", err)
 		return errors.New(d.update.err)
 	}
 	// Whoever controls the server could offer an old list, to keep something from us.
@@ -290,7 +290,7 @@ func (i Installer) Run(ctx context.Context) error {
 		return nil
 	}
 	i.Log("version %s does not work here (%v), going back to %s", now.Version, err, i.running)
-	tell("going back to version "+i.running, 100)
+	tell(fmt.Sprintf("going back to version %s", i.running), 100)
 	// The first try may have changed nothing, then only the second answer counts.
 	back := i.Install(files[0])
 	if e := i.works(ctx, i.running, was); e != nil {

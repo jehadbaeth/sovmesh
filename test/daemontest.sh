@@ -73,7 +73,7 @@ in_ a tc qdisc del dev eth0 root
 mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done; sleep 1; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
 mesh a check > check.out; grep -q '^+ Connected to homelab' check.out && grep -q '^+ phone is connected directly' check.out; ok $? "mesh check on a device"
-mesh hub check | grep -q 'devices are here'; ok $? "mesh check on the hub"
+mesh hub check | grep -q 'Devices here now'; ok $? "mesh check on the hub"
 mesh a report > report.out; grep -q 'Newest log' report.out && ! grep -qiE '\bphone\b|homelab|big.bin' report.out; ok $? "the report has no names"
 mesh a wake phone 2>&1 | grep -q 'already on'; ok $? "a device that is on is not woken"
 stop b; cat > hear.py <<'P'

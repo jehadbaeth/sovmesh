@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -82,8 +81,8 @@ fun UpdateHere(s: Status, modifier: Modifier = Modifier) {
     var allow by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         UpdateCard(s.updates, true, { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))) } }) { scope.launch { allow = !Update.install(context) } }
-        if (allow) Text(stringResource(R.string.update_allow), style = MaterialTheme.typography.bodySmall)
-        Update.problem?.let { if (s.updates.why.isEmpty()) Text(stringResource(R.string.update_failed, it), color = MaterialTheme.colorScheme.error) }
+        if (allow) Text(t("Android first asks whether sovmesh may install its own updates. Allow it, go back, and tap the button again."), style = MaterialTheme.typography.bodySmall)
+        Update.problem?.let { if (s.updates.why.isEmpty()) Text(t("Android did not install it: %s", say(it)), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -92,8 +91,8 @@ fun TvUpdate(u: Updates) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var allow by remember { mutableStateOf(false) }
-    if (u.step.isNotEmpty()) Text("Update: ${u.step}, ${u.done} %", color = MaterialTheme.colorScheme.primary)
-    else if (u.version.isNotEmpty()) TvButton(stringResource(R.string.update_now, u.version)) { scope.launch { allow = !Update.install(context) } }
-    if (allow) Text(stringResource(R.string.update_allow), style = MaterialTheme.typography.bodyMedium)
-    (u.why.ifEmpty { Update.problem.orEmpty() }).takeIf { it.isNotEmpty() }?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+    if (u.step.isNotEmpty()) Text(t("Update: %s, %s %", say(u.step), u.done), color = MaterialTheme.colorScheme.primary)
+    else if (u.version.isNotEmpty()) TvButton(t("Update to %s", u.version)) { scope.launch { allow = !Update.install(context) } }
+    if (allow) Text(t("Android first asks whether sovmesh may install its own updates. Allow it, go back, and tap the button again."), style = MaterialTheme.typography.bodyMedium)
+    (u.why.ifEmpty { Update.problem.orEmpty() }).takeIf { it.isNotEmpty() }?.let { Text(say(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 }

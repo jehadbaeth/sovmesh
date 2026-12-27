@@ -1,0 +1,5 @@
+<resources>
+    <string name="send_label">إرسال إلى أجهزتي</string>
+    <string name="widget_about">يشغّل sovmesh ويوقفه</string>
+    <string name="widget_off">متوقف، اضغط للتشغيل</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="send_label">An meine Geräte senden</string>
+    <string name="widget_about">Schaltet sovmesh ein und aus</string>
+    <string name="widget_off">Aus, zum Einschalten tippen</string>
+</resources>

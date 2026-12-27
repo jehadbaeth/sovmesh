@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 // What the phone and the computer show in the same way.
@@ -23,24 +22,24 @@ import kotlinx.coroutines.delay
 val Green = Color(0xFF2E9E6B)
 val Amber = Color(0xFFE0A030)
 
+/** Words that several screens use. */
 object T {
-    const val HOME = "Meeting point"
-    const val DIRECT = "Connected directly"
-    const val HUB = "Connected through home"
-    const val ONLINE = "Connected"
-    const val OFFLINE = "Not reachable now"
-    const val LATENCY = "Latency"
-    const val LATENCY_TEXT = "How long a message takes to this device and back."
+    val HOME get() = t("Meeting point")
+    val DIRECT get() = t("Connected directly")
+    val HUB get() = t("Connected through home")
+    val ONLINE get() = t("Connected")
+    val OFFLINE get() = t("Not reachable now")
+    val LATENCY get() = t("Latency")
+    val LATENCY_TEXT get() = t("How long a message takes to this device and back.")
 }
 
 fun ago(unixSeconds: Long): String {
     val m = (System.currentTimeMillis() / 1000 - unixSeconds) / 60
-    fun n(count: Long, what: String) = "$count $what${if (count == 1L) "" else "s"} ago"
     return when {
-        m < 1 -> "a moment ago"
-        m < 60 -> n(m, "minute")
-        m < 48 * 60 -> n(m / 60, "hour")
-        else -> n(m / 60 / 24, "day")
+        m < 1 -> t("a moment ago")
+        m < 60 -> tn("%s minute ago", "%s minutes ago", m)
+        m < 48 * 60 -> tn("%s hour ago", "%s hours ago", m / 60)
+        else -> tn("%s day ago", "%s days ago", m / 60 / 24)
     }
 }
 
@@ -48,16 +47,16 @@ fun stateText(d: Device): String = when {
     d.state == "direct" -> T.DIRECT
     d.state == "through the hub" -> T.HUB
     d.reachable -> T.ONLINE
-    d.waiting > 0 -> "Waiting, its code has not been used yet"
-    d.lastSeen > 0 -> "Last seen " + ago(d.lastSeen)
+    d.waiting > 0 -> t("Waiting, its code has not been used yet")
+    d.lastSeen > 0 -> t("Last seen %s", ago(d.lastSeen))
     else -> T.OFFLINE
 }
 
 fun size(bytes: Long): String = when {
     bytes < 1000 -> "$bytes B"
-    bytes < 1_000_000 -> "%.0f kB".format(bytes / 1e3)
-    bytes < 1_000_000_000 -> "%.1f MB".format(bytes / 1e6)
-    else -> "%.2f GB".format(bytes / 1e9)
+    bytes < 1_000_000 -> number(bytes / 1e3, 0) + " kB"
+    bytes < 1_000_000_000 -> number(bytes / 1e6, 1) + " MB"
+    else -> number(bytes / 1e9, 2) + " GB"
 }
 
 @Composable
@@ -93,7 +92,7 @@ fun Fact(label: String, value: String) = Column {
 private const val SHOWN = 60
 
 /** Tenths only matter for small values. */
-private fun short(ms: Float) = String.format(Locale.getDefault(), if (ms < 9.95f && ms % 1f != 0f) "%.1f" else "%.0f", ms)
+private fun short(ms: Float) = number(ms, if (ms < 9.95f && ms % 1f != 0f) 1 else 0)
 
 /**
  * Measures once a second, only on request. whileVisible runs its block as long
@@ -123,26 +122,26 @@ fun LatencyView(results: List<Pong>, on: Boolean, direct: Boolean, onSwitch: () 
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val last = results.lastOrNull()
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(T.LATENCY, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (last == null) T.LATENCY_TEXT else last.ms?.let { short(it) + " ms" } ?: "No answer",
+                        if (last == null) T.LATENCY_TEXT else last.ms?.let { short(it) + " ms" } ?: t("No answer"),
                         style = if (last == null) small else MaterialTheme.typography.headlineMedium,
                     )
                     if (last?.ms != null && !direct) Text(if (last.direct) T.DIRECT else T.HUB, style = small)
                 }
-                Button(onSwitch) { Text(if (on) "Stop" else "Measure") }
+                Button(onSwitch) { Text(if (on) t("Stop") else t("Measure")) }
             }
             if (results.isNotEmpty()) {
                 Graph(results, direct)
                 val ok = results.mapNotNull { it.ms }
                 if (ok.isNotEmpty()) Text(
-                    "Fastest ${short(ok.min())}, average ${short(ok.average().toFloat())}, slowest ${short(ok.max())} ms. No answer: ${results.size - ok.size} of ${results.size}",
+                    t("Fastest %s, average %s, slowest %s ms. No answer: %s of %s", short(ok.min()), short(ok.average().toFloat()), short(ok.max()), results.size - ok.size, results.size),
                     style = small,
                 )
                 if (!direct) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Dot(Green); Text("Direct", style = small)
-                    Dot(Amber); Text("Through home", style = small)
+                    Dot(Green); Text(t("Direct"), style = small)
+                    Dot(Amber); Text(t("Through home"), style = small)
                 }
             }
         }
@@ -179,5 +178,5 @@ else all.filter { d -> listOf(d.name, d.host, d.address).any { it.contains(text.
 @Composable
 fun SearchField(all: List<Device>, text: String, change: (String) -> Unit) {
     if (all.size < 10) return
-    OutlinedTextField(text, change, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
+    OutlinedTextField(text, change, Modifier.fillMaxWidth(), label = { Text(t("Search")) }, singleLine = true)
 }

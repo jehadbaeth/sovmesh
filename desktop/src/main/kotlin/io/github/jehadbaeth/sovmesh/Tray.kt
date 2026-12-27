@@ -81,7 +81,7 @@ class BusDesktop private constructor(private val bus: DBusConnection, private va
 
     private inner class Menu : WithProperties(), Bus.Menu {
         override fun getObjectPath() = MENU
-        override fun all() = mapOf("Version" to Variant(UInt32(3)), "TextDirection" to Variant("ltr"), "Status" to Variant("normal"))
+        override fun all() = mapOf("Version" to Variant(UInt32(3)), "TextDirection" to Variant(if (Words.rtl) "rtl" else "ltr"), "Status" to Variant("normal"))
 
         private fun properties(id: Int): Map<String, Variant<*>> {
             val e = nodes[id]

@@ -45,6 +45,7 @@ Decided:
 | `engine/services.go`, `engine/icon.go`, `engine/wake.go` | Web pages on each computer and their pictures (`pages`), what the hub has heard and checked of them (`toldPages`), Wake on LAN |
 | `ui/src/.../Shelf.kt`, `Services.kt`, `Frame.kt` | Favourites and names of the services, their page, and the three places of the apps |
 | `ui/src/.../Look.kt`, `MeshMap.kt`, `Icons.kt` | Colours and letters of all apps, the living map, our signs |
+| `ui/src/.../Words.kt`, `ui/res/lang/*.po`, `ui/words.py` | The languages of the apps, see below |
 | `engine/check.go` | The network check in plain words, and the report |
 | `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
 | `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |
@@ -106,6 +107,14 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - Things move only when something has changed, and dots only while data flows (`Pulse`). An endless animation costs processor time in a window that is open all day. `LocalCalm` is on when the person asked the system for less motion.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 
+## Languages
+
+The English text is the key: `t("Add a device")`, with `%s` for names and `tn(one, many, n)` for counted things. Never put a sentence together from pieces, and never compare a translated text. States such as "direct" stay English inside.
+
+The engine, the logs and the command line speak English only. The apps translate the messages of the engine with `say()`, which finds the pattern again: `%d` is a number, `%s` a name that stays as it is, `%v` and `%w` another message that is translated too. So write messages as one plain literal in `errors.New`, `fmt.Errorf` or `fmt.Sprintf`.
+
+After a change run `ui/words.py --add` and fill in what it has added. It also runs on GitHub, and `TECHNICAL` in it names the messages that nobody has to translate. Arabic runs from right to left: look at the pictures of `desktop/test.sh` (`ar-*.png`), and use `start` and `end`, never left and right. Buttons in a line belong in a `FlowRow`, because German words are long.
+
 ## Lock order
 
 `daemon.managing` (one change to the list of devices at a time) or `daemon.pinning` (one PIN at a time), then `hub.mu`, then `daemon.mu`. A joining device takes the first and calls into the second. So `daemon` must not touch the hub while it holds its own lock once the hub is listening.
@@ -119,6 +128,7 @@ The service is called `sovmesh` and runs as LocalSystem from `C:\Program Files\s
 ```
 go vet ./... && go test -race ./...
 GOOS=windows go vet ./...
+ui/words.py
 CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
 test/nettest.sh build/mesh
 test/daemontest.sh build/mesh

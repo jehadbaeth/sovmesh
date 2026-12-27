@@ -36,7 +36,7 @@ class MeshWidget : AppWidgetProvider() {
             val tap = if (ready) PendingIntent.getBroadcast(c, 0, Intent(c, MeshWidget::class.java).setAction(PRESS), PendingIntent.FLAG_IMMUTABLE)
             else PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val v = RemoteViews(c.packageName, R.layout.widget)
-            v.setTextViewText(R.id.state, c.getString(if (on) R.string.widget_on else R.string.widget_off))
+            v.setTextViewText(R.id.state, if (on) t("On, tap to turn off") else t("Off, tap to turn on"))
             v.setInt(R.id.widget, "setBackgroundResource", if (on) R.drawable.widget_on else R.drawable.widget_off)
             v.setOnClickPendingIntent(R.id.widget, tap)
             m.updateAppWidget(me, v)

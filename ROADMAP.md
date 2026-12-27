@@ -25,6 +25,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 |---|---|
 | A page for services: favourites with their pictures, own order and names, search | done, separate on each device |
 | The same favourites on all devices | idea |
+| The apps in English, German and Arabic, as the system or chosen in the settings | done, the installers and the command line are English |
 | A living map of the mesh, and one look for all apps | done, televisions have the colours but no map |
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |

@@ -9,6 +9,7 @@ plugins {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 sourceSets["main"].kotlin.srcDir("../ui/src") // shared with the Android app
+sourceSets["main"].resources.srcDir("../ui/res") // the language files
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -24,7 +25,7 @@ dependencies {
     testImplementation("com.google.zxing:javase:3.5.4")
 }
 
-tasks.test { useJUnitPlatform(); testLogging { showStandardStreams = true } }
+tasks.test { useJUnitPlatform(); systemProperty("user.language", "en"); testLogging { showStandardStreams = true } }
 
 compose.desktop.application {
     // Small: this window needs little, and it stays open in the tray all day.

@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -107,7 +109,12 @@ private class Wire(val from: String, val to: String, val on: Boolean, val via: B
  * that this device knows of: its own ones, and those of the others with home.
  */
 @Composable
-fun MeshMap(s: Status, name: String, modifier: Modifier = Modifier, chosen: String? = null, open: (String) -> Unit) {
+fun MeshMap(s: Status, name: String, modifier: Modifier = Modifier, chosen: String? = null, open: (String) -> Unit) =
+    // A map is not mirrored, also not for those who read from the right.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Drawing(s, name, modifier, chosen, open) }
+
+@Composable
+private fun Drawing(s: Status, name: String, modifier: Modifier, chosen: String?, open: (String) -> Unit) {
     val calm = LocalCalm.current
     val pulse = remember { Pulse() }
     var busy by remember { mutableStateOf(setOf<String>()) }
@@ -204,14 +211,14 @@ private fun Node(d: Device, place: State<Offset>, middle: Offset, s: Status, own
     val on = s.running && (own || d.reachable)
     val size = if (d.hub) 68.dp else 52.dp
     val state = when {
-        own && d.hub -> if (s.running) "This computer" else "Off"
-        own -> if (s.running) "You are here" else "Off"
+        own && d.hub -> if (s.running) t("This computer") else t("Off")
+        own -> if (s.running) t("You are here") else t("Off")
         !s.running -> ""
-        d.waiting > 0 -> "Waiting for its code"
-        d.hub -> if (d.reachable) "Connected" else "Not reachable"
-        d.state == "direct" -> "Direct"
-        d.state == "through the hub" -> "Through home"
-        d.lastSeen > 0 -> "Seen " + ago(d.lastSeen)
+        d.waiting > 0 -> t("Waiting for its code")
+        d.hub -> if (d.reachable) t("Connected") else t("Not reachable")
+        d.state == "direct" -> t("Direct")
+        d.state == "through the hub" -> t("Through home")
+        d.lastSeen > 0 -> t("Seen %s", ago(d.lastSeen))
         else -> T.OFFLINE
     }
     val fill by animateColorAsState(if (!on) Color(0xFF16483B) else if (d.hub) Direct else Plate, if (calm) snap() else tween(500))
@@ -221,16 +228,18 @@ private fun Node(d: Device, place: State<Offset>, middle: Offset, s: Status, own
     val title = d.title.ifEmpty { if (d.hub) T.HOME else d.name }
     val click = !own
     Column(
-        Modifier.layout { measurable, _ ->
-            val p = measurable.measure(androidx.compose.ui.unit.Constraints(maxWidth = 132.dp.roundToPx()))
+        Modifier.layout { measurable, all ->
+            // Near the edge there is less room for the words.
+            val c = place.value
+            val room = (2 * minOf(c.x, all.maxWidth - c.x)).roundToInt()
+            val p = measurable.measure(androidx.compose.ui.unit.Constraints(maxWidth = room.coerceIn(size.roundToPx(), 132.dp.roundToPx())))
             layout(0, 0) {
-                val c = place.value
                 // Names of the upper ones are above, so that no line runs through them.
                 p.place((c.x - p.width / 2f).roundToInt(), (if (above(c, middle, d.hub)) c.y - p.height + size.toPx() / 2 else c.y - size.toPx() / 2).roundToInt())
             }
         }.clearAndSetSemantics {
             contentDescription = listOf(title, d.address, state).filter { it.isNotEmpty() }.joinToString(", ")
-            if (click) onClick("Open") { open(d.address); true }
+            if (click) onClick(t("Open")) { open(d.address); true }
         }.then(if (click) Modifier.clickable(remember { MutableInteractionSource() }, null) { open(d.address) } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {

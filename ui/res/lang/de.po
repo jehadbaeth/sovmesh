@@ -1,0 +1,2238 @@
+# Deutsch. The usual format of gettext, for example for Poedit.
+# ui/words.py checks it and adds new texts.
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\nLanguage: de\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: DeviceScreen.kt
+msgid "Copied"
+msgstr "Kopiert"
+
+#: DeviceScreen.kt
+msgid "Your devices"
+msgstr "Deine Geräte"
+
+#: DeviceScreen.kt
+msgid "Off"
+msgstr "Aus"
+
+#: DeviceScreen.kt
+msgid "Downloads"
+msgstr "Downloads"
+
+#: DeviceScreen.kt
+msgid "Address"
+msgstr "Adresse"
+
+#: DeviceScreen.kt
+msgid "Copy"
+msgstr "Kopieren"
+
+#: DeviceScreen.kt
+msgid "Share"
+msgstr "Teilen"
+
+#: DeviceScreen.kt
+msgid "Name in the mesh"
+msgstr "Name im Mesh"
+
+#: DeviceScreen.kt
+msgid "Works on this phone only if Private DNS is set to Automatic in the system settings."
+msgstr "Funktioniert auf diesem Handy nur, wenn „Privates DNS“ in den Systemeinstellungen auf „Automatisch“ steht."
+
+#: DeviceScreen.kt
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: DeviceScreen.kt
+msgid "System"
+msgstr "System"
+
+#: DeviceScreen.kt
+msgid "sovmesh version"
+msgstr "sovmesh-Version"
+
+#: DeviceScreen.kt
+msgid "Traffic since the start"
+msgstr "Datenmenge seit dem Start"
+
+#: DeviceScreen.kt
+msgid "%s received, %s sent"
+msgstr "%s empfangen, %s gesendet"
+
+#: DeviceScreen.kt
+msgid "Tell me when it goes offline"
+msgstr "Melden, wenn es offline geht"
+
+#: DeviceScreen.kt
+msgid "After 3 minutes, and when it is back. While the phone sleeps it can take longer."
+msgstr "Nach 3 Minuten, und wenn es wieder da ist. Während das Handy schläft, kann es länger dauern."
+
+#: DeviceScreen.kt
+msgid "Remove this device"
+msgstr "Dieses Gerät entfernen"
+
+#: Files.kt
+msgid "it cannot be opened"
+msgstr "sie lässt sich nicht öffnen"
+
+#: Files.kt
+msgid "%s was sent to %s"
+msgstr "%s wurde an %s gesendet"
+
+#: Files.kt
+msgid "%s was not sent: %s"
+msgstr "%s wurde nicht gesendet: %s"
+
+#: Files.kt
+msgid "No app here can open this file. It is in Downloads."
+msgstr "Keine App hier kann diese Datei öffnen. Sie liegt in den Downloads."
+
+#: Files.kt
+msgid "Received files"
+msgstr "Empfangene Dateien"
+
+#: Files.kt
+msgid "Received from %s, in Downloads"
+msgstr "Von %s empfangen, liegt in den Downloads"
+
+#: Files.kt
+msgid "%s could not be saved: %s"
+msgstr "%s konnte nicht gespeichert werden: %s"
+
+#: Files.kt
+msgid "no storage"
+msgstr "kein Speicherplatz verfügbar"
+
+#: Finger.kt
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: Finger.kt
+msgid "Confirm with your fingerprint"
+msgstr "Mit deinem Fingerabdruck bestätigen"
+
+#: Finger.kt
+msgid "Keep the PIN behind your fingerprint"
+msgstr "Die PIN hinter deinem Fingerabdruck aufbewahren"
+
+#: MainActivity.kt
+msgid "Without this permission this device cannot connect to your devices."
+msgstr "Ohne diese Erlaubnis kann sich dieses Gerät nicht mit deinen Geräten verbinden."
+
+#: MainActivity.kt
+msgid "This device has no window to allow a VPN. With a computer it works once with: adb shell appops set io.github.jehadbaeth.sovmesh ACTIVATE_VPN allow"
+msgstr "Dieses Gerät hat kein Fenster, um ein VPN zu erlauben. Mit einem Computer geht es einmalig mit: adb shell appops set io.github.jehadbaeth.sovmesh ACTIVATE_VPN allow"
+
+#: MainActivity.kt
+msgid "This is not a complete sovmesh code. Please copy the whole code."
+msgstr "Das ist kein vollständiger sovmesh-Code. Bitte kopiere den ganzen Code."
+
+#: MainActivity.kt
+msgid "Could not start: %s"
+msgstr "Start fehlgeschlagen: %s"
+
+#: MainActivity.kt
+msgid "One more step"
+msgstr "Noch ein Schritt"
+
+#: MainActivity.kt
+msgid "Android will ask whether sovmesh may set up a VPN. Only traffic between your own devices uses it. Everything else stays as it is."
+msgstr "Android fragt gleich, ob sovmesh ein VPN einrichten darf. Nur Daten zwischen deinen eigenen Geräten laufen darüber. Alles andere bleibt, wie es ist."
+
+#: MainActivity.kt
+msgid "Continue"
+msgstr "Weiter"
+
+#: MainActivity.kt
+msgid "Point the camera at the code on your computer"
+msgstr "Halte die Kamera auf den Code an deinem Computer"
+
+#: MainActivity.kt
+msgid "Your devices, together"
+msgstr "Deine Geräte, vereint"
+
+#: MainActivity.kt
+msgid "Reach your computers at home from anywhere, as if you were sitting next to them. The connection is encrypted and goes through nobody else's server."
+msgstr "Erreiche deine Computer zu Hause von überall, als säßest du daneben. Die Verbindung ist verschlüsselt und läuft über keinen fremden Server."
+
+#: MainActivity.kt
+msgid "On a device that is already in your mesh, choose “Add a device”. Or run this on your computer at home:"
+msgstr "Wähle auf einem Gerät, das schon in deinem Mesh ist, „Gerät hinzufügen“. Oder führe das auf deinem Computer zu Hause aus:"
+
+#: MainActivity.kt
+msgid "Scan the code here within 15 minutes."
+msgstr "Scanne den Code hier innerhalb von 15 Minuten."
+
+#: MainActivity.kt
+msgid "Connecting to your home…"
+msgstr "Verbinde mit deinem Zuhause…"
+
+#: MainActivity.kt
+msgid "Code, begins with mesh1-"
+msgstr "Code, beginnt mit mesh1-"
+
+#: MainActivity.kt
+msgid "Join"
+msgstr "Beitreten"
+
+#: MainActivity.kt
+msgid "Scan the code"
+msgstr "Code scannen"
+
+#: MainActivity.kt
+msgid "Paste the code instead"
+msgstr "Code stattdessen einfügen"
+
+#: MainActivity.kt
+msgid "Point the camera at the code on the television"
+msgstr "Halte die Kamera auf den Code am Fernseher"
+
+#: MainActivity.kt
+msgid "The television has it and is joining now."
+msgstr "Der Fernseher hat ihn und tritt gerade bei."
+
+#: MainActivity.kt
+msgid "Another device of yours has it already."
+msgstr "Ein anderes Gerät von dir hat sie schon."
+
+#: MainActivity.kt
+msgid "This phone is a guest here and reaches only a part of the devices."
+msgstr "Dieses Handy ist hier Gast und erreicht nur einen Teil der Geräte."
+
+#: MainActivity.kt
+msgid "Until %s."
+msgstr "Bis %s."
+
+#: MainActivity.kt
+msgid "Add a device"
+msgstr "Gerät hinzufügen"
+
+#: MainActivity.kt
+msgid "Keep it on all the time"
+msgstr "Immer eingeschaltet lassen"
+
+#: MainActivity.kt
+msgid "Apps that stay outside"
+msgstr "Apps, die außen vor bleiben"
+
+#: MainActivity.kt
+msgid "Network check and log"
+msgstr "Netzwerkprüfung und Protokoll"
+
+#: MainActivity.kt
+msgid "Leave this mesh"
+msgstr "Dieses Mesh verlassen"
+
+#: MainActivity.kt
+msgid "Android starts it with the phone. Tap the gear next to sovmesh and choose “Always-on VPN”. Leave “Block connections without VPN” off."
+msgstr "Android startet es mit dem Handy. Tippe auf das Zahnrad neben sovmesh und wähle „Durchgehend aktives VPN“. „Verbindungen ohne VPN blockieren“ bleibt aus."
+
+#: MainActivity.kt
+msgid "This phone loses access to your devices. To come back, you need a new code."
+msgstr "Dieses Handy verliert den Zugang zu deinen Geräten. Um zurückzukommen, brauchst du einen neuen Code."
+
+#: MainActivity.kt
+msgid "Starting…"
+msgstr "Startet…"
+
+#: MainActivity.kt
+msgid "The network is being set up."
+msgstr "Das Netzwerk wird eingerichtet."
+
+#: MainActivity.kt
+msgid "Turn it on to reach your devices."
+msgstr "Schalte es ein, um deine Geräte zu erreichen."
+
+#: MainActivity.kt
+msgid "Connected"
+msgstr "Verbunden"
+
+#: MainActivity.kt
+msgid "You can reach your devices."
+msgstr "Du kannst deine Geräte erreichen."
+
+#: MainActivity.kt
+msgid "Home not reachable"
+msgstr "Zuhause nicht erreichbar"
+
+#: MainActivity.kt
+msgid "Your direct connections go on working."
+msgstr "Deine direkten Verbindungen laufen weiter."
+
+#: MainActivity.kt
+msgid "Looking for your home…"
+msgstr "Suche dein Zuhause…"
+
+#: MainActivity.kt
+msgid "This can take a few seconds. If it stays like this, check that the computer at home is on and has internet."
+msgstr "Das kann ein paar Sekunden dauern. Wenn es so bleibt, prüfe, ob der Computer zu Hause an ist und Internet hat."
+
+#: MainActivity.kt
+msgid "Share a report"
+msgstr "Bericht teilen"
+
+#: MeshService.kt
+msgid "Devices going offline"
+msgstr "Geräte, die offline gehen"
+
+#: MeshService.kt
+msgid "It is back."
+msgstr "Es ist wieder da."
+
+#: MeshService.kt
+msgid "It is not reachable any more."
+msgstr "Es ist nicht mehr erreichbar."
+
+#: MeshService.kt
+msgid "Connection"
+msgstr "Verbindung"
+
+#: MeshWidget.kt
+msgid "On, tap to turn off"
+msgstr "An, zum Ausschalten tippen"
+
+#: MeshWidget.kt
+msgid "Off, tap to turn on"
+msgstr "Aus, zum Einschalten tippen"
+
+#: Outside.kt
+msgid "These apps use the internet as if sovmesh were not there, for example an app of a bank that refuses to work from elsewhere. They cannot reach your devices, and the internet through home does not protect them. If Android blocks connections without a VPN, they have no internet at all."
+msgstr "Diese Apps nutzen das Internet, als gäbe es sovmesh nicht, zum Beispiel eine Bank-App, die von anderswo nicht funktionieren will. Sie können deine Geräte nicht erreichen, und das Internet über Zuhause schützt sie nicht. Wenn Android Verbindungen ohne VPN blockiert, haben sie gar kein Internet."
+
+#: SendActivity.kt
+msgid "Sending to %s…"
+msgstr "Sende an %s…"
+
+#: SendActivity.kt
+msgid "Send %d files to"
+msgstr "%d Dateien senden an"
+
+#: SendActivity.kt
+msgid "Send to"
+msgstr "Senden an"
+
+#: SendActivity.kt
+msgid "Open sovmesh"
+msgstr "sovmesh öffnen"
+
+#: SendActivity.kt
+msgid "None of your devices can receive files now. They have to be on, with sovmesh 0.8 or newer."
+msgstr "Keines deiner Geräte kann gerade Dateien empfangen. Sie müssen an sein, mit sovmesh 0.8 oder neuer."
+
+#: Tv.kt
+msgid "On your phone, open sovmesh and choose “Add a device”."
+msgstr "Öffne sovmesh auf deinem Handy und wähle „Gerät hinzufügen“."
+
+#: Tv.kt
+msgid "Give the television a name, such as tv."
+msgstr "Gib dem Fernseher einen Namen, zum Beispiel tv."
+
+#: Tv.kt
+msgid "Choose “It is a television”, and scan this code."
+msgstr "Wähle „Es ist ein Fernseher“ und scanne diesen Code."
+
+#: Tv.kt
+msgid "The phone has to be in the same home network, and needs sovmesh 0.8.4 or newer."
+msgstr "Das Handy muss im selben Heimnetz sein und braucht sovmesh 0.8.4 oder neuer."
+
+#: Tv.kt
+msgid "Type an invitation instead"
+msgstr "Stattdessen eine Einladung eintippen"
+
+#: Tv.kt
+msgid "This television is in no home network yet. Please connect it to your Wi-Fi or with a cable."
+msgstr "Dieser Fernseher ist noch in keinem Heimnetz. Bitte verbinde ihn mit deinem WLAN oder per Kabel."
+
+#: Tv.kt
+msgid "Version %s is there. Install it in the same way as this one."
+msgstr "Version %s ist da. Installiere sie genauso wie diese."
+
+#: Tv.kt
+msgid "Turn off"
+msgstr "Ausschalten"
+
+#: Tv.kt
+msgid "Turn on"
+msgstr "Einschalten"
+
+#: Tv.kt
+msgid "Internet through home"
+msgstr "Internet über Zuhause"
+
+#: Tv.kt
+msgid "For a television that is away: apps and websites see your home. As fast as your upload at home."
+msgstr "Für einen Fernseher unterwegs: Apps und Webseiten sehen dein Zuhause. So schnell wie dein Upload zu Hause."
+
+#: Tv.kt
+msgid "Home network"
+msgstr "Heimnetz"
+
+#: Tv.kt
+msgid "Reach things at home without sovmesh, such as a media server."
+msgstr "Erreiche Dinge zu Hause ohne sovmesh, zum Beispiel einen Medienserver."
+
+#: Tv.kt
+msgid "From %s, %s"
+msgstr "Von %s, %s"
+
+#: Tv.kt
+msgid "This television"
+msgstr "Dieser Fernseher"
+
+#: Tv.kt
+msgid "This television loses access to your devices. To come back, it needs a new code."
+msgstr "Dieser Fernseher verliert den Zugang zu deinen Geräten. Um zurückzukommen, braucht er einen neuen Code."
+
+#: Tv.kt
+msgid "Services"
+msgstr "Dienste"
+
+#: Tv.kt
+msgid "This television has no browser. The address is %s"
+msgstr "Dieser Fernseher hat keinen Browser. Die Adresse ist %s"
+
+#: Tv.kt
+msgid "Does not answer"
+msgstr "Antwortet nicht"
+
+#: Tv.kt
+msgid "Hold OK to keep a page at the top, or to let it go."
+msgstr "Halte OK gedrückt, um eine Seite oben zu behalten oder wieder loszulassen."
+
+#: Tv.kt
+msgid "On"
+msgstr "An"
+
+#: Tv.kt
+msgid "Wake it up"
+msgstr "Aufwecken"
+
+#: Tv.kt
+msgid "One moment…"
+msgstr "Einen Moment…"
+
+#: Tv.kt
+msgid "The signal was sent."
+msgstr "Das Signal wurde gesendet."
+
+#: Tv.kt
+msgid "direct"
+msgstr "direkt"
+
+#: Tv.kt
+msgid "through home"
+msgstr "über Zuhause"
+
+#: Tv.kt
+msgid "No answer"
+msgstr "Keine Antwort"
+
+#: Tv.kt
+msgid "Encryption"
+msgstr "Verschlüsselung"
+
+#: Update.kt
+msgid "Android first asks whether sovmesh may install its own updates. Allow it, go back, and tap the button again."
+msgstr "Android fragt zuerst, ob sovmesh seine eigenen Updates installieren darf. Erlaube es, geh zurück und tippe noch einmal auf den Knopf."
+
+#: Update.kt
+msgid "Android did not install it: %s"
+msgstr "Android hat es nicht installiert: %s"
+
+#: Update.kt
+msgid "Update: %s, %s %"
+msgstr "Update: %s, %s %"
+
+#: Update.kt
+msgid "Update to %s"
+msgstr "Auf %s aktualisieren"
+
+#: Files.kt
+msgid "Stopped"
+msgstr "Angehalten"
+
+#: Files.kt
+msgid "%s did not arrive completely"
+msgstr "%s ist nicht vollständig angekommen"
+
+#: Files.kt
+msgid "There are too many files called %s"
+msgstr "Es gibt zu viele Dateien mit dem Namen %s"
+
+#: Files.kt
+msgid "Send files"
+msgstr "Dateien senden"
+
+#: Main.kt
+msgid "Copy a name"
+msgstr "Namen kopieren"
+
+#: Main.kt
+msgid "Close this app (the connection stays)"
+msgstr "Diese App schließen (die Verbindung bleibt)"
+
+#: Main.kt
+msgid "The favourites could not be saved: %s"
+msgstr "Die Favoriten konnten nicht gespeichert werden: %s"
+
+#: Main.kt
+msgid "Received from %s, in %s."
+msgstr "Von %s empfangen, liegt in %s."
+
+#: Main.kt
+msgid "%s could not be saved into %s: %s"
+msgstr "%s konnte nicht in %s gespeichert werden: %s"
+
+#: Main.kt
+msgid "this is not a file"
+msgstr "das ist keine Datei"
+
+#: Main.kt
+msgid "%s was not sent. %s"
+msgstr "%s wurde nicht gesendet. %s"
+
+#: Screens.kt
+msgid "Not running"
+msgstr "Läuft nicht"
+
+#: Screens.kt
+msgid "The background service does not answer."
+msgstr "Der Hintergrunddienst antwortet nicht."
+
+#: Screens.kt
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+#: Screens.kt
+msgid "The network could not be set up: %s"
+msgstr "Das Netzwerk konnte nicht eingerichtet werden: %s"
+
+#: Screens.kt
+msgid "Windows is setting up the network. The first time this can take some minutes."
+msgstr "Windows richtet das Netzwerk ein. Beim ersten Mal kann das ein paar Minuten dauern."
+
+#: Screens.kt
+msgid "Not set up"
+msgstr "Nicht eingerichtet"
+
+#: Screens.kt
+msgid "This computer is not in a mesh yet."
+msgstr "Dieser Computer ist noch in keinem Mesh."
+
+#: Screens.kt
+msgid "Meeting point"
+msgstr "Treffpunkt"
+
+#: Screens.kt
+msgid "Your devices find each other through this computer. Keep it on."
+msgstr "Deine Geräte finden einander über diesen Computer. Lass ihn eingeschaltet."
+
+#: Screens.kt
+msgid "If it stays like this, check that the computer at home is on and has internet."
+msgstr "Wenn es so bleibt, prüfe, ob der Computer zu Hause an ist und Internet hat."
+
+#: Screens.kt
+msgid "Close"
+msgstr "Schließen"
+
+#: Screens.kt
+msgid "Ctrl"
+msgstr "Strg"
+
+#: Screens.kt
+msgid "The background service is not running"
+msgstr "Der Hintergrunddienst läuft nicht"
+
+#: Screens.kt
+msgid "First, a small background service"
+msgstr "Zuerst ein kleiner Hintergrunddienst"
+
+#: Screens.kt
+msgid "It keeps the connection up, also while this window is closed."
+msgstr "Er hält die Verbindung aufrecht, auch wenn dieses Fenster geschlossen ist."
+
+#: Screens.kt
+msgid "Windows asks for your permission once."
+msgstr "Windows fragt dich einmal um Erlaubnis."
+
+#: Screens.kt
+msgid "Your system asks for your password once. This app never sees it."
+msgstr "Dein System fragt einmal nach deinem Passwort. Diese App bekommt es nie zu sehen."
+
+#: Screens.kt
+msgid "My other devices may use services on this computer, such as shared folders"
+msgstr "Meine anderen Geräte dürfen Dienste auf diesem Computer nutzen, zum Beispiel freigegebene Ordner"
+
+#: Screens.kt
+msgid "Setting up…"
+msgstr "Wird eingerichtet…"
+
+#: Screens.kt
+msgid "Set up"
+msgstr "Einrichten"
+
+#: Screens.kt
+msgid "The background service is newer than this app. Please get version %s of the app too."
+msgstr "Der Hintergrunddienst ist neuer als diese App. Bitte hole auch die App in Version %s."
+
+#: Screens.kt
+msgid "Get it"
+msgstr "Holen"
+
+#: Screens.kt
+msgid "The background service has another version than this app. Updating it interrupts the connection for a few seconds."
+msgstr "Der Hintergrunddienst hat eine andere Version als diese App. Die Aktualisierung unterbricht die Verbindung für ein paar Sekunden."
+
+#: Screens.kt
+msgid "You can look, but not change anything yet. Allow it once."
+msgstr "Du kannst alles ansehen, aber noch nichts ändern. Erlaube es einmalig."
+
+#: Screens.kt
+msgid "You can look, but not change anything yet. Allow it once with your password."
+msgstr "Du kannst alles ansehen, aber noch nichts ändern. Erlaube es einmalig mit deinem Passwort."
+
+#: Screens.kt
+msgid "Waiting for your permission…"
+msgstr "Warte auf deine Erlaubnis…"
+
+#: Screens.kt
+msgid "Waiting for your password…"
+msgstr "Warte auf dein Passwort…"
+
+#: Screens.kt
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: Screens.kt
+msgid "Allow"
+msgstr "Erlauben"
+
+#: Screens.kt
+msgid "If this computer cannot find out your home's IPv4 address by itself, it asks a server of Cloudflare. That server sees the address, but none of your traffic. Without it, your devices may need IPv6 to find your home."
+msgstr "Wenn dieser Computer die IPv4-Adresse deines Zuhauses nicht selbst herausfindet, fragt er einen Server von Cloudflare. Dieser Server sieht die Adresse, aber nichts von deinen Daten. Ohne ihn brauchen deine Geräte vielleicht IPv6, um dein Zuhause zu finden."
+
+#: Screens.kt
+msgid "What is this computer?"
+msgstr "Was ist dieser Computer?"
+
+#: Screens.kt
+msgid "One of my devices"
+msgstr "Eines meiner Geräte"
+
+#: Screens.kt
+msgid "It joins the mesh you already have. You need a code from the computer that is always on."
+msgstr "Er tritt dem Mesh bei, das du schon hast. Du brauchst einen Code von dem Computer, der immer an ist."
+
+#: Screens.kt
+msgid "Join with a code"
+msgstr "Mit einem Code beitreten"
+
+#: Screens.kt
+msgid "The one that is always on"
+msgstr "Der Computer, der immer an ist"
+
+#: Screens.kt
+msgid "It becomes the meeting point, where the others find each other. Choose this for a home server, once for the whole mesh."
+msgstr "Er wird zum Treffpunkt, an dem die anderen einander finden. Wähle das für einen Heimserver, einmal für das ganze Mesh."
+
+#: Screens.kt
+msgid "Make it the meeting point"
+msgstr "Zum Treffpunkt machen"
+
+#: Screens.kt
+msgid "Your router must let the others in: allow UDP port %s to this computer, for IPv6 and if possible for IPv4."
+msgstr "Dein Router muss die anderen hereinlassen: Erlaube UDP-Port %s zu diesem Computer, für IPv6 und möglichst auch für IPv4."
+
+#: Screens.kt
+msgid "Port"
+msgstr "Port"
+
+#: Screens.kt
+msgid "Optional: the range of external ports your provider gives your home. It helps your devices to find it again."
+msgstr "Freiwillig: der Bereich externer Ports, den dein Anbieter deinem Zuhause gibt. Er hilft deinen Geräten, es wiederzufinden."
+
+#: Screens.kt
+msgid "First"
+msgstr "Erster"
+
+#: Screens.kt
+msgid "Last"
+msgstr "Letzter"
+
+#: Screens.kt
+msgid "Start"
+msgstr "Starten"
+
+#: Screens.kt
+msgid "This computer is a guest here and reaches only a part of the devices."
+msgstr "Dieser Computer ist hier Gast und erreicht nur einen Teil der Geräte."
+
+#: Screens.kt
+msgid "Next, add your phone or your laptop."
+msgstr "Füge als Nächstes dein Handy oder deinen Laptop hinzu."
+
+#: Screens.kt
+msgid "Close the details"
+msgstr "Details schließen"
+
+#: Screens.kt
+msgid "Name"
+msgstr "Name"
+
+#: Screens.kt
+msgid "After 3 minutes, and when it is back. Only while this app runs."
+msgstr "Nach 3 Minuten, und wenn es wieder da ist. Nur solange diese App läuft."
+
+#: Screens.kt
+msgid "May add and remove devices"
+msgstr "Darf Geräte hinzufügen und entfernen"
+
+#: Screens.kt
+msgid "With the PIN. Turn it off if you lose the device."
+msgstr "Mit der PIN. Schalte es aus, wenn du das Gerät verlierst."
+
+#: Screens.kt
+msgid "With the PIN, which you have to set in the settings first. Turn it off if you lose the device."
+msgstr "Mit der PIN, die du erst in den Einstellungen festlegen musst. Schalte es aus, wenn du das Gerät verlierst."
+
+#: Screens.kt
+msgid "Copy a report"
+msgstr "Bericht kopieren"
+
+#: Screens.kt
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: Screens.kt
+msgid "Start sovmesh when I sign in"
+msgstr "sovmesh starten, wenn ich mich anmelde"
+
+#: Screens.kt
+msgid "As a small icon next to the clock. The connection itself always starts with the computer."
+msgstr "Als kleines Symbol neben der Uhr. Die Verbindung selbst startet immer mit dem Computer."
+
+#: Screens.kt
+msgid "Name of this computer"
+msgstr "Name dieses Computers"
+
+#: Screens.kt
+msgid "PIN for your devices"
+msgstr "PIN für deine Geräte"
+
+#: Screens.kt
+msgid "Set. Devices need it to add, rename or remove others."
+msgstr "Festgelegt. Geräte brauchen sie, um andere hinzuzufügen, umzubenennen oder zu entfernen."
+
+#: Screens.kt
+msgid "Not set. Only this computer can add devices."
+msgstr "Nicht festgelegt. Nur dieser Computer kann Geräte hinzufügen."
+
+#: Screens.kt
+msgid "Change"
+msgstr "Ändern"
+
+#: Screens.kt
+msgid "Set a PIN"
+msgstr "PIN festlegen"
+
+#: Screens.kt
+msgid "Ask a public server for the address"
+msgstr "Einen öffentlichen Server nach der Adresse fragen"
+
+#: Screens.kt
+msgid "Show the web pages of this computer"
+msgstr "Die Webseiten dieses Computers zeigen"
+
+#: Screens.kt
+msgid "sovmesh looks for them by itself, and your other devices find them under Services. Guests see only what they may open."
+msgstr "sovmesh sucht sie von selbst, und deine anderen Geräte finden sie unter „Dienste“. Gäste sehen nur, was sie öffnen dürfen."
+
+#: Screens.kt
+msgid "Version of the service"
+msgstr "Version des Dienstes"
+
+#: Screens.kt
+msgid "Everything else is on the command line, see: mesh help"
+msgstr "Alles andere gibt es auf der Kommandozeile, siehe: mesh help"
+
+#: Screens.kt
+msgid "Leave this mesh?"
+msgstr "Dieses Mesh verlassen?"
+
+#: Screens.kt
+msgid "This computer is the meeting point. All your devices lose their connection and have to be added again."
+msgstr "Dieser Computer ist der Treffpunkt. Alle deine Geräte verlieren ihre Verbindung und müssen neu hinzugefügt werden."
+
+#: Screens.kt
+msgid "This computer loses access to your devices. To come back, it needs a new code."
+msgstr "Dieser Computer verliert den Zugang zu deinen Geräten. Um zurückzukommen, braucht er einen neuen Code."
+
+#: Screens.kt
+msgid "Leave"
+msgstr "Verlassen"
+
+#: Service.kt
+msgid "The connection to the service broke off"
+msgstr "Die Verbindung zum Dienst ist abgebrochen"
+
+#: Service.kt
+msgid "The service gave no answer"
+msgstr "Der Dienst gab keine Antwort"
+
+#: Service.kt
+msgid "The file has become shorter"
+msgstr "Die Datei ist kürzer geworden"
+
+#: Service.kt
+msgid "This needs a password window, but pkexec is missing. In a terminal: sudo %s"
+msgstr "Dafür braucht es ein Passwortfenster, aber pkexec fehlt. In einem Terminal: sudo %s"
+
+#: Service.kt
+msgid "Cancelled, nothing was changed."
+msgstr "Abgebrochen, nichts wurde geändert."
+
+#: Service.kt
+msgid "The password was not accepted, or no password window could open. In a terminal: sudo %s"
+msgstr "Das Passwort wurde nicht angenommen, oder es konnte kein Passwortfenster öffnen. In einem Terminal: sudo %s"
+
+#: Service.kt
+msgid "That did not work. The file %s may say why."
+msgstr "Das hat nicht geklappt. In der Datei %s steht vielleicht, warum."
+
+#: Service.kt
+msgid "Windows does not tell who you are"
+msgstr "Windows verrät nicht, wer du bist"
+
+#: Extras.kt
+msgid "On the way"
+msgstr "Unterwegs"
+
+#: Extras.kt
+msgid "For Wi-Fi in hotels and cafés: they see only an encrypted connection, and websites see your home. It is as fast as your upload at home."
+msgstr "Für WLAN in Hotels und Cafés: Sie sehen nur eine verschlüsselte Verbindung, und Webseiten sehen dein Zuhause. Es ist so schnell wie dein Upload zu Hause."
+
+#: Extras.kt
+msgid "Home is not reachable now, so there is no internet until you turn this off."
+msgstr "Dein Zuhause ist gerade nicht erreichbar, daher gibt es kein Internet, bis du das hier ausschaltest."
+
+#: Extras.kt
+msgid "Reach things without sovmesh, such as your printer or router, under their usual addresses."
+msgstr "Erreiche Dinge ohne sovmesh, zum Beispiel deinen Drucker oder Router, unter ihren üblichen Adressen."
+
+#: Extras.kt
+msgid "This does not work now: %s"
+msgstr "Das funktioniert gerade nicht: %s"
+
+#: Extras.kt
+msgid "Paused. For a few minutes this Wi-Fi sees where your traffic goes. It then goes through home again by itself."
+msgstr "Pausiert. Ein paar Minuten lang sieht dieses WLAN, wohin deine Daten gehen. Danach laufen sie von selbst wieder über Zuhause."
+
+#: Extras.kt
+msgid "Does this Wi-Fi want you to sign in on a page first? Pause for that, or the page cannot open."
+msgstr "Will dieses WLAN, dass du dich erst auf einer Seite anmeldest? Dann mach dafür eine Pause, sonst kann die Seite nicht öffnen."
+
+#: Extras.kt
+msgid "Go on now"
+msgstr "Jetzt weitermachen"
+
+#: Extras.kt
+msgid "Pause for 5 minutes"
+msgstr "5 Minuten pausieren"
+
+#: Extras.kt
+msgid "What home offers when you are away"
+msgstr "Was dein Zuhause bietet, wenn du weg bist"
+
+#: Extras.kt
+msgid "Your devices may send their internet traffic through here. Each one decides by itself."
+msgstr "Deine Geräte dürfen ihre Internetdaten hier hindurch schicken. Jedes entscheidet selbst."
+
+#: Extras.kt
+msgid "Your devices may reach the printer, the router and everything else here. Limited devices may not, unless you allow it."
+msgstr "Deine Geräte dürfen den Drucker, den Router und alles andere hier erreichen. Eingeschränkte Geräte dürfen das nicht, außer du erlaubst es."
+
+#: Extras.kt
+msgid "Allow this?"
+msgstr "Das erlauben?"
+
+#: Extras.kt
+msgid "Stop this?"
+msgstr "Das beenden?"
+
+#: Extras.kt
+msgid "Stop"
+msgstr "Stopp"
+
+#: Extras.kt
+msgid "The home network, for your devices that are away"
+msgstr "Das Heimnetz, für deine Geräte unterwegs"
+
+#: Extras.kt
+msgid "Network check"
+msgstr "Netzwerkprüfung"
+
+#: Extras.kt
+msgid "Check again"
+msgstr "Noch einmal prüfen"
+
+#: Extras.kt
+msgid "The report helps somebody to help you. Public addresses and the names of your devices and files are left out."
+msgstr "Der Bericht hilft jemandem, dir zu helfen. Öffentliche Adressen und die Namen deiner Geräte und Dateien werden weggelassen."
+
+#: Extras.kt
+msgid "Log"
+msgstr "Protokoll"
+
+#: Extras.kt
+msgid "What sovmesh has done, in detail. It stays on this device."
+msgstr "Was sovmesh getan hat, im Detail. Es bleibt auf diesem Gerät."
+
+#: Extras.kt
+msgid "Show the log"
+msgstr "Protokoll zeigen"
+
+#: Extras.kt
+msgid "Refresh"
+msgstr "Neu laden"
+
+#: Extras.kt
+msgid "Files"
+msgstr "Dateien"
+
+#: Extras.kt
+msgid "They go straight to the other device. Received files are in %s."
+msgstr "Sie gehen direkt zum anderen Gerät. Empfangene Dateien liegen in %s."
+
+#: Extras.kt
+msgid "This device cannot receive files now. It is off, or needs a newer version."
+msgstr "Dieses Gerät kann gerade keine Dateien empfangen. Es ist aus oder braucht eine neuere Version."
+
+#: Extras.kt
+msgid "Open"
+msgstr "Öffnen"
+
+#: Extras.kt
+msgid "From %s"
+msgstr "Von %s"
+
+#: Extras.kt
+msgid "To %s"
+msgstr "An %s"
+
+#: Extras.kt
+msgid "%s of %s"
+msgstr "%s von %s"
+
+#: Extras.kt
+msgid "Interrupted at %s of %s. It goes on when it is sent again."
+msgstr "Unterbrochen bei %s von %s. Es geht weiter, wenn die Datei noch einmal gesendet wird."
+
+#: Extras.kt
+msgid "Arrived, %s"
+msgstr "Angekommen, %s"
+
+#: Extras.kt
+msgid "Sent, %s"
+msgstr "Gesendet, %s"
+
+#: Extras.kt
+msgid "Not sent. %s"
+msgstr "Nicht gesendet. %s"
+
+#: Extras.kt
+msgid "Clear"
+msgstr "Aus der Liste nehmen"
+
+#: Extras.kt
+msgid "It sleeps or is off"
+msgstr "Es schläft oder ist aus"
+
+#: Extras.kt
+msgid "Your computer at home can wake it, if it is connected by cable and set up for that."
+msgstr "Dein Computer zu Hause kann es wecken, wenn es per Kabel verbunden und dafür eingerichtet ist."
+
+#: Extras.kt
+msgid "The signal was sent. If it works, the device is back in about a minute."
+msgstr "Das Signal wurde gesendet. Wenn es klappt, ist das Gerät in etwa einer Minute wieder da."
+
+#: Extras.kt
+msgid "Wake"
+msgstr "Aufwecken"
+
+#: Extras.kt
+msgid "May reach"
+msgstr "Darf erreichen"
+
+#: Extras.kt
+msgid "Until %s, then it is removed."
+msgstr "Bis %s, danach wird es entfernt."
+
+#: Extras.kt
+msgid "What may %s reach?"
+msgstr "Was darf %s erreichen?"
+
+#: Extras.kt
+msgid "Save"
+msgstr "Speichern"
+
+#: Extras.kt
+msgid "Everything"
+msgstr "Alles"
+
+#: Extras.kt
+msgid "Nothing"
+msgstr "Nichts"
+
+#: Extras.kt
+msgid "the internet through home"
+msgstr "das Internet über Zuhause"
+
+#: Extras.kt
+msgid "the home network"
+msgstr "das Heimnetz"
+
+#: Extras.kt
+msgid "%s (port %s)"
+msgstr "%s (Port %s)"
+
+#: Extras.kt
+msgid "Only what I choose, for a guest"
+msgstr "Nur, was ich auswähle, für einen Gast"
+
+#: Extras.kt
+msgid "%s (at home)"
+msgstr "%s (zu Hause)"
+
+#: Extras.kt
+msgid "Home network, such as the printer"
+msgstr "Heimnetz, zum Beispiel der Drucker"
+
+#: Extras.kt
+msgid "Ports, empty for all"
+msgstr "Ports, leer für alle"
+
+#: Extras.kt
+msgid "For how long"
+msgstr "Für wie lange"
+
+#: Extras.kt
+msgid "Until %s"
+msgstr "Bis %s"
+
+#: Extras.kt
+msgid "Always"
+msgstr "Immer"
+
+#: Extras.kt
+msgid "1 day"
+msgstr "1 Tag"
+
+#: Extras.kt
+msgid "1 week"
+msgstr "1 Woche"
+
+#: Extras.kt
+msgid "1 month"
+msgstr "1 Monat"
+
+#: Extras.kt
+msgid "Version %s is there"
+msgstr "Version %s ist da"
+
+#: Extras.kt
+msgid "Update: %s"
+msgstr "Update: %s"
+
+#: Extras.kt
+msgid "The connection is away for a few seconds. If the new version does not work here, the old one comes back."
+msgstr "Die Verbindung ist für ein paar Sekunden weg. Wenn die neue Version hier nicht funktioniert, kommt die alte zurück."
+
+#: Extras.kt
+msgid "The update did not work"
+msgstr "Das Update hat nicht geklappt"
+
+#: Extras.kt
+msgid "Try again"
+msgstr "Noch einmal versuchen"
+
+#: Extras.kt
+msgid "Update now"
+msgstr "Jetzt aktualisieren"
+
+#: Extras.kt
+msgid "What is new"
+msgstr "Was ist neu"
+
+#: Extras.kt
+msgid "New versions"
+msgstr "Neue Versionen"
+
+#: Extras.kt
+msgid "sovmesh does not look for them."
+msgstr "sovmesh sucht nicht danach."
+
+#: Extras.kt
+msgid "sovmesh asks GitHub once a day. GitHub sees your address, but nothing about your mesh."
+msgstr "sovmesh fragt einmal am Tag bei GitHub nach. GitHub sieht deine Adresse, aber nichts von deinem Mesh."
+
+#: Extras.kt
+msgid "Tell me"
+msgstr "Bescheid sagen"
+
+#: Extras.kt
+msgid "Install by itself"
+msgstr "Selbst installieren"
+
+#: Extras.kt
+msgid "Also safe from future quantum computers (ML-KEM-768)"
+msgstr "Auch vor künftigen Quantencomputern sicher (ML-KEM-768)"
+
+#: Extras.kt
+msgid "Strong, but not safe from future quantum computers yet. It becomes so when both devices and home have the newest version."
+msgstr "Stark, aber noch nicht vor künftigen Quantencomputern sicher. Das wird es, sobald beide Geräte und dein Zuhause die neueste Version haben."
+
+#: Extras.kt
+msgid "Protocol"
+msgstr "Protokoll"
+
+#: Extras.kt
+msgid "Your data"
+msgstr "Deine Daten"
+
+#: Extras.kt
+msgid "ChaCha20-Poly1305 with 256 bit keys. It hides the content and notices any change."
+msgstr "ChaCha20-Poly1305 mit Schlüsseln von 256 Bit. Es verbirgt den Inhalt und bemerkt jede Änderung."
+
+#: Extras.kt
+msgid "Key exchange"
+msgstr "Schlüsselaustausch"
+
+#: Extras.kt
+msgid "X25519 (Curve25519). New keys about every 2 minutes while there is traffic."
+msgstr "X25519 (Curve25519). Neue Schlüssel etwa alle 2 Minuten, solange Daten fließen."
+
+#: Extras.kt
+msgid "Hash and key derivation"
+msgstr "Hash und Schlüsselableitung"
+
+#: Extras.kt
+msgid "Against quantum computers"
+msgstr "Gegen Quantencomputer"
+
+#: Extras.kt
+msgid "Not active for this connection"
+msgstr "Bei dieser Verbindung nicht aktiv"
+
+#: Extras.kt
+msgid "A random 256 bit secret in every handshake, as WireGuard's preshared key. Home makes a new one about every hour and sends it to both devices, sealed with AES-256-GCM under a key from ML-KEM-768 (FIPS 203)."
+msgstr "Ein zufälliges Geheimnis von 256 Bit in jedem Handshake, als „Preshared Key“ von WireGuard. Dein Zuhause erzeugt etwa jede Stunde ein neues und schickt es an beide Geräte, versiegelt mit AES-256-GCM unter einem Schlüssel aus ML-KEM-768 (FIPS 203)."
+
+#: Extras.kt
+msgid "A 256 bit secret in every handshake, as WireGuard's preshared key. It comes from ML-KEM-768 (FIPS 203) with HKDF-SHA-256 and is renewed about every hour."
+msgstr "Ein Geheimnis von 256 Bit in jedem Handshake, als „Preshared Key“ von WireGuard. Es entsteht aus ML-KEM-768 (FIPS 203) mit HKDF-SHA-256 und wird etwa jede Stunde erneuert."
+
+#: Extras.kt
+msgid "Who can read it"
+msgstr "Wer es lesen kann"
+
+#: Extras.kt
+msgid "The two devices, and your meeting point at home. The traffic is decrypted there and encrypted again for the other device."
+msgstr "Die beiden Geräte und dein Treffpunkt zu Hause. Dort werden die Daten entschlüsselt und für das andere Gerät neu verschlüsselt."
+
+#: Extras.kt
+msgid "Only the two devices"
+msgstr "Nur die beiden Geräte"
+
+#: Extras.kt
+msgid "Last handshake, with home"
+msgstr "Letzter Handshake, mit Zuhause"
+
+#: Extras.kt
+msgid "Last handshake"
+msgstr "Letzter Handshake"
+
+#: Extras.kt
+msgid "%s second ago"
+msgid_plural "%s seconds ago"
+msgstr[0] "vor %s Sekunde"
+msgstr[1] "vor %s Sekunden"
+
+#: Extras.kt
+msgid "Public key of %s"
+msgstr "Öffentlicher Schlüssel von %s"
+
+#: Extras.kt
+msgid "Public key of this device"
+msgstr "Öffentlicher Schlüssel dieses Geräts"
+
+#: Extras.kt
+msgid "WireGuard with ChaCha20-Poly1305, 256 bit"
+msgstr "WireGuard mit ChaCha20-Poly1305, 256 Bit"
+
+#: Extras.kt
+msgid "Hide details"
+msgstr "Details ausblenden"
+
+#: Extras.kt
+msgid "Show details"
+msgstr "Details zeigen"
+
+#: Extras.kt
+msgid "Language"
+msgstr "Sprache"
+
+#: Extras.kt
+msgid "As the system"
+msgstr "Wie das System"
+
+#: Frame.kt
+msgid "Devices"
+msgstr "Geräte"
+
+#: Manage.kt
+msgid "PIN of your mesh"
+msgstr "PIN deines Mesh"
+
+#: Manage.kt
+msgid "Use my fingerprint"
+msgstr "Meinen Fingerabdruck verwenden"
+
+#: Manage.kt
+msgid "The PIN is there"
+msgstr "Die PIN ist da"
+
+#: Manage.kt
+msgid "Next time my fingerprint is enough"
+msgstr "Nächstes Mal genügt mein Fingerabdruck"
+
+#: Manage.kt
+msgid "Done"
+msgstr "Fertig"
+
+#: Manage.kt
+msgid "Scan this code"
+msgstr "Scanne diesen Code"
+
+#: Manage.kt
+msgid "Give it a short name, such as phone or laptop."
+msgstr "Gib ihm einen kurzen Namen, zum Beispiel phone oder laptop."
+
+#: Manage.kt
+msgid "It belongs to a guest"
+msgstr "Es gehört einem Gast"
+
+#: Manage.kt
+msgid "%s has joined."
+msgstr "%s ist beigetreten."
+
+#: Manage.kt
+msgid "Next"
+msgstr "Weiter"
+
+#: Manage.kt
+msgid "This code is too old. Close this and add the device again."
+msgstr "Dieser Code ist zu alt. Schließe das hier und füge das Gerät noch einmal hinzu."
+
+#: Manage.kt
+msgid "On the new phone, open sovmesh and scan it:"
+msgstr "Öffne sovmesh auf dem neuen Handy und scanne ihn:"
+
+#: Manage.kt
+msgid "It is a television: scan its code"
+msgstr "Es ist ein Fernseher: seinen Code scannen"
+
+#: Manage.kt
+msgid "On a new computer, choose \"Join with a code\" and paste it."
+msgstr "Wähle auf einem neuen Computer „Mit einem Code beitreten“ und füge ihn ein."
+
+#: Manage.kt
+msgid "Copy the code"
+msgstr "Code kopieren"
+
+#: Manage.kt
+msgid "It works once, for %s:%s more minutes. Show it to nobody else."
+msgstr "Er gilt einmal, noch %s:%s Minuten. Zeige ihn niemand anderem."
+
+#: Manage.kt
+msgid "Code to scan"
+msgstr "Code zum Scannen"
+
+#: Manage.kt
+msgid "New name"
+msgstr "Neuer Name"
+
+#: Manage.kt
+msgid "Withdraw the invitation for %s?"
+msgstr "Die Einladung für %s zurückziehen?"
+
+#: Manage.kt
+msgid "Withdraw"
+msgstr "Zurückziehen"
+
+#: Manage.kt
+msgid "Its code stops working at once."
+msgstr "Ihr Code gilt dann sofort nicht mehr."
+
+#: Manage.kt
+msgid "Remove %s?"
+msgstr "%s entfernen?"
+
+#: Manage.kt
+msgid "Remove"
+msgstr "Entfernen"
+
+#: Manage.kt
+msgid "It loses access to all your devices at once. To come back, it needs a new code."
+msgstr "Es verliert sofort den Zugang zu allen deinen Geräten. Um zurückzukommen, braucht es einen neuen Code."
+
+#: Manage.kt
+msgid "Nobody has used this code yet. It ends by itself in %s min."
+msgstr "Noch niemand hat diesen Code benutzt. Er endet von selbst in %s Min."
+
+#: Manage.kt
+msgid "Did it go to the wrong person? Withdraw it, and the code stops working at once."
+msgstr "Ist er bei der falschen Person gelandet? Zieh ihn zurück, dann gilt er sofort nicht mehr."
+
+#: Manage.kt
+msgid "Withdraw this invitation"
+msgstr "Diese Einladung zurückziehen"
+
+#: Manage.kt
+msgid "Devices that may add and remove others have to enter it each time. After 5 wrong tries they have to wait."
+msgstr "Geräte, die andere hinzufügen und entfernen dürfen, müssen sie jedes Mal eingeben. Nach 5 falschen Versuchen müssen sie warten."
+
+#: Manage.kt
+msgid "New PIN, 6 to 12 digits"
+msgstr "Neue PIN, 6 bis 12 Ziffern"
+
+#: Manage.kt
+msgid "Once more"
+msgstr "Noch einmal"
+
+#: Manage.kt
+msgid "Allow it once"
+msgstr "Einmal erlauben"
+
+#: Manage.kt
+msgid "Devices are added by the computer at home that is always on. It can let this device do that too. Run this there:"
+msgstr "Geräte werden von dem Computer zu Hause hinzugefügt, der immer an ist. Er kann das auch diesem Gerät erlauben. Führe dort das aus:"
+
+#: Manage.kt
+msgid "If your mesh has no PIN yet, set one there too. This device then asks for it each time:"
+msgstr "Wenn dein Mesh noch keine PIN hat, lege dort auch eine fest. Dieses Gerät fragt dann jedes Mal danach:"
+
+#: Manage.kt
+msgid "Take the right back if you lose this device."
+msgstr "Nimm das Recht zurück, wenn du dieses Gerät verlierst."
+
+#: MeshMap.kt
+msgid "This computer"
+msgstr "Dieser Computer"
+
+#: MeshMap.kt
+msgid "You are here"
+msgstr "Du bist hier"
+
+#: MeshMap.kt
+msgid "Waiting for its code"
+msgstr "Code noch offen"
+
+#: MeshMap.kt
+msgid "Not reachable"
+msgstr "Nicht erreichbar"
+
+#: MeshMap.kt
+msgid "Direct"
+msgstr "Direkt"
+
+#: MeshMap.kt
+msgid "Through home"
+msgstr "Über Zuhause"
+
+#: MeshMap.kt
+msgid "Seen %s"
+msgstr "%s gesehen"
+
+#: Parts.kt
+msgid "Connected directly"
+msgstr "Direkt verbunden"
+
+#: Parts.kt
+msgid "Connected through home"
+msgstr "Über Zuhause verbunden"
+
+#: Parts.kt
+msgid "Not reachable now"
+msgstr "Gerade nicht erreichbar"
+
+#: Parts.kt
+msgid "Latency"
+msgstr "Latenz"
+
+#: Parts.kt
+msgid "How long a message takes to this device and back."
+msgstr "Wie lange eine Nachricht zu diesem Gerät und zurück braucht."
+
+#: Parts.kt
+msgid "a moment ago"
+msgstr "gerade eben"
+
+#: Parts.kt
+msgid "%s minute ago"
+msgid_plural "%s minutes ago"
+msgstr[0] "vor %s Minute"
+msgstr[1] "vor %s Minuten"
+
+#: Parts.kt
+msgid "%s hour ago"
+msgid_plural "%s hours ago"
+msgstr[0] "vor %s Stunde"
+msgstr[1] "vor %s Stunden"
+
+#: Parts.kt
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "vor %s Tag"
+msgstr[1] "vor %s Tagen"
+
+#: Parts.kt
+msgid "Waiting, its code has not been used yet"
+msgstr "Wartet, der Code wurde noch nicht benutzt"
+
+#: Parts.kt
+msgid "Last seen %s"
+msgstr "Zuletzt gesehen %s"
+
+#: Parts.kt
+msgid "Measure"
+msgstr "Messen"
+
+#: Parts.kt
+msgid "Fastest %s, average %s, slowest %s ms. No answer: %s of %s"
+msgstr "Schnellste %s, Durchschnitt %s, langsamste %s ms. Keine Antwort: %s von %s"
+
+#: Parts.kt
+msgid "Search"
+msgstr "Suchen"
+
+#: Services.kt
+msgid "Add a page"
+msgstr "Seite hinzufügen"
+
+#: Services.kt
+msgid "Search %s service"
+msgid_plural "Search %s services"
+msgstr[0] "%s Dienst durchsuchen"
+msgstr[1] "%s Dienste durchsuchen"
+
+#: Services.kt
+msgid "Tap the star of a page to keep it up here."
+msgstr "Tippe auf den Stern einer Seite, um sie hier oben zu behalten."
+
+#: Services.kt
+msgid "Favourites"
+msgstr "Favoriten"
+
+#: Services.kt
+msgid "Port %s"
+msgstr "Port %s"
+
+#: Services.kt
+msgid "All others"
+msgstr "Alle anderen"
+
+#: Services.kt
+msgid "Found"
+msgstr "Gefunden"
+
+#: Services.kt
+msgid "Nothing fits to “%s”."
+msgstr "Nichts passt zu „%s“."
+
+#: Services.kt
+msgid "Close the hidden ones"
+msgstr "Ausgeblendete schließen"
+
+#: Services.kt
+msgid "%s hidden"
+msgid_plural "%s hidden"
+msgstr[0] "%s ausgeblendet"
+msgstr[1] "%s ausgeblendet"
+
+#: Services.kt
+msgid "Show again"
+msgstr "Wieder zeigen"
+
+#: Services.kt
+msgid "sovmesh is off. Turn it on under Devices to open these."
+msgstr "sovmesh ist aus. Schalte es unter „Geräte“ ein, um diese zu öffnen."
+
+#: Services.kt
+msgid "Your home is not reachable now."
+msgstr "Dein Zuhause ist gerade nicht erreichbar."
+
+#: Services.kt
+msgid "Your computers look for their web pages by themselves. What they find appears here."
+msgstr "Deine Computer suchen von selbst nach ihren Webseiten. Was sie finden, erscheint hier."
+
+#: Services.kt
+msgid "Web pages on your own devices"
+msgstr "Webseiten auf deinen eigenen Geräten"
+
+#: Services.kt
+msgid "%s favourite does not answer"
+msgid_plural "%s favourites do not answer"
+msgstr[0] "%s Favorit antwortet nicht"
+msgstr[1] "%s Favoriten antworten nicht"
+
+#: Services.kt
+msgid "Remove %s from the favourites"
+msgstr "%s aus den Favoriten nehmen"
+
+#: Services.kt
+msgid "Make %s a favourite"
+msgstr "%s zum Favoriten machen"
+
+#: Services.kt
+msgid "Port %s, only on this computer. Its firewall keeps your other devices out."
+msgstr "Port %s, nur auf diesem Computer. Seine Firewall hält deine anderen Geräte draußen."
+
+#: Services.kt
+msgid "%s, port %s"
+msgstr "%s, Port %s"
+
+#: Services.kt
+msgid "More about %s"
+msgstr "Mehr zu %s"
+
+#: Services.kt
+msgid "Copy the address"
+msgstr "Adresse kopieren"
+
+#: Services.kt
+msgid "Move forward"
+msgstr "Nach vorn"
+
+#: Services.kt
+msgid "Move back"
+msgstr "Nach hinten"
+
+#: Services.kt
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: Services.kt
+msgid "Only on this device. Empty brings back “%s”."
+msgstr "Nur auf diesem Gerät. Leer bringt „%s“ zurück."
+
+#: Services.kt
+msgid "For a web page that was not found by itself, on any of your devices."
+msgstr "Für eine Webseite, die nicht von selbst gefunden wurde, auf einem beliebigen deiner Geräte."
+
+#: Services.kt
+msgid "Name of the page"
+msgstr "Name der Seite"
+
+#: Services.kt
+msgid "Port, the number after the colon"
+msgstr "Port, die Zahl nach dem Doppelpunkt"
+
+#: Services.kt
+msgid "Uses https"
+msgstr "Nutzt https"
+
+#: about.go
+msgid "no answer"
+msgstr "keine Antwort"
+
+#: about.go
+msgid "this device is not connected to a mesh"
+msgstr "dieses Gerät ist mit keinem Mesh verbunden"
+
+#: about.go
+msgid "there is no device called %s"
+msgstr "es gibt kein Gerät mit dem Namen %s"
+
+#: check.go
+msgid "The network could not be set up"
+msgstr "Das Netzwerk konnte nicht eingerichtet werden"
+
+#: check.go
+msgid "Please switch sovmesh off and on again. If that does not help, restart this device."
+msgstr "Bitte schalte sovmesh aus und wieder ein. Wenn das nicht hilft, starte dieses Gerät neu."
+
+#: check.go
+msgid "The network is still being set up"
+msgstr "Das Netzwerk wird noch eingerichtet"
+
+#: check.go
+msgid "It started %s ago."
+msgstr "Es begann vor %s."
+
+#: check.go
+msgid "Please wait a little. On Windows the first time can take some minutes."
+msgstr "Bitte warte ein wenig. Unter Windows kann es beim ersten Mal ein paar Minuten dauern."
+
+#: check.go
+msgid "This device is not connected"
+msgstr "Dieses Gerät ist nicht verbunden"
+
+#: check.go
+msgid "Join a mesh, or switch the connection on."
+msgstr "Tritt einem Mesh bei oder schalte die Verbindung ein."
+
+#: check.go
+msgid "This computer cannot be woken from afar"
+msgstr "Dieser Computer kann nicht aus der Ferne geweckt werden"
+
+#: check.go
+msgid "Its network card %s does not listen while the computer sleeps."
+msgstr "Seine Netzwerkkarte %s hört nicht zu, während der Computer schläft."
+
+#: check.go
+msgid "Only if you want this: switch on “Wake on LAN” in the BIOS, and in the system with: sudo ethtool -s %s wol g"
+msgstr "Nur falls du das willst: Schalte „Wake on LAN“ im BIOS ein, und im System mit: sudo ethtool -s %s wol g"
+
+#: check.go
+msgid "In the router at home, allow incoming UDP to the computer that is always on, for IPv6. Many routers call this “IPv6 host exposure” or “pinhole”."
+msgstr "Erlaube im Router zu Hause eingehendes UDP zu dem Computer, der immer an ist, für IPv6. Viele Router nennen das „IPv6-Host-Freigabe“ oder „Pinhole“."
+
+#: check.go
+msgid "the computer at home"
+msgstr "dem Computer zu Hause"
+
+#: check.go
+msgid "Check that it is on and has internet."
+msgstr "Prüfe, ob er an ist und Internet hat."
+
+#: check.go
+msgid "If it is, its router may block connections from outside."
+msgstr "Wenn ja, blockiert vielleicht sein Router Verbindungen von außen."
+
+#: check.go
+msgid "This network has no IPv6, and the IPv4 address of your home is not known. Try another network."
+msgstr "Dieses Netzwerk hat kein IPv6, und die IPv4-Adresse deines Zuhauses ist nicht bekannt. Versuche ein anderes Netzwerk."
+
+#: check.go
+msgid "No connection to %v"
+msgstr "Keine Verbindung zu %v"
+
+#: check.go
+msgid "Known addresses that were tried: %d."
+msgstr "Bekannte Adressen, die versucht wurden: %d."
+
+#: check.go
+msgid "The connection goes over IPv6."
+msgstr "Die Verbindung läuft über IPv6."
+
+#: check.go
+msgid "The connection goes over IPv4."
+msgstr "Die Verbindung läuft über IPv4."
+
+#: check.go
+msgid "The connection goes inside your home network."
+msgstr "Die Verbindung läuft innerhalb deines Heimnetzes."
+
+#: check.go
+msgid "Connected to %v"
+msgstr "Verbunden mit %v"
+
+#: check.go
+msgid "This network has IPv6"
+msgstr "Dieses Netzwerk hat IPv6"
+
+#: check.go
+msgid "Devices can reach each other without tricks."
+msgstr "Geräte können einander ohne Tricks erreichen."
+
+#: check.go
+msgid "This network has no IPv6"
+msgstr "Dieses Netzwerk hat kein IPv6"
+
+#: check.go
+msgid "It works, but a direct connection to other devices is harder."
+msgstr "Es funktioniert, aber eine direkte Verbindung zu anderen Geräten ist schwieriger."
+
+#: check.go
+msgid "If this is your own router, switch IPv6 on."
+msgstr "Wenn das dein eigener Router ist, schalte IPv6 ein."
+
+#: check.go
+msgid "This network gave your device no IPv4 address"
+msgstr "Dieses Netzwerk hat deinem Gerät keine IPv4-Adresse gegeben"
+
+#: check.go
+msgid "The mesh works over IPv6, but some websites, such as GitHub, will not open."
+msgstr "Das Mesh funktioniert über IPv6, aber manche Webseiten, zum Beispiel GitHub, öffnen nicht."
+
+#: check.go
+msgid "Switch Wi-Fi off and on again. If that does not help, the router or access point does not hand out addresses (DHCP). Use another Wi-Fi, or restart it."
+msgstr "Schalte WLAN aus und wieder ein. Wenn das nicht hilft, verteilt der Router oder Access Point keine Adressen (DHCP). Nimm ein anderes WLAN oder starte ihn neu."
+
+#: check.go
+msgid "IPv4 is blocked or very strict here"
+msgstr "IPv4 ist hier blockiert oder sehr streng"
+
+#: check.go
+msgid "The home could not be asked for the public address of this network."
+msgstr "Dein Zuhause konnte nicht nach der öffentlichen Adresse dieses Netzwerks gefragt werden."
+
+#: check.go
+msgid "Some hotels and companies block such traffic. Mobile data may work better."
+msgstr "Manche Hotels und Firmen blockieren so etwas. Mobile Daten funktionieren vielleicht besser."
+
+#: check.go
+msgid "The router here is strict"
+msgstr "Der Router hier ist streng"
+
+#: check.go
+msgid "It uses another port for every partner. Two devices behind such routers can only meet over IPv6 or through home."
+msgstr "Er benutzt für jeden Partner einen anderen Port. Zwei Geräte hinter solchen Routern können sich nur über IPv6 oder über Zuhause treffen."
+
+#: check.go
+msgid "Nothing to do. If it is your own router, a setting called “full cone NAT” helps."
+msgstr "Nichts zu tun. Wenn es dein eigener Router ist, hilft eine Einstellung namens „Full Cone NAT“."
+
+#: check.go
+msgid "IPv4 works"
+msgstr "IPv4 funktioniert"
+
+#: check.go
+msgid "The router here keeps its ports, so direct connections are possible."
+msgstr "Der Router hier behält seine Ports, daher sind direkte Verbindungen möglich."
+
+#: check.go
+msgid "%s is connected directly"
+msgstr "%s ist direkt verbunden"
+
+#: check.go
+msgid "A message takes %d ms there and back."
+msgstr "Eine Nachricht braucht hin und zurück %d ms."
+
+#: check.go
+msgid "%s is resting"
+msgstr "%s ruht"
+
+#: check.go
+msgid "Its direct connection is closed to save battery. It comes back by itself when it is used."
+msgstr "Die direkte Verbindung ist geschlossen, um Akku zu sparen. Sie kommt von selbst zurück, wenn sie gebraucht wird."
+
+#: check.go
+msgid "%s goes through home"
+msgstr "%s läuft über Zuhause"
+
+#: check.go
+msgid "A direct connection is about to be tried."
+msgstr "Gleich wird eine direkte Verbindung versucht."
+
+#: check.go
+msgid "Wait a minute and check again."
+msgstr "Warte eine Minute und prüfe noch einmal."
+
+#: check.go
+msgid "Both have IPv6, but a router or firewall between them drops the packets."
+msgstr "Beide haben IPv6, aber ein Router oder eine Firewall dazwischen verwirft die Pakete."
+
+#: check.go
+msgid "Allow UDP in the firewall of both devices. In a router at home, allow outgoing and incoming UDP for IPv6."
+msgstr "Erlaube UDP in der Firewall beider Geräte. Erlaube in einem Router zu Hause aus- und eingehendes UDP für IPv6."
+
+#: check.go
+msgid "The network of %s shows no public address for IPv4."
+msgstr "Das Netzwerk von %s zeigt keine öffentliche Adresse für IPv4."
+
+#: check.go
+msgid "Try it in another network, or switch IPv6 on there."
+msgstr "Versuche es in einem anderen Netzwerk oder schalte dort IPv6 ein."
+
+#: check.go
+msgid "At least one of the two routers is too strict for IPv4."
+msgstr "Mindestens einer der beiden Router ist zu streng für IPv4."
+
+#: check.go
+msgid "Switch IPv6 on in both networks if you can."
+msgstr "Schalte IPv6 in beiden Netzwerken ein, wenn du kannst."
+
+#: check.go
+msgid "Failed tries for a direct connection: %d."
+msgstr "Fehlgeschlagene Versuche für eine direkte Verbindung: %d."
+
+#: check.go
+msgid "It works, but it is slower."
+msgstr "Es funktioniert, ist aber langsamer."
+
+#: check.go
+msgid "The network card %s loses packets"
+msgstr "Die Netzwerkkarte %s verliert Pakete"
+
+#: check.go
+msgid "Lost: %d of %d."
+msgstr "Verloren: %d von %d."
+
+#: check.go
+msgid "With Wi-Fi: move closer to the router, or use the 5 GHz network or a cable."
+msgstr "Bei WLAN: Geh näher an den Router, oder nimm das 5-GHz-Netz oder ein Kabel."
+
+#: check.go
+msgid "This device may not reach everything"
+msgstr "Dieses Gerät darf nicht alles erreichen"
+
+#: check.go
+msgid "The owner of the mesh has set this."
+msgstr "Der Besitzer des Mesh hat das so eingestellt."
+
+#: check.go
+msgid "%v has an older version"
+msgstr "Ältere Version auf %v"
+
+#: check.go
+msgid "Files, limits and protection from future quantum computers need the new one."
+msgstr "Dateien, Einschränkungen und der Schutz vor künftigen Quantencomputern brauchen die neue."
+
+#: check.go
+msgid "Update sovmesh on %v."
+msgstr "Aktualisiere sovmesh auf %v."
+
+#: check.go
+msgid "This computer has no network"
+msgstr "Dieser Computer hat kein Netzwerk"
+
+#: check.go
+msgid "Check its cable or Wi-Fi."
+msgstr "Prüfe sein Kabel oder WLAN."
+
+#: check.go
+msgid "Reachable from outside over IPv6"
+msgstr "Von außen über IPv6 erreichbar"
+
+#: check.go
+msgid "A device uses it right now."
+msgstr "Ein Gerät nutzt das gerade."
+
+#: check.go
+msgid "IPv6 is there"
+msgstr "IPv6 ist da"
+
+#: check.go
+msgid "No device uses it at the moment, so it is not proven that the router lets them in."
+msgstr "Im Moment nutzt es kein Gerät, daher ist nicht bewiesen, dass der Router sie hereinlässt."
+
+#: check.go
+msgid "Try it with a phone on mobile data. If it cannot connect:"
+msgstr "Versuche es mit einem Handy über mobile Daten. Wenn es sich nicht verbinden kann:"
+
+#: check.go
+msgid "This home has no IPv6"
+msgstr "Dieses Zuhause hat kein IPv6"
+
+#: check.go
+msgid "Devices can only come in over IPv4."
+msgstr "Geräte können nur über IPv4 hereinkommen."
+
+#: check.go
+msgid "Switch IPv6 on in the router if it offers that."
+msgstr "Schalte IPv6 im Router ein, wenn er das anbietet."
+
+#: check.go
+msgid "Reachable from outside over IPv4"
+msgstr "Von außen über IPv4 erreichbar"
+
+#: check.go
+msgid "The public IPv4 address of this home is known"
+msgstr "Die öffentliche IPv4-Adresse dieses Zuhauses ist bekannt"
+
+#: check.go
+msgid "Devices try it too."
+msgstr "Geräte versuchen es auch darüber."
+
+#: check.go
+msgid "The public IPv4 address of this home is not known"
+msgstr "Die öffentliche IPv4-Adresse dieses Zuhauses ist nicht bekannt"
+
+#: check.go
+msgid "Devices in networks without IPv6 cannot come in."
+msgstr "Geräte in Netzwerken ohne IPv6 können nicht hereinkommen."
+
+#: check.go
+msgid "Allow a public server to tell it: sudo mesh stun %s"
+msgstr "Erlaube, dass ein öffentlicher Server sie verrät: sudo mesh stun %s"
+
+#: check.go
+msgid "Nobody can come in from outside"
+msgstr "Niemand kann von außen hereinkommen"
+
+#: check.go
+msgid "There is no IPv6, and the public IPv4 address is not known."
+msgstr "Es gibt kein IPv6, und die öffentliche IPv4-Adresse ist nicht bekannt."
+
+#: check.go
+msgid "Devices here now: %d of %d"
+msgstr "Geräte, die gerade hier sind: %d von %d"
+
+#: check.go
+msgid "This computer is too slow for the traffic"
+msgstr "Dieser Computer ist zu langsam für die Datenmenge"
+
+#: check.go
+msgid "It has dropped %d of %d packets between devices."
+msgstr "Er hat %d von %d Paketen zwischen Geräten verworfen."
+
+#: check.go
+msgid "Use a cable instead of Wi-Fi for it."
+msgstr "Nimm dafür ein Kabel statt WLAN."
+
+#: client.go
+msgid "this device has not joined a mesh yet"
+msgstr "dieses Gerät ist noch keinem Mesh beigetreten"
+
+#: client.go
+msgid "this device already belongs to a mesh"
+msgstr "dieses Gerät gehört schon zu einem Mesh"
+
+#: client.go
+msgid "an update is already running"
+msgstr "ein Update läuft schon"
+
+#: client.go
+msgid "this is already the newest version"
+msgstr "das ist schon die neueste Version"
+
+#: daemon.go
+msgid "this device was removed"
+msgstr "dieses Gerät wurde entfernt"
+
+#: daemon.go
+msgid "this computer already belongs to a mesh, see mesh status"
+msgstr "dieser Computer gehört schon zu einem Mesh, siehe mesh status"
+
+#: daemon.go
+msgid "Windows has reserved port %d, please choose another one, such as 41900"
+msgstr "Windows hat Port %d reserviert, bitte wähle einen anderen, zum Beispiel 41900"
+
+#: daemon.go
+msgid "a name has up to 31 small letters, digits and dashes"
+msgstr "ein Name hat bis zu 31 kleine Buchstaben von a bis z, Ziffern und Bindestriche"
+
+#: daemon.go
+msgid "there is already a device called %s"
+msgstr "es gibt schon ein Gerät mit dem Namen %s"
+
+#: daemon.go
+msgid "the mesh is full"
+msgstr "das Mesh ist voll"
+
+#: daemon.go
+msgid "there is no device called %s on this hub"
+msgstr "auf diesem Treffpunkt gibt es kein Gerät mit dem Namen %s"
+
+#: daemon.go
+msgid "%s is out now, but comes back when this computer starts again, because the list could not be stored: %w"
+msgstr "%s ist jetzt draußen, kommt aber zurück, wenn dieser Computer neu startet, weil die Liste nicht gespeichert werden konnte: %w"
+
+#: daemon.go
+msgid "the hub did not answer. The code may be used up or older than 15 minutes, or this network blocks the way to the hub"
+msgstr "der Treffpunkt hat nicht geantwortet. Vielleicht ist der Code verbraucht oder älter als 15 Minuten, oder dieses Netzwerk blockiert den Weg zum Treffpunkt"
+
+#: daemon.go
+msgid "busy, please try again"
+msgstr "gerade beschäftigt, bitte versuche es noch einmal"
+
+#: daemon.go
+msgid "the service is already running"
+msgstr "der Dienst läuft schon"
+
+#: files.go
+msgid "there is not enough space on the other device for %s"
+msgstr "auf dem anderen Gerät ist nicht genug Platz für %s"
+
+#: files.go
+msgid "too many files are waiting there"
+msgstr "dort warten zu viele Dateien"
+
+#: files.go
+msgid "this file is already on its way"
+msgstr "diese Datei ist schon unterwegs"
+
+#: files.go
+msgid "the disk of the other device is full"
+msgstr "der Speicher des anderen Geräts ist voll"
+
+#: files.go
+msgid "this file is not here"
+msgstr "diese Datei ist nicht hier"
+
+#: files.go
+msgid "this file is still on its way"
+msgstr "diese Datei ist noch unterwegs"
+
+#: files.go
+msgid "the other device needs a newer version of sovmesh for files"
+msgstr "das andere Gerät braucht für Dateien eine neuere Version von sovmesh"
+
+#: files.go
+msgid "%s does not answer. It is off, not reachable, or needs a newer version of sovmesh"
+msgstr "%s antwortet nicht. Es ist aus, nicht erreichbar oder braucht eine neuere Version von sovmesh"
+
+#: files.go
+msgid "the other device gave a strange answer"
+msgstr "das andere Gerät hat seltsam geantwortet"
+
+#: files.go
+msgid "the connection has broken, please send it again. It goes on where it stopped"
+msgstr "die Verbindung ist abgebrochen, bitte sende die Datei noch einmal. Es geht dort weiter, wo es aufgehört hat"
+
+#: files.go
+msgid "there is no picture"
+msgstr "es gibt kein Bild"
+
+#: icon.go
+msgid "this computer does not answer"
+msgstr "dieser Computer antwortet nicht"
+
+#: lock_unix.go
+msgid "another update is running"
+msgstr "ein anderes Update läuft gerade"
+
+#: manage.go
+msgid "this device may not manage the mesh yet. Allow it once on the hub: sudo mesh admin %s"
+msgstr "dieses Gerät darf das Mesh noch nicht verwalten. Erlaube es einmal am Treffpunkt: sudo mesh admin %s"
+
+#: manage.go
+msgid "a device cannot remove itself, please use leave"
+msgstr "ein Gerät kann sich nicht selbst entfernen, bitte benutze „Verlassen“"
+
+#: manage.go
+msgid "the computer at home does not answer, please try again"
+msgstr "der Computer zu Hause antwortet nicht, bitte versuche es noch einmal"
+
+#: manage.go
+msgid "the computer at home needs a newer version of sovmesh for this"
+msgstr "der Computer zu Hause braucht dafür eine neuere Version von sovmesh"
+
+#: manage.go
+msgid "this device has not joined yet"
+msgstr "dieses Gerät ist noch nicht beigetreten"
+
+#: manage.go
+msgid "%s may not reach everything. Lift that first: sudo mesh access %s all"
+msgstr "%s darf nicht alles erreichen. Hebe das zuerst auf: sudo mesh access %s all"
+
+#: members.go
+msgid "this code is used up or too old"
+msgstr "dieser Code ist verbraucht oder zu alt"
+
+#: members.go
+msgid "this is not a complete code, please copy it again"
+msgstr "das ist kein vollständiger Code, bitte kopiere ihn noch einmal"
+
+#: names.go
+msgid "the name %s is taken"
+msgstr "der Name %s ist vergeben"
+
+#: peercred_darwin.go
+msgid "this needs root, please use sudo"
+msgstr "das braucht Root-Rechte, bitte benutze sudo"
+
+#: peercred_windows.go
+msgid "this needs administrator rights. Please open the terminal with “Run as administrator”"
+msgstr "das braucht Administratorrechte. Bitte öffne das Terminal mit „Als Administrator ausführen“"
+
+#: pin.go
+msgid "a PIN has 6 to 12 digits"
+msgstr "eine PIN hat 6 bis 12 Ziffern"
+
+#: pin.go
+msgid "this PIN is too easy to guess"
+msgstr "diese PIN ist zu leicht zu erraten"
+
+#: pin.go
+msgid "there is no PIN yet. Set one on the hub: sudo mesh pin"
+msgstr "es gibt noch keine PIN. Lege eine am Treffpunkt fest: sudo mesh pin"
+
+#: pin.go
+msgid "too many wrong PINs, please try again in %d minutes"
+msgstr "zu viele falsche PINs, bitte versuche es wieder in Minuten: %d"
+
+#: pin.go
+msgid "this needs the PIN. If you were not asked for one, please update sovmesh on this device"
+msgstr "dafür braucht es die PIN. Wenn du nicht danach gefragt wurdest, aktualisiere bitte sovmesh auf diesem Gerät"
+
+#: pin.go
+msgid "wrong PIN, %d more before a pause"
+msgstr "falsche PIN, noch %d Versuche bis zu einer Pause"
+
+#: reception.go
+msgid "this device is in no home network"
+msgstr "dieses Gerät ist in keinem Heimnetz"
+
+#: reception.go
+msgid "this is not the code that a television shows"
+msgstr "das ist nicht der Code, den ein Fernseher zeigt"
+
+#: reception.go
+msgid "a wrong answer"
+msgstr "eine falsche Antwort"
+
+#: reception.go
+msgid "the television did not answer. Both have to be in the same network, and the television has to show the code"
+msgstr "der Fernseher hat nicht geantwortet. Beide müssen im selben Netzwerk sein, und der Fernseher muss den Code zeigen"
+
+#: release.go
+msgid "this update is not signed by the project, so it is not used"
+msgstr "dieses Update ist nicht vom Projekt signiert, daher wird es nicht benutzt"
+
+#: release.go
+msgid "the server answered %s"
+msgstr "der Server hat mit %s geantwortet"
+
+#: release.go
+msgid "the download has stopped in the middle"
+msgstr "der Download ist mittendrin stehen geblieben"
+
+#: release.go
+msgid "%s is not the file that the project has signed"
+msgstr "%s ist nicht die Datei, die das Projekt signiert hat"
+
+#: routes_linux.go
+msgid "this system drops packets that take another way back (rp_filter is 1). Set net.ipv4.conf.all.rp_filter to 2"
+msgstr "dieses System verwirft Pakete, die auf einem anderen Weg zurückkommen (rp_filter ist 1). Setze net.ipv4.conf.all.rp_filter auf 2"
+
+#: rules.go
+msgid "a device always reaches itself"
+msgstr "ein Gerät erreicht sich selbst immer"
+
+#: settings.go
+msgid "this computer is the hub, the other devices need it"
+msgstr "dieser Computer ist der Treffpunkt, die anderen Geräte brauchen ihn"
+
+#: settings.go
+msgid "this computer is not in a mesh yet"
+msgstr "dieser Computer ist noch in keinem Mesh"
+
+#: tun_darwin.go
+msgid "creating the network interface needs root"
+msgstr "um die Netzwerkschnittstelle anzulegen, braucht es Root-Rechte"
+
+#: tun_darwin.go
+msgid "the addresses of the mesh cannot be protected: %w"
+msgstr "die Adressen des Mesh können nicht geschützt werden: %w"
+
+#: tun_windows.go
+msgid "creating the network interface needs administrator rights"
+msgstr "um die Netzwerkschnittstelle anzulegen, braucht es Administratorrechte"
+
+#: update.go
+msgid "this installation cannot update itself. Get the new version from %s"
+msgstr "diese Installation kann sich nicht selbst aktualisieren. Hole die neue Version von %s"
+
+#: update.go
+msgid "no answer about updates: %v"
+msgstr "keine Antwort zu Updates: %v"
+
+#: update.go
+msgid "the newest version is said to be %s, but there was %s before"
+msgstr "die neueste Version soll %s sein, aber es gab schon %s"
+
+#: update.go
+msgid "no connection to the home"
+msgstr "keine Verbindung zum Zuhause"
+
+#: update.go
+msgid "another program has files of sovmesh open, a restart of the computer helps"
+msgstr "ein anderes Programm hat Dateien von sovmesh geöffnet, ein Neustart des Computers hilft"
+
+#: update.go
+msgid "looking for the newest version"
+msgstr "suche die neueste Version"
+
+#: update.go
+msgid "without version %s there would be no way back: %w"
+msgstr "ohne Version %s gäbe es keinen Weg zurück: %w"
+
+#: update.go
+msgid "the service does not answer: %w"
+msgstr "der Dienst antwortet nicht: %w"
+
+#: update.go
+msgid "downloading"
+msgstr "wird heruntergeladen"
+
+#: update.go
+msgid "installing"
+msgstr "wird installiert"
+
+#: update.go
+msgid "checking"
+msgstr "wird geprüft"
+
+#: update.go
+msgid "going back to version %s"
+msgstr "zurück zu Version %s"
+
+#: update.go
+msgid "version %s does not work here (%w), and going back failed: %w"
+msgstr "Version %s funktioniert hier nicht (%w), und der Weg zurück ist fehlgeschlagen: %w"
+
+#: update.go
+msgid "version %s does not work here, so version %s is back: %w"
+msgstr "Version %s funktioniert hier nicht, daher ist Version %s zurück: %w"
+
+#: update.go
+msgid "the service does not answer"
+msgstr "der Dienst antwortet nicht"
+
+#: update.go
+msgid "version %s still runs"
+msgstr "Version %s läuft noch"
+
+#: update.go
+msgid "the computer has lost its place in the mesh"
+msgstr "der Computer hat seinen Platz im Mesh verloren"
+
+#: update.go
+msgid "the network is not ready"
+msgstr "das Netzwerk ist nicht bereit"
+
+#: use.go
+msgid "this system cannot do that yet"
+msgstr "dieses System kann das noch nicht"
+
+#: use.go
+msgid "%w. There is no internet until you switch this off"
+msgstr "%w. Es gibt kein Internet, bis du das ausschaltest"
+
+#: use.go
+msgid "the internet does not go through home, so there is nothing to pause"
+msgstr "das Internet läuft nicht über Zuhause, also gibt es nichts zu pausieren"
+
+#: use.go
+msgid "this device needs no pause, it shows login pages by itself"
+msgstr "dieses Gerät braucht keine Pause, es zeigt Anmeldeseiten von selbst"
+
+#: use.go
+msgid "this computer is at home already"
+msgstr "dieser Computer ist schon zu Hause"
+
+#: use.go
+msgid "the hub does not offer this. Allow it there once: sudo mesh share %s on"
+msgstr "der Treffpunkt bietet das nicht an. Erlaube es dort einmal: sudo mesh share %s on"
+
+#: wake.go
+msgid "the hub could not send the signal"
+msgstr "der Treffpunkt konnte das Signal nicht senden"
+
+#: wake.go
+msgid "%s is already on"
+msgstr "%s ist schon an"
+
+#: wake.go
+msgid "%s has not told how to wake it. It must have been here once with a new version"
+msgstr "%s hat nicht verraten, wie man es weckt. Es muss einmal mit einer neuen Version hier gewesen sein"
+
+#: wake.go
+msgid "this device may not do that"
+msgstr "dieses Gerät darf das nicht"
+
+#: mobile.go
+msgid "Android did not open the VPN interface"
+msgstr "Android hat die VPN-Schnittstelle nicht geöffnet"
