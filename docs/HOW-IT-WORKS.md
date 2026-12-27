@@ -25,35 +25,91 @@ sequenceDiagram
 
 The code holds the addresses of the hub, its public key and a secret. So the new device knows that it talks to the right hub, and the hub knows that the device was invited. The private key of the device is made on the device and is never sent.
 
-## Two devices find each other
+## How devices find each other
 
-Most routers let nobody in from outside. But they let answers in to what a device has sent itself. sovmesh uses that:
+At home this is easy: devices in the same network can just call each other. Outside there are two obstacles.
+
+- **Addresses change.** A phone gets a new one whenever it changes its network.
+- **Routers let nobody in.** They only let answers in to what somebody inside has sent out before. Phone networks and many providers put one more such router in front of whole streets.
+
+sovmesh uses exactly this rule: if both sides send at the same moment, each router takes the packets of the other side for an answer. Everything below serves to get both sides to do that, to the right address, at the right time.
+
+### Step 1: the hub learns its own address
+
+Behind a router a computer does not see how it looks from outside. Usually a public server tells it. The hub can mostly do without:
+
+```mermaid
+sequenceDiagram
+    participant H as Hub
+    participant P as The provider's network
+    Note over H: Two extra ports, A and B, and the port of the tunnel
+    H->>P: A asks B, at its outer address
+    P->>H: B sees: this came from 203.0.113.7, port 42101
+    H->>P: B asks A, at its outer address
+    P->>H: A sees: this came from 203.0.113.7, port 42102
+    H->>P: The tunnel asks A
+    P->>H: A sees: the tunnel is at 203.0.113.7, port 42117
+    Note over H: Asked again all the time, so the ports stay open and a change is noticed
+```
+
+To begin this, the hub has to know one outer address. If you have told it the port range of your provider, it searches there. Otherwise it asks a public server, `stun.cloudflare.com` unless you choose another one or forbid it. That happens at every start, and again when A and B lose sight of each other. Behind some routers, which do not let a home call itself, that is every few seconds.
+
+With IPv6 none of this is needed, because the hub has a real address of its own.
+
+### Step 2: a device calls the hub
+
+The QR code holds the hub's addresses: the one at home, IPv6, and the public IPv4. A device calls **all of them at once**, and the first answer wins. At home that is the short way through the living room, elsewhere another one.
+
+After that the device keeps one question open at the hub. The hub answers as soon as there is news. So both know at any moment where the other is, and the device learns how it looks from outside: the hub simply tells it where the question came from.
+
+If the hub's port has changed in the meantime, the device tries the addresses it knows, and then, slowly, the port range of the provider.
+
+### Step 3: the dance
+
+The phone wants to reach the laptop. Both are connected to the hub, so the hub knows all their addresses: in their own network, IPv6, and public IPv4.
 
 ```mermaid
 sequenceDiagram
     participant A as Phone
+    participant RA as Its router
     participant H as Hub
+    participant RB as The other router
     participant B as Laptop
-    A->>H: I am here, at these addresses
-    B->>H: I am here, at these addresses
-    H-->>A: Call the laptop in 2.5 seconds
-    H-->>B: Call the phone in 2.5 seconds
-    A--xB: Short packets, only to open the own router
-    B--xA: Short packets, only to open the own router
-    A->>B: Now for real, to all known addresses
-    B->>A: Now for real, to all known addresses
-    Note over A,B: The first way that works is used
+    H-->>A: Dance with the laptop in 2.5 seconds. Its addresses, and a secret word
+    H-->>B: Dance with the phone in 2.5 seconds. Its addresses, and the same word
+    Note over A,B: 3 seconds of opening doors
+    A->>RA: Short packets to the laptop
+    Note over RA: Door open, the packet dies on the way
+    B->>RB: Short packets to the phone
+    Note over RB: Door open, the packet dies on the way
+    Note over A,B: Now for real
+    A->>B: WireGuard handshake, to all addresses
+    B->>A: Answer, to where it came from
+    Note over A,B: Two pings answered: this way is used
 ```
 
-The short packets live just long enough to pass the own router. If they reached the other router first, some would treat them as an attack and change the port.
+The details make the difference:
 
-IPv6, the local network and IPv4 are all tried at once. If a try fails, traffic keeps going through the hub, and the devices try again later with growing pauses. When a device changes its network, for example from Wi-Fi to mobile data, it starts over.
+- **At the same moment.** The hub gives the order 2.5 seconds ahead, so that it has reached both.
+- **Short packets first.** They live for 4 hops. That is enough to pass the own router and open the door, but not enough to arrive. Some routers treat a packet that nobody has asked for as an attack, and give the sender another port. Then the address that the hub has told would be wrong.
+- **All ways together.** The local network and IPv6 need no doors, so they are tried from the first moment. IPv4 joins after the 3 seconds.
+- **Only one leads.** If both start a WireGuard handshake at once, the two cancel each other. So the device with the lower number starts, and the other one only opens its door.
+- **The secret word.** Behind two routers in a row, a packet can come from an address that nobody knew. If it carries the word of this dance, it is genuine, and the answer goes there.
+- **It must work both ways.** A way counts only after two pings have come back.
 
-## The hub finds itself
+This takes from half a second, in the same network or over IPv6, to about 4 seconds. After 9 seconds without success the devices give up for now and go on through the hub. They try again after 2 seconds, then 5, 10, 30, up to 5 minutes. A new network or a new address starts from the beginning.
 
-Many providers share one IPv4 address between homes, and the port that the hub has outside can change at any time. The hub opens two more ports and lets them ask each other, through the provider's network, what they look like from outside. This also keeps the ports open.
+### Step 4: staying together
 
-At the start, and when the ports lose sight of each other, the hub asks a public server for its address. Behind some routers that is every few seconds. You can choose which one, or forbid it. Then the hub is reachable over IPv6 only, unless it already knows its IPv4 address.
+- Both sides check the direct way all the time while it is used. If answers stay away for about 1.5 seconds, the traffic goes through the hub at once, and a new dance begins. Open connections survive that.
+- A computer with a cable and Wi-Fi compares both, and moves to the better one when packets get lost.
+- After two minutes without traffic the direct way goes to sleep, which saves the battery. The first packet goes through the hub and wakes it.
+
+### What can go wrong
+
+Some networks give every connection another outer port, so the address that the hub knows is useless to others. Mostly these are company networks and some mobile providers. If only one side is like that, IPv6 often helps. If both are, the traffic stays on the way through your hub. The app shows for each device which way is in use, and `mesh check` says what stands in the way.
+
+Whoever listens in between, or passes packets on, gains nothing from any of this. The dance only finds a way. Who is at the other end is proven by the WireGuard keys, which the devices got from your hub.
 
 ## Names
 
