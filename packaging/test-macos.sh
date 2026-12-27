@@ -50,6 +50,13 @@ check "also when a Wi-Fi hands out a route to it" 5 ping -c 1 -t 2 10.77.0.1
 echo hello > $H/file; $mesh send hub $H/file
 check "a file arrives" 20 has 'file.*done' sudo $H/mesh files -socket $H/s
 
+# A page on a port that nobody would guess.
+mkdir -p $H/web; echo '<html><title>Shelf of books</title></html>' > $H/web/index.html
+python3 -m http.server 34567 -d $H/web > /dev/null 2>&1 & web=$!
+sleep 2; $mesh services off; $mesh services on
+check "it finds a web page on this computer" 40 has 'Shelf of books.*10\.77\.0\.2:34567' $mesh status
+kill $web
+
 # Which address of this computer a connection uses.
 way() { curl -4 -s -o /dev/null -m 8 -w '%{http_code} %{local_ip}' "$@" $site | grep -v ^000; }
 home() { has '10\.77\.0\.' way; }

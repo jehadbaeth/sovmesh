@@ -57,6 +57,12 @@ Check "a file arrives" { & $mesh get -socket "$d\s" -d "$d\in" | Out-Null; (Get-
 & "$d\second.exe" send -socket "$d\s" hub "$d\photo.bin"
 Check "and one comes back" { (& $mesh files) -match 'photo.bin.*from.*done' } 20
 Check "the way is safe from quantum computers" { (& $mesh status) -match 'laptop.*pq' } 20
+# A page on a port that nobody would guess.
+Set-Content "$d\index.html" '<html><title>Shelf of books</title></html>'
+$web = Start-Process python "-m http.server 34567 -d $d" -PassThru -WindowStyle Hidden
+Start-Sleep 2; & $mesh services off; & $mesh services on
+Check "it finds a web page on this computer" { (& $mesh status) -match 'Shelf of books.*10\.77\.0\.1:34567' } 40
+Stop-Process $web -Force
 & $mesh access laptop none
 Check "a limit works" { (& $mesh status -json) -match '"access": ?"none"' } 10
 & $mesh access laptop all
