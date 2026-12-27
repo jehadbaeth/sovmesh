@@ -12,5 +12,5 @@ for a in amd64 arm64; do
   cp LICENSE README.md dist/THIRD-PARTY-LICENCES.txt "$d"
   tar -C dist --owner=0 --group=0 -czf "$d.tar.gz" "$(basename "$d")"; rm -r "$d"
 done
-for p in deb rpm archlinux; do go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f packaging/nfpm.yaml -p $p -t dist/; done
+for p in deb rpm archlinux; do GOTOOLCHAIN=auto go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f packaging/nfpm.yaml -p $p -t dist/; done
 ls -l dist

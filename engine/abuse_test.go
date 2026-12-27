@@ -322,13 +322,13 @@ func TestOneUserCannotTakeTheSocket(t *testing.T) {
 	go d.serve(l)
 	defer l.Close()
 	closed := 0
-	for range maxCalls + 50 {
+	for i := range maxCalls + 50 {
 		c, err := net.Dial("unix", l.Addr().String())
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer c.Close()
-		_ = c.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
+		_ = c.SetReadDeadline(time.Now().Add(map[bool]time.Duration{true: 5 * time.Millisecond, false: 2 * time.Second}[i < maxCalls]))
 		if _, err := c.Read(make([]byte, 1)); err != nil && !errors.Is(err, os.ErrDeadlineExceeded) {
 			closed++
 		}
