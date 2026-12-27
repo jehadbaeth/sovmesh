@@ -112,7 +112,7 @@ func (n *node) routesLoop() {
 		around := want.Internet || n.routes.Internet
 		same, failed := want.equal(n.routes), n.routeProblem != ""
 		n.mu.Unlock()
-		if around && n.setRoutes != nil && runtime.GOOS == "windows" {
+		if around && n.setRoutes != nil && runtime.GOOS != "linux" {
 			n.bind.Again() // the best network card may be another one now
 		}
 		if same && want.Internet && n.setRoutes != nil {

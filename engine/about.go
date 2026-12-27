@@ -23,7 +23,7 @@ const Version = "0.8.5"
 type About struct {
 	Host    string `json:"host,omitempty"` // the name the system has, such as "Galaxy S20"
 	OS      string `json:"os,omitempty"`   // for people, such as "Android 13"
-	Kind    string `json:"kind,omitempty"` // linux, android or windows
+	Kind    string `json:"kind,omitempty"` // linux, android, windows or darwin
 	Version string `json:"version,omitempty"`
 }
 
@@ -39,8 +39,8 @@ func aboutThis() About {
 				a.OS = strings.Trim(v, `"'`)
 			}
 		}
-	case "windows":
-		a.OS = windowsName()
+	case "windows", "darwin":
+		a.OS = systemName()
 	}
 	return a
 }

@@ -6,7 +6,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func windowsName() string {
+func systemName() string {
 	v := windows.RtlGetVersion()
 	switch {
 	case v.ProductType != 1:

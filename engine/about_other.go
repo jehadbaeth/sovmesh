@@ -1,5 +1,5 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package engine
 
-func windowsName() string { return "" }
+func systemName() string { return "" }
