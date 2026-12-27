@@ -61,7 +61,7 @@ fi
 $mesh status; netstat -rn -f inet | head -12; sudo pfctl -a com.apple/sovmesh -s nat; sudo pfctl -a com.apple/sovmesh -sr
 check "names work" 10 fresh example.com
 check "names of a program that insists on a server" 5 name @1.1.1.1
-check "that answer came from home" 5 has 'example.com|through|dns' sudo $H/mesh log -socket $H/s -all
+check "our own server answers them all" 5 has '^10\.77\.0\.1$' dig +short +time=2 +tries=1 @1.1.1.1 hub.mesh A
 check "nothing leaves by the network card" 1 no way --interface "$card"
 check "nor over IPv6" 1 no curl -6 -s -o /dev/null -m 5 $site
 # What really leaves: only packets of our own program. The hub is on the same
@@ -71,7 +71,11 @@ t=$SECONDS; for _ in 1 2 3 4 5; do way > /dev/null; done; echo "5 pages took $((
 sudo kill -9 $(hubpid)
 check "without the hub there is no internet" 1 no way
 hub
-check "it comes back with the hub" 90 home
+was=$bad; check "it comes back with the hub" 45 home
+if [ $was != $bad ]; then
+  sudo tcpdump -c 20 -ni lo0 udp port 41945 > $H/t2 2>&1 & sleep 5; sudo killall tcpdump; cat $H/t2
+  $mesh status; $mesh log -all | tail -60; echo "-- hub"; tail -20 $H/log; curl -4 -v -m 5 $site 2>&1 | tail -3; netstat -rn -f inet | grep -E 'default|^0/1|^128'; sudo lsof -nP -iUDP | grep mesh
+fi
 sudo launchctl kill SIGSTOP $label; sleep 1
 check "a service that hangs lets nothing past" 1 no way
 sudo launchctl kill SIGCONT $label

@@ -105,6 +105,7 @@ in_ a ping -c 2 -i 0.3 -W 1 10.77.0.1 >/dev/null; ok $? "hub back after a restar
 in_ a ip route add 10.2.0.1/32 dev mesh0 2>/dev/null; before=$(in_ hub cat /proc/net/dev | awk '/mesh0/{print $3}')
 in_ a ping -c 2 -i 0.2 -W 1 -I 10.77.0.2 10.2.0.1 >/dev/null; [ $? != 0 ]; ok $? "a cannot reach the network behind the hub"
 in_ a ip route del 10.2.0.1/32 dev mesh0
+for _ in {1..30}; do in_ b ping -c 1 -W 0.5 10.77.0.1 >/dev/null && break; done # the hub was away for b too
 in_ b ip link set mesh0 down; sleep 1; in_ b ip link set mesh0 up; sleep 1
 in_ a ping -c 3 -i 0.2 -W 1 10.77.0.3 >/dev/null; ok $? "interface switched off and on"
 pgrep -c -f "$M" | grep -q '^[3-9]'; ok $? "no program has crashed"
