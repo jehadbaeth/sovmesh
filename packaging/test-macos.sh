@@ -13,7 +13,7 @@ check() { # TEXT SECONDS COMMAND...
 }
 has() { local p=$1; shift; "$@" 2>&1 | grep -qE -- "$p"; }
 no() { ! "$@"; }
-mesh=/usr/local/bin/mesh; H=/tmp/h; mkdir -p $H; site=https://www.apple.com/robots.txt
+mesh=/usr/local/bin/mesh; H=/tmp/h; mkdir -p $H/hub; site=https://www.apple.com/robots.txt
 label=system/io.github.jehadbaeth.sovmesh
 sw_vers; uname -m
 CGO_ENABLED=0 go build -trimpath -o $H/mesh ./cmd/mesh

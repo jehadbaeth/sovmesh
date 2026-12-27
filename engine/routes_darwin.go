@@ -249,5 +249,16 @@ func OwnGroup() error { return syscall.Setegid(ourGroup) }
 
 // PreparePlace makes the folders of the service.
 func PreparePlace() error {
-	return errors.Join(os.MkdirAll(DefaultDir(), 0o700), os.Chmod(DefaultDir(), 0o700), os.MkdirAll("/var/run/sovmesh", 0o755), os.Chmod("/var/run/sovmesh", 0o755))
+	for _, d := range []struct {
+		path string
+		mode os.FileMode
+	}{{place, 0o755}, {DefaultDir(), 0o700}, {"/var/run/sovmesh", 0o755}} {
+		if err := os.MkdirAll(d.path, d.mode); err != nil {
+			return err
+		}
+		if err := errors.Join(os.Chown(d.path, 0, 0), os.Chmod(d.path, d.mode)); err != nil { // despite our umask
+			return err
+		}
+	}
+	return nil
 }
