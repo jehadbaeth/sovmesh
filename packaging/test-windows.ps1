@@ -60,8 +60,11 @@ Check "the way is safe from quantum computers" { (& $mesh status) -match 'laptop
 # A page on a port that nobody would guess.
 Set-Content "$d\index.html" '<html><title>Shelf of books</title></html>'
 $web = Start-Process python "-m http.server 34567 -d $d" -PassThru -WindowStyle Hidden
-Start-Sleep 2; & $mesh services off; & $mesh services on
+Check "the page is there" { (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:34567/).StatusCode -eq 200 } 40
+& $mesh services off; & $mesh services on
 Check "it finds a web page on this computer" { (& $mesh status) -match 'Shelf of books.*10\.77\.0\.1:34567' } 40
+netstat -an -p TCP | Select-String LISTENING | Select-Object -First 25; (& $mesh log -all) -match "services" | Select-Object -Last 5
+try { "over the mesh address: " + (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://10.77.0.1:34567/).StatusCode } catch { "not over our own mesh address: $_" }
 Stop-Process $web -Force
 & $mesh access laptop none
 Check "a limit works" { (& $mesh status -json) -match '"access": ?"none"' } 10

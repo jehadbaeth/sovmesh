@@ -151,21 +151,24 @@ var notWeb = []uint16{21, 22, 25, 53, 110, 111, 139, 143, 445, 465, 587, 631, 51
 // commonPorts are tried where the system does not tell which ports are open.
 var commonPorts = []uint16{80, 81, 443, 3000, 3001, 3010, 5000, 5001, 5055, 5601, 6767, 7878, 8000, 8006, 8080, 8081, 8083, 8088, 8089, 8090, 8096, 8112, 8123, 8181, 8200, 8384, 8443, 8686, 8787, 8888, 8920, 8989, 9000, 9090, 9091, 9443, 9696, 10000, 19999, 32400}
 
-// listening reads the open TCP ports that a mesh address can reach.
-func listening(me netip.Addr) []uint16 {
-	var out []uint16
+// listening reads the open TCP ports that a mesh address can reach. everywhere
+// are those that are open on all addresses.
+func listening(me netip.Addr) (all, everywhere []uint16) {
+	nobody := netip.AddrFrom4([4]byte{255, 255, 255, 255})
 	switch runtime.GOOS {
 	case "windows", "darwin":
-		if out = parseNetstat(netstat(), me); len(out) == 0 {
-			return commonPorts
+		text := netstat()
+		if all = parseNetstat(text, me); len(all) == 0 {
+			return commonPorts, nil
 		}
+		return all, parseNetstat(text, nobody)
 	}
 	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 		b, _ := os.ReadFile(f)
-		out = append(out, parseListening(string(b), me)...)
+		all, everywhere = append(all, parseListening(string(b), me)...), append(everywhere, parseListening(string(b), nobody)...)
 	}
-	slices.Sort(out)
-	return slices.Compact(out)
+	slices.Sort(all)
+	return slices.Compact(all), everywhere
 }
 
 func parseListening(s string, me netip.Addr) (out []uint16) {
@@ -229,7 +232,7 @@ func parseNetstat(s string, me netip.Addr) (out []uint16) {
 
 // findServices asks every open port for a page. The pictures known from last
 // time are not fetched again each minute.
-func findServices(ctx context.Context, me netip.Addr, ports []uint16, known map[uint16]icon) ([]Service, map[uint16]icon) {
+func findServices(ctx context.Context, me netip.Addr, ports, everywhere []uint16, known map[uint16]icon) ([]Service, map[uint16]icon) {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	out, icons := []Service{}, map[uint16]icon{}
@@ -240,7 +243,7 @@ func findServices(ctx context.Context, me netip.Addr, ports []uint16, known map[
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			for _, tls := range []bool{false, true} {
-				if name, picture, ok := look(ctx, me, p, tls); ok {
+				if name, picture, ok := look(ctx, me, p, slices.Contains(everywhere, p), tls); ok {
 					i := known[p]
 					if i.name != name || time.Now().After(i.next) {
 						i = newIcon(name, picture())
@@ -260,13 +263,21 @@ func findServices(ctx context.Context, me netip.Addr, ports []uint16, known map[
 }
 
 // look returns the title of a page, and a way to get its picture.
-func look(ctx context.Context, me netip.Addr, port uint16, secure bool) (string, func() []byte, bool) {
+func look(ctx context.Context, me netip.Addr, port uint16, everywhere, secure bool) (string, func() []byte, bool) {
 	at := netip.AddrPortFrom(me, port).String()
+	// Some systems do not let a program reach its own computer over the mesh
+	// address, though the others get through. Whoever listens there on all
+	// addresses also listens on this one.
+	home := net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port)))
 	c := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{
 		DisableKeepAlives: true,
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true}, // our own computer, and only a title
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { // wherever a page wants to send us
-			return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", at)
+			c, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", at)
+			if err != nil && everywhere {
+				c, err = (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", home)
+			}
+			return c, err
 		},
 	}, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) > 3 || r.URL.Host != via[0].URL.Host || r.URL.Scheme != via[0].URL.Scheme {
@@ -317,7 +328,7 @@ func (p *pages) loop(done <-chan struct{}, me netip.Addr, quiet bool, wanted fun
 	for {
 		found, icons, now, skip := []Service{}, map[uint16]icon{}, time.Now(), false
 		if wanted() {
-			ports := listening(me)
+			ports, everywhere := listening(me)
 			if !slices.Equal(ports, before) {
 				before, moved = ports, now
 			}
@@ -328,7 +339,7 @@ func (p *pages) loop(done <-chan struct{}, me netip.Addr, quiet bool, wanted fun
 				known := p.icons
 				p.mu.Unlock()
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				found, icons = findServices(ctx, me, ports, known)
+				found, icons = findServices(ctx, me, ports, everywhere, known)
 				cancel()
 			}
 		} else {

@@ -19,5 +19,6 @@ done
 bus="dbus-run-session --"; [ "$OS" != Windows_NT ] || bus=
 r=0; $bus ./gradlew --no-daemon test --rerun --console=plain -q || r=$?
 [ -z "$2" ] || cp "$MESH_TEST_DIR"/shots/*.png "$2"
+[ $r = 0 ] || grep -hE -A1 "<testcase|<failure" build/test-results/test/*.xml | grep -B1 -A3 "<failure" | cut -c1-900
 [ $r = 0 ] || for f in "$MESH_TEST_DIR"/*.log; do echo "--- $f"; tail -n 5 "$f"; done
 exit $r

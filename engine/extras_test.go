@@ -3,6 +3,8 @@ package engine
 import (
 	"bytes"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"slices"
@@ -48,8 +50,28 @@ tcp4       0      0  10.77.0.1.50001        192.0.2.9.443          ESTABLISHED`
 	if got := parseNetstat(windows, MeshIP(1)); !slices.Equal(got, []uint16{135, 8096}) {
 		t.Error("Windows", got)
 	}
+	if got := parseNetstat(windows, netip.MustParseAddr("255.255.255.255")); !slices.Equal(got, []uint16{135}) {
+		t.Error("on all addresses", got)
+	}
 	if got := parseNetstat(mac, MeshIP(1)); !slices.Equal(got, []uint16{80, 3000, 8080}) {
 		t.Error("macOS", got)
+	}
+}
+
+// Some systems do not let a computer reach its own mesh address.
+func TestPageOverTheLocalAddress(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<title>Shelf</title>"))
+	}))
+	defer s.Close()
+	port := netip.MustParseAddrPort(s.Listener.Addr().String()).Port()
+	me := netip.MustParseAddr("127.99.99.99") // nothing listens there
+	if got, _ := findServices(t.Context(), me, []uint16{port}, []uint16{port}, nil); len(got) != 1 || got[0].Name != "Shelf" {
+		t.Error("not found", got)
+	}
+	if got, _ := findServices(t.Context(), me, []uint16{port}, nil, nil); len(got) != 0 {
+		t.Error("a page only for this computer was found", got)
 	}
 }
 

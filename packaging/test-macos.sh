@@ -53,7 +53,8 @@ check "a file arrives" 20 has 'file.*done' sudo $H/mesh files -socket $H/s
 # A page on a port that nobody would guess.
 mkdir -p $H/web; echo '<html><title>Shelf of books</title></html>' > $H/web/index.html
 python3 -m http.server 34567 -d $H/web > /dev/null 2>&1 & web=$!
-check "the page is there" 60 curl -s -m 2 -o /dev/null http://10.77.0.2:34567/ # it first looks for the name of this computer
+check "the page is there" 60 curl -s -m 2 -o /dev/null http://127.0.0.1:34567/ # it first looks for the name of this computer
+curl -s -m 2 -o /dev/null http://10.77.0.2:34567/ && echo "also over the mesh address" || echo "not over our own mesh address"
 $mesh services off; $mesh services on
 check "it finds a web page on this computer" 40 has 'Shelf of books.*10\.77\.0\.2:34567' $mesh status
 netstat -an -p tcp | grep -E "34567|LISTEN" | head -20; sudo $mesh log -all | grep services | tail -5
