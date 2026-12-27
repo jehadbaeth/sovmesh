@@ -25,12 +25,6 @@ Check "the command is in the path" { [Environment]::GetEnvironmentVariable('Path
 Check "it is the hub" { (& $mesh status) -match 'is the hub' }
 Check "Wintun gives it an address" { (Get-NetIPAddress -IPAddress 10.77.0.1).InterfaceAlias -eq 'mesh0' } 20
 Check "every mesh address has its own route" { (Get-NetRoute -DestinationPrefix 10.77.0.9/32).InterfaceAlias -eq 'mesh0' } 1
-$card = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -First 1)
-New-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -NextHop $card.NextHop -RouteMetric 1 -PolicyStore ActiveStore | Out-Null
-Get-NetRoute -DestinationPrefix 10.77.0.9/32 | Format-Table InterfaceAlias, NextHop, RouteMetric, InterfaceMetric | Out-String
-Find-NetRoute -RemoteIPAddress 10.77.0.9 | Format-List InterfaceAlias, IPAddress, DestinationPrefix, NextHop | Out-String
-Check "a Wi-Fi cannot take it over" { $x = Find-NetRoute -RemoteIPAddress 10.77.0.9; $x.InterfaceAlias -contains 'mesh0' -and $x.InterfaceAlias -notcontains $card.InterfaceAlias } 1
-Remove-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -Confirm:$false
 Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.0\.1 .*\.mesh' }
 
 # A second device on the same machine, without an interface of its own.
@@ -41,6 +35,19 @@ $invite = (& $mesh add laptop | Select-String -Pattern 'mesh1-[A-Za-z0-9_-]+' | 
 Check "a device joins with the code" { (& $mesh join -socket "$d\s" $invite) -match 'Joined' } 40
 Check "the hub sees it" { (& $mesh status) -match 'laptop.*online' } 30
 Check "ping by name inside the mesh" { (& $mesh ping -c 1 laptop) -match ' ms ' } 20
+# With the network of Windows itself, not the ping inside sovmesh.
+function Reach { (ping.exe -n 1 -w 2000 10.77.0.2 | Out-String) -match 'TTL=' }
+Check "Windows itself reaches it" { Reach } 20
+$card = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -First 1)
+"before"; Find-NetRoute -RemoteIPAddress 10.77.0.2 | Format-List InterfaceAlias, IPAddress, DestinationPrefix, NextHop | Out-String
+New-NetRoute -DestinationPrefix 10.77.0.2/32 -InterfaceIndex $card.ifIndex -NextHop $card.NextHop -RouteMetric 1 -PolicyStore ActiveStore | Out-Null
+Get-NetRoute -DestinationPrefix 10.77.0.2/32 | Format-Table InterfaceAlias, NextHop, RouteMetric, InterfaceMetric, State | Out-String
+"with the other route"; Find-NetRoute -RemoteIPAddress 10.77.0.2 | Format-List InterfaceAlias, IPAddress, DestinationPrefix, NextHop | Out-String
+ping.exe -n 1 -w 2000 10.77.0.2
+Get-NetAdapter -Name mesh0 | Format-List Status, MediaConnectionState, ifIndex | Out-String
+Check "also when a Wi-Fi hands out a route to it" { Reach } 5
+Remove-NetRoute -DestinationPrefix 10.77.0.2/32 -InterfaceIndex $card.ifIndex -Confirm:$false
+Check "and afterwards" { Reach } 5
 
 # What came with 0.8.
 [IO.File]::WriteAllBytes("$d\photo.bin", [byte[]](1..3000000 | ForEach-Object { $_ % 251 }))
