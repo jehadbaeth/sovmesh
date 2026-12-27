@@ -98,6 +98,13 @@ func changeRoute(what int, i *net.Interface, to netip.Prefix) error {
 		m.Index = i.Index
 		m.Addrs[unix.RTAX_GATEWAY] = &route.LinkAddr{Index: i.Index, Name: i.Name}
 	}
+	if err := sendRoute(&m); err != nil {
+		return fmt.Errorf("route to %s: %w", to, err)
+	}
+	return nil
+}
+
+func sendRoute(m *route.RouteMessage) error {
 	b, err := m.Marshal()
 	if err != nil {
 		return err
@@ -107,8 +114,8 @@ func changeRoute(what int, i *net.Interface, to netip.Prefix) error {
 		return err
 	}
 	defer unix.Close(s)
-	if _, err := unix.Write(s, b); err != nil && !(what == unix.RTM_ADD && errors.Is(err, unix.EEXIST)) {
-		return fmt.Errorf("route to %s: %w", to, err)
+	if _, err := unix.Write(s, b); err != nil && !(m.Type == unix.RTM_ADD && errors.Is(err, unix.EEXIST)) {
+		return err
 	}
 	return nil
 }

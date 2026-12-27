@@ -49,18 +49,19 @@ var (
 // ours, such as the hub in our test.
 func outerCard() int {
 	through, best := aroundMesh.Load(), 0
+	var gate route.Addr
+	own := map[int]route.Addr{} // default routes that only sockets of that card use
 	rib, err := route.FetchRIB(unix.AF_INET, route.RIBTypeRoute, 0)
 	if err != nil {
-		return best
+		return 0
 	}
 	ms, err := route.ParseRIB(route.RIBTypeRoute, rib)
 	if err != nil {
-		return best
+		return 0
 	}
-	const onlyForCard = 0x1000000 // RTF_IFSCOPE
 	for _, m := range ms {
 		r, ok := m.(*route.RouteMessage)
-		if !ok || r.Flags&unix.RTF_UP == 0 || r.Flags&onlyForCard != 0 || len(r.Addrs) <= unix.RTAX_NETMASK {
+		if !ok || r.Flags&unix.RTF_UP == 0 || len(r.Addrs) <= unix.RTAX_NETMASK {
 			continue
 		}
 		to, ok := r.Addrs[unix.RTAX_DST].(*route.Inet4Addr)
@@ -71,17 +72,60 @@ func outerCard() int {
 			through = true // one of our halves
 			continue
 		}
-		if best == 0 {
-			best = r.Index
+		if r.Flags&onlyForCard != 0 {
+			own[r.Index] = r.Addrs[unix.RTAX_GATEWAY]
+		} else if best == 0 {
+			best, gate = r.Index, r.Addrs[unix.RTAX_GATEWAY]
 		}
 	}
 	if !through {
 		return 0
 	}
-	if best != 0 {
-		return best
+	if best == 0 {
+		return 1 // the loopback interface: nowhere is better than in circles
 	}
-	return 1 // the loopback interface: nowhere is better than in circles
+	// The halves hide the default route from sockets that name the card. macOS
+	// gives a route of its own only to the cards that are not the main one.
+	if has, ok := own[best]; !ok || !sameGate(has, gate) {
+		if ok {
+			_ = cardRoute(unix.RTM_DELETE, best, has)
+		}
+		if err := cardRoute(unix.RTM_ADD, best, gate); err != nil {
+			detail("routes", "%v", err)
+		} else {
+			cardRouteAt.Store(&cardGate{best, gate})
+		}
+	}
+	return best
+}
+
+const onlyForCard = 0x1000000 // RTF_IFSCOPE
+
+type cardGate struct {
+	card int
+	gate route.Addr
+}
+
+var cardRouteAt atomic.Pointer[cardGate] // the one that we have added last
+
+func sameGate(a, b route.Addr) bool {
+	x, ok1 := a.(*route.Inet4Addr)
+	y, ok2 := b.(*route.Inet4Addr)
+	return ok1 == ok2 && (!ok1 || x.IP == y.IP)
+}
+
+// cardRoute adds or deletes the default route for sockets that name this card.
+func cardRoute(what, card int, gate route.Addr) error {
+	m := route.RouteMessage{Version: unix.RTM_VERSION, Type: what, Flags: unix.RTF_UP | unix.RTF_STATIC | onlyForCard, ID: uintptr(os.Getpid()), Seq: 1, Index: card,
+		Addrs: make([]route.Addr, unix.RTAX_NETMASK+1)}
+	if _, ok := gate.(*route.Inet4Addr); ok {
+		m.Flags |= unix.RTF_GATEWAY
+	}
+	m.Addrs[unix.RTAX_DST], m.Addrs[unix.RTAX_GATEWAY], m.Addrs[unix.RTAX_NETMASK] = &route.Inet4Addr{}, gate, &route.Inet4Addr{}
+	if err := sendRoute(&m); err != nil {
+		return fmt.Errorf("default route of card %d: %w", card, err)
+	}
+	return nil
 }
 
 // markSocket is called for new sockets, and again while they are open, because
@@ -210,6 +254,9 @@ func routesFor(string) func(Routes) error {
 			return nil
 		}
 		aroundMesh.Store(false)
+		if g := cardRouteAt.Swap(nil); g != nil {
+			_ = cardRoute(unix.RTM_DELETE, g.card, g.gate) // gone already if the card is
+		}
 		if r.again != nil {
 			r.again()
 		}

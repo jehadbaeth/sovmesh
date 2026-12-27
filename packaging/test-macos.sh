@@ -55,29 +55,7 @@ if [ $bad != 0 ]; then # what it looks like from inside
   (sudo tcpdump -c 12 -ni "$card" udp port 41945 > $H/t1 2>&1 & sudo tcpdump -c 12 -ni lo0 udp port 41945 > $H/t2 2>&1 & sleep 6; sudo killall tcpdump); echo "-- card"; cat $H/t1; echo "-- lo0"; cat $H/t2
   curl -4 -v -m 5 $site 2>&1 | tail -5; dig +time=2 +tries=1 example.com | tail -5; $mesh ping -c 2 hub; ping -c 2 -t 3 10.77.0.1
   route -n get "$own"; route -n get -ifscope "$card" "$own"; $mesh log -all | tail -30; tail -20 $H/log; sudo pfctl -a com.apple/sovmesh -vsr; sudo pfctl -a com.apple/sovmesh -vsn; sudo pfctl -s info | head -5
-  mkdir -p /tmp/dial; cat > cmd/mesh/zz_dial.go <<'G'
-package main
-
-import ("fmt"; "net"; "os"; "strconv"; "syscall"; "time"; "golang.org/x/sys/unix")
-
-func init() {
-	if os.Getenv("DIAL") == "" { return }
-	n, _ := strconv.Atoi(os.Getenv("DIAL"))
-	fmt.Println("group", syscall.Setegid(28004))
-	for _, c := range []int{0, n} {
-		var e error
-		d := net.Dialer{Timeout: 4 * time.Second, Control: func(_, _ string, r syscall.RawConn) error {
-			return r.Control(func(fd uintptr) { e = unix.SetsockoptInt(int(fd), unix.IPPROTO_IP, unix.IP_BOUND_IF, c) }) }}
-		x, err := d.Dial("tcp", "1.1.1.1:443")
-		fmt.Println("card", c, "option", e, "dial", err)
-		if err == nil { fmt.Println(x.LocalAddr()) }
-	}
-	os.Exit(0)
-}
-G
-  CGO_ENABLED=0 go build -o $H/dial ./cmd/mesh; n=$(python3 -c "import socket; print(socket.if_nametoindex('$card'))")
-  echo "-- as it is"; netstat -rn -f inet | grep -E 'default|^0/1|^128|UGSc'; route -n get -ifscope "$card" 1.1.1.1; sudo DIAL=$n $H/dial
-  echo "-- with a default route of the card"; sudo route -n add -net default "$gate" -ifscope "$card"; netstat -rn -f inet | grep -E 'default|^0/1|^128'; route -n get -ifscope "$card" 1.1.1.1; sudo DIAL=$n $H/dial; way
+  netstat -rn -f inet | grep -E 'default|^0/1|^128'
   exit 1
 fi
 $mesh status; netstat -rn -f inet | head -12; sudo pfctl -a com.apple/sovmesh -s nat; sudo pfctl -a com.apple/sovmesh -sr
