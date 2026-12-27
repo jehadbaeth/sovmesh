@@ -133,11 +133,21 @@ function Dns($server) { $u = New-Object Net.Sockets.UdpClient (New-Object Net.IP
 New-NetIPAddress -IPAddress 2001:db8::1 -PrefixLength 64 -InterfaceIndex $card.ifIndex -SkipAsSource $false | Out-Null
 New-NetNeighbor -IPAddress 2001:db8::2 -LinkLayerAddress '02-00-00-00-00-02' -InterfaceIndex $card.ifIndex -State Permanent | Out-Null
 function Six { $u = New-Object Net.Sockets.UdpClient ([Net.Sockets.AddressFamily]::InterNetworkV6); try { [void]$u.Send([byte[]](1..9), 9, '2001:db8::2', 9999); 'sent' } catch { "$_" } finally { $u.Close() } }
+function Four { $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]$own), 0); try { [void]$u.Send([byte[]](1..9), 9, '203.0.113.9', 9999); 'sent' } catch { "$_" } finally { $u.Close() } }
+# What Windows says about sending is not enough, so this looks at the network card.
+function Seen([scriptblock]$send) {
+  pktmon filter remove | Out-Null; pktmon filter add -p 9999 | Out-Null
+  pktmon start --capture --comp nics --pkt-size 0 --file-name "$h\p.etl" | Out-Null
+  Write-Host "  said: $(& $send)"; Start-Sleep 2; pktmon stop | Out-Null
+  pktmon etl2txt "$h\p.etl" --out "$h\p.txt" | Out-Null
+  @(Select-String -Path "$h\p.txt" -Pattern '\.9999').Count # not the line that names the filter
+}
 "before: $(Way), our card has $own"
 Check "past home first" { (Way) -match [regex]::Escape($own) } 10
 Check "the test for names works without the block" { Dns 1.1.1.1 } 10
 Check "so does the test that insists on the card" { (Way --interface $own) -match [regex]::Escape($own) } 10
-Check "and the one for IPv6" { (Six) -eq 'sent' } 15
+Check "and the one for IPv6 is seen at the card" { (Seen { Six }) -gt 0 } 40
+$n = Seen { Four }; Check "and for IPv4, seen $n times" { $n -gt 0 } 1
 & $mesh share -socket "$h\s" internet on
 Check "the internet goes through home" { & $mesh use internet on 2>&1 | Out-Null; (Way) -match '10\.77\.0\.' } 60
 & $mesh status
@@ -146,8 +156,8 @@ Get-DnsClientServerAddress -AddressFamily IPv4 | Format-Table | Out-String
 Check "nothing leaves by the network card" { -not (Way --interface $own) } 1
 Check "nor a question for a name" { -not (Dns 1.1.1.1) } 1
 Check "nor to the name server of the network here" { -not (Dns 168.63.129.16) } 1
-"IPv6 says: $(Six)"
-Check "nor over IPv6" { (Six) -ne 'sent' } 1
+$n = Seen { Six }; Check "nor over IPv6, seen $n times" { $n -eq 0 } 1
+$n = Seen { Four }; Check "nor over IPv4 from the address of the card, seen $n times" { $n -eq 0 } 1
 netsh wfp show filters file="$h\wfp.xml" | Out-Null
 $f = ([xml](Get-Content "$h\wfp.xml")).wfpdiag.filters.item | Where-Object { $_.displayData.name -like 'sovmesh: *' }
 "$($f.Count) filters"
