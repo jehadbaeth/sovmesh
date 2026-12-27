@@ -46,7 +46,16 @@ fun App(app: AppState) {
             !app.checked -> {}
             s == null -> Install(app)
             s.role == "none" && !s.off && !s.starting && s.problem.isEmpty() -> Setup(app, s)
-            else -> Mesh(app, s)
+            else -> {
+                if (!s.mayChange || s.me.version != VERSION) Box(Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 12.dp)) { Permission(app, s) }
+                Frame(app.place ?: Place.DEVICES, true, app::go) {
+                    when (it) {
+                        Place.SERVICES -> ServicesPage(s, app.shelf, app.pictures, if (MAC) "⌘" else "Ctrl", app::arrange, Local::copy) { i -> Local.open(i.url) }
+                        Place.DEVICES -> Mesh(app, s)
+                        Place.SETTINGS -> SettingsPage(app, s)
+                    }
+                }
+            }
         }
     }
 }
@@ -152,8 +161,6 @@ private fun Setup(app: AppState, s: Status) = Page {
 private fun Mesh(app: AppState, s: Status) {
     var chosen by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var settings by remember { mutableStateOf(false) }
-    var checking by remember { mutableStateOf(false) }
     val (title, text, color) = headline(app)
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -169,7 +176,6 @@ private fun Mesh(app: AppState, s: Status) {
                     if (!s.isHub) Switch(s.running || s.starting, { on -> app.run { turn(on) } }, enabled = s.mayChange && app.busy == null)
                 }
             }
-            Permission(app, s)
             if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
             if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
             ThroughHomeCard(s, s.mayChange) { what, on -> app.service.use(what, on) }
@@ -177,30 +183,21 @@ private fun Mesh(app: AppState, s: Status) {
             SearchField(s.devices, search) { search = it }
             Card(Modifier.fillMaxWidth()) {
                 for (d in found(s.devices, search)) {
-                    DeviceRow(d, s.running, selected = chosen == d.address && !settings) { chosen = d.address; settings = false }
+                    DeviceRow(d, s.running, selected = chosen == d.address) { chosen = d.address }
                     HorizontalDivider()
                 }
                 DeviceRow(s.me.copy(address = s.address), s.running, role = "This computer", onClick = null)
             }
             if (s.running) Button({ adding = true }, Modifier.fillMaxWidth(), enabled = s.mayChange) { Text("Add a device") }
-            Row {
-                TextButton({ settings = true; checking = false }) { Text("Settings") }
-                TextButton({ checking = true; settings = true }, enabled = s.mayChange) { Text("Network check") }
-            }
         }
         VerticalDivider()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val d = s.devices.find { it.address == chosen }
             when {
-                settings && checking -> {
-                    CheckCard(app.service::check, app.service::report, Local::copy, "Copy a report")
-                    LogCard({ app.service.log() }, Local::copy)
-                }
-                settings -> Settings(app, s)
                 d != null -> key(d.address) { Details(app, s, d) { chosen = null } }
                 s.devices.isEmpty() && s.isHub -> Text("Next, add your phone or your laptop.")
                 else -> {
-                    Text("Choose a device to see its latency, shortcuts and details, or to send files.")
+                    Text("Choose a device to see its latency and details, or to send files.")
                     FilesCard(app.files, app.saved, null, false, Local.downloads.name, app::stop, { app.run { forget(it.id) } })
                 }
             }
@@ -233,7 +230,6 @@ private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
             app.files.filter { it.peer == d.name }, app.saved.filter { it.peer == d.name }, { chooseFiles().let { if (it.isNotEmpty()) app.send(d, it) } }, s.mayChange && d.files,
             Local.downloads.name, app::stop, { app.run { forget(it.id) } },
         )
-        ShortcutsCard(d, if (d.hub) s.services else listOf(), Local::shortcuts, Local::saveShortcuts) { Local.open(it.url(d.address)) }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,6 +268,19 @@ private fun Confirm(title: String, text: String, yes: String, close: () -> Unit,
     onDismissRequest = close, title = { Text(title) }, text = { Text(text) },
     confirmButton = { Button({ close(); action() }) { Text(yes) } }, dismissButton = { TextButton(close) { Text("Cancel") } },
 )
+
+@Composable
+private fun SettingsPage(app: AppState, s: Status) = Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Settings(app, s)
+        var checking by remember { mutableStateOf(false) }
+        if (!checking) OutlinedButton({ checking = true }, enabled = s.mayChange) { Text("Network check and log") }
+        else {
+            CheckCard(app.service::check, app.service::report, Local::copy, "Copy a report")
+            LogCard({ app.service.log() }, Local::copy)
+        }
+    }
+}
 
 @Composable
 private fun Settings(app: AppState, s: Status) {

@@ -21,8 +21,9 @@ class AppTest {
     private val shots = File(dir, "shots").apply { mkdirs() }
     private fun app(name: String) = AppState(Service("$dir/$name.sock"), File(dir, "down-$name"))
 
-    private fun show(name: String, dark: Boolean = false, test: ComposeUiTest.(AppState) -> Unit) = runDesktopComposeUiTest(980, 720) {
+    private fun show(name: String, dark: Boolean = false, place: Place = Place.DEVICES, test: ComposeUiTest.(AppState) -> Unit) = runDesktopComposeUiTest(980, 720) {
         val app = app(name)
+        app.go(place)
         setContent {
             LaunchedEffect(Unit) { while (true) { app.refresh(); delay(300) } }
             Theme(dark) { App(app) }
@@ -98,7 +99,7 @@ class AppTest {
             onNodeWithText("10.77.0.2", substring = true).performClick()
             onNodeWithText("May add and remove devices").performScrollTo(); shot("right")
             onAllNodes(isToggleable())[1].performClick()
-            onNodeWithText("Settings").performScrollTo().performClick()
+            onNodeWithText("Settings").performClick()
             onNodeWithText("Set a PIN").performClick()
             onNodeWithText("New PIN, 6 to 12 digits").performTextInput("408216")
             onNodeWithText("Once more").performTextInput("408217")
@@ -128,6 +129,7 @@ class AppTest {
         }
         files(hub, laptop)
         guest(hub)
+        services()
         checkAndLog()
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
         assertFails { laptop.remove("tv") }
@@ -210,9 +212,22 @@ class AppTest {
         hub.remove("guest")
     }
 
-    private fun checkAndLog() = show("a") {
+    private fun services() = show("a", place = Place.SERVICES) { app ->
+        until("looks for its web pages")
+        onNodeWithText("Add a page").performClick()
+        onNodeWithText("Name of the page").performTextInput("Films")
+        onNodeWithText("Port, the number after the colon").performTextInput("8096")
+        onNodeWithText("Save").performClick()
+        until("Favourites"); until("Films")
+        assertEquals(listOf("10.77.0.1:8096"), app.shelf.favourites)
+        assertEquals(app.shelf, Local.shelf)
+        onNodeWithText("Devices").performClick()
+        until("You can reach your devices.")
+    }
+
+    private fun checkAndLog() = show("a", place = Place.SETTINGS) {
         until("Network check")
-        onNodeWithText("Network check").performClick()
+        onNodeWithText("Network check and log").performScrollTo().performClick()
         waitUntil("the check has ended", 20_000) { onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() && onAllNodes(isEnabled() and hasText("Check again")).fetchSemanticsNodes().isNotEmpty() }
         shot("check")
         onNodeWithText("Show the log").performScrollTo().performClick()

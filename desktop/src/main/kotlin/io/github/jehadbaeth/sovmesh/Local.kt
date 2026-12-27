@@ -10,16 +10,24 @@ object Local {
     /** Where apps on macOS keep their things. */
     val library = File(System.getProperty("user.home"), "Library/Application Support")
     private val config = if (MAC && System.getenv("XDG_CONFIG_HOME") == null) library else File(System.getenv("XDG_CONFIG_HOME") ?: System.getenv("APPDATA")?.takeIf { WINDOWS } ?: (System.getProperty("user.home") + "/.config"))
-    private val file = File(config, "sovmesh/shortcuts.json")
 
-    private fun all() = try { JSONObject(file.readText()) } catch (e: Exception) { JSONObject() }
+    /** Favourites and names of the services. Versions before 0.12 had shortcuts, which stay where they are. */
+    private val shelfFile = File(config, "sovmesh/services.json")
+    var shelf: Shelf
+        get() = Shelf.load(if (shelfFile.exists()) shelfFile.readText() else null) {
+            try { JSONObject(File(config, "sovmesh/shortcuts.json").readText()).let { j -> j.keySet().associateWith { j.getString(it) } } } catch (e: Exception) { mapOf() }
+        }
+        set(v) {
+            shelfFile.parentFile.mkdirs()
+            val new = File(shelfFile.path + ".new").apply { writeText(v.json()) }
+            java.nio.file.Files.move(new.toPath(), shelfFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
 
-    fun shortcuts(address: String): List<Shortcut> = parseShortcuts(all().optString(address, "[]"))
-
-    fun saveShortcuts(address: String, list: List<Shortcut>) {
-        file.parentFile.mkdirs()
-        file.writeText(all().put(address, shortcutsJson(list)).toString())
-    }
+    /** The place in the app where the person was last. */
+    private val placeFile = File(config, "sovmesh/place.txt")
+    var place: String?
+        get() = try { placeFile.readText().trim() } catch (e: java.io.IOException) { null }
+        set(v) { placeFile.parentFile.mkdirs(); placeFile.writeText(v.orEmpty()) }
 
     /** Devices whose absence is worth a notice. */
     private val watchFile = File(config, "sovmesh/watch.txt")

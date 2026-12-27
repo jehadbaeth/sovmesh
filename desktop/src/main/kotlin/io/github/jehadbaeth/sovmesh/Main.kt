@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -109,6 +110,8 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
         val s = status ?: return
         for ((d, here) in watch.look(s, watched, System.currentTimeMillis() / 1000))
             tell(d.title, if (here) "It is back." else "It is not reachable any more.")
+        arrange(shelf.refreshed(s))
+        if (place == null && s.running && !s.starting) place = Place.start(Local.place, s, shelf)
         if (s.mayChange) withContext(Dispatchers.IO) { takeFiles(s) }
     }
 
@@ -118,6 +121,23 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
     fun watch(address: String, on: Boolean) {
         watched = if (on) watched + address else watched - address
         Local.watched = watched
+    }
+
+    // --- services
+
+    var shelf by mutableStateOf(Local.shelf)
+        private set
+    fun arrange(new: Shelf) {
+        if (new == shelf) return
+        shelf = new
+        try { Local.shelf = new } catch (e: java.io.IOException) { error = "The favourites could not be saved: ${e.message}" }
+    }
+    val pictures = Pictures(service) { org.jetbrains.skia.Image.makeFromEncoded(it).toComposeImageBitmap() }
+    var place by mutableStateOf<Place?>(null)
+        private set
+    fun go(to: Place) {
+        place = to
+        runCatching { Local.place = to.name }
     }
 
     // --- files

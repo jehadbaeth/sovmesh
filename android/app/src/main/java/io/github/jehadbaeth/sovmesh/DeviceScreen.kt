@@ -1,11 +1,9 @@
 package io.github.jehadbaeth.sovmesh
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -35,8 +33,6 @@ internal fun copy(context: Context, label: String, text: String) {
     // Newer versions of Android show it themselves.
     if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
 }
-
-private fun stored(context: Context) = context.getSharedPreferences("shortcuts", Context.MODE_PRIVATE)
 
 @Composable
 internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
@@ -72,17 +68,6 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
             Files.all.filter { it.peer == d.name }, Files.saved.filter { it.peer == d.name }, { pick.launch(arrayOf("*/*")) }, d.files, stringResource(R.string.downloads),
             Files::stop, { scope.launch(Dispatchers.IO) { runCatching { api.forget(it.id) } } },
         )
-        ShortcutsCard(
-            d, if (d.hub) s.services else listOf(),
-            load = { parseShortcuts(stored(context).getString(it, null) ?: "[]") },
-            save = { address, all -> stored(context).edit().putString(address, shortcutsJson(all)).apply() },
-        ) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url(d.address))))
-            } catch (e: ActivityNotFoundException) {
-                copy(context, it.name, it.url(d.address))
-            }
-        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Fact(stringResource(R.string.address), d.address)

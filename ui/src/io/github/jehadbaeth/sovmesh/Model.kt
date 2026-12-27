@@ -108,7 +108,7 @@ fun parseStatus(json: String): Status {
         useError = j.optString("use_error"),
         mayPause = j.optBoolean("may_pause"),
         paused = j.optLong("paused"),
-        services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls")) } } ?: listOf(),
+        services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls"), it.optString("icon")) } } ?: listOf(),
         newer = j.optString("newer"),
         filesNr = j.optLong("files_nr"),
         key = j.optString("key"),

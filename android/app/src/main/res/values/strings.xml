@@ -27,7 +27,7 @@
     <string name="off_text">Turn it on to reach your devices.</string>
     <string name="my_address">This phone</string>
     <string name="devices">Your devices</string>
-    <string name="tap_hint">Tap a device for its latency, shortcuts and details.</string>
+    <string name="tap_hint">Tap a device for its latency and details.</string>
     <string name="address">Address</string>
     <string name="copy">Copy</string>
     <string name="share">Share</string>
@@ -45,7 +45,6 @@
     <string name="always_on_text">Android starts it with the phone. Tap the gear next to sovmesh and choose “Always-on VPN”. Leave “Block connections without VPN” off.</string>
     <string name="leave">Leave this mesh</string>
     <string name="leave_text">This phone loses access to your devices. To come back, you need a new code.</string>
-    <string name="menu">More</string>
     <string name="failed">Could not start: %s</string>
     <string name="notification_channel">Connection</string>
     <string name="starting">Starting…</string>

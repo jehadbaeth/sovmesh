@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -72,6 +73,7 @@ private fun App(tv: Boolean) {
     var outside by rememberSaveable { mutableStateOf(false) }
     var explain by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val kept = remember { Kept(context) }
 
     // Only while the screen is visible, because each question keeps the phone awake.
     val owner = LocalLifecycleOwner.current
@@ -79,6 +81,7 @@ private fun App(tv: Boolean) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 status = withContext(Dispatchers.IO) { Engine.status(context).also { Files.refresh(context, it) } }
+                status?.let { kept.arrange(kept.shelf.refreshed(it)) }
                 delay(700)
             }
         }
@@ -130,14 +133,23 @@ private fun App(tv: Boolean) {
     val s = status ?: return
     val problem = message ?: Engine.lastError?.let { stringResource(R.string.failed, it) } ?: Files.problem
     if (tv) TvApp(s, joining, joinError, problem, join, { joinError = null }, turnOn)
-    else     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {
             val d = s.devices.find { it.address == opened }
             if (outside) OutsideScreen { outside = false }
             else if (checking) CheckScreen { checking = false }
             else if (d != null) DeviceScreen(d, s) { opened = null }
-            else Home(s, problem, turnOn, { checking = true }, { outside = true }) { opened = it }
+            else {
+                SideEffect { kept.start(s) }
+                Frame(kept.place ?: Place.DEVICES, false, kept::go) {
+                    when (it) {
+                        Place.SERVICES -> ServicesPage(s, kept.shelf, kept.pictures, "", kept::arrange, { copy(context, "sovmesh", it) }, kept::open)
+                        Place.DEVICES -> Home(s, problem, turnOn) { opened = it }
+                        Place.SETTINGS -> SettingsScreen(s, { checking = true }) { outside = true }
+                    }
+                }
+            }
         }
     }
     val go = {
@@ -202,12 +214,9 @@ private fun Welcome(busy: Boolean, error: String?, join: (String) -> Unit, clear
 }
 
 @Composable
-private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> Unit, outside: () -> Unit, open: (String) -> Unit) {
+private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
-    var always by remember { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     val (color, title, text) = summary(s)
@@ -220,18 +229,6 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         r.contents?.let { shown -> scope.launch { tvSays = attempt { Engine.get(context).handOver(shown, forTv) } ?: tvHasIt } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Box {
-                TextButton({ menu = true }) { Text(stringResource(R.string.menu)) }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(stringResource(R.string.check)) }, { menu = false; check() })
-                    DropdownMenuItem({ Text(stringResource(R.string.outside)) }, { menu = false; outside() })
-                    DropdownMenuItem({ Text(stringResource(R.string.always_on)) }, { menu = false; always = true })
-                    DropdownMenuItem({ Text(stringResource(R.string.leave)) }, { menu = false; leaving = true })
-                }
-            }
-        }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -269,6 +266,25 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         }, tvSays) { name, pin, access -> Engine.api(context).add(name, pin, access) }
         else HowToAllow(s.name) { adding = false }
     }
+}
+
+@Composable
+private fun SettingsScreen(s: Status, check: () -> Unit, outside: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf(false) }
+    var always by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(Place.SETTINGS.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Card(Modifier.fillMaxWidth()) {
+            for ((text, act) in listOf<Pair<Int, () -> Unit>>(R.string.always_on to { always = true }, R.string.outside to outside, R.string.check to check)) {
+                Text(stringResource(text), Modifier.fillMaxWidth().clickable(onClick = act).padding(20.dp))
+                HorizontalDivider()
+            }
+            Box(Modifier.padding(20.dp)) { Fact(stringResource(R.string.version), s.me.version) }
+        }
+        TextButton({ leaving = true }) { Text(stringResource(R.string.leave), color = MaterialTheme.colorScheme.error) }
+    }
     if (always) AlertDialog(
         onDismissRequest = { always = false },
         title = { Text(stringResource(R.string.always_on)) }, text = { Text(stringResource(R.string.always_on_text)) },
@@ -288,7 +304,6 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
 
 /** The state in one colour, one word and one sentence. */
 @Composable
