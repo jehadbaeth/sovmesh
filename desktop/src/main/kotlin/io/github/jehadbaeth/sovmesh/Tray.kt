@@ -36,7 +36,7 @@ interface Desktop {
          * opens its window (unless [quiet]) and [running] is called.
          */
         fun connect(quiet: Boolean, running: () -> Unit, open: () -> Unit): Desktop? =
-            if (WINDOWS) WindowsDesktop.connect(quiet, running, open) else BusDesktop.connect(quiet, running, open)
+            if (WINDOWS || MAC) JavaDesktop.connect(quiet, running, open) else BusDesktop.connect(quiet, running, open)
     }
 }
 

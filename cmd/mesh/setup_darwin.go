@@ -126,6 +126,8 @@ func setup(install bool, _ *bool, purge, show, names bool) error {
 			{"/bin/mkdir", "-p", filepath.Dir(program)},
 			// a new file, so a running service keeps its old one until the restart
 			{"/usr/bin/install", "-o", "root", "-g", "wheel", "-m", "755", self, program + ".new"},
+			// Or macOS refuses to start what has come from the web.
+			{"/usr/bin/xattr", "-c", program + ".new"},
 			{"/bin/mv", "-f", program + ".new", program},
 		} {
 			if err := run(a...); err != nil {

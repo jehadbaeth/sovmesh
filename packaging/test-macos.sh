@@ -18,7 +18,15 @@ trap 'sudo pfctl -a com.apple/sovmesh -F all > /dev/null 2>&1; sudo /tmp/h/mesh 
 mesh=/usr/local/bin/mesh; H=/tmp/h; mkdir -p $H/hub; site=https://www.apple.com/robots.txt
 label=system/io.github.jehadbaeth.sovmesh
 sw_vers; uname -m
-CGO_ENABLED=0 go build -trimpath -o $H/mesh ./cmd/mesh
+if ls dist/*.dmg > /dev/null 2>&1; then # as a person would, from the disk image
+  hdiutil attach -quiet -nobrowse -mountpoint /tmp/image dist/*.dmg; cp -R /tmp/image/sovmesh.app /Applications/; hdiutil detach -quiet /tmp/image
+  cp "$(find /Applications/sovmesh.app -name mesh -type f)" $H/mesh
+  xattr -w com.apple.quarantine "0083;00000000;Safari;" $H/mesh
+  open /Applications/sovmesh.app; sleep 15
+  check "the app runs" 20 pgrep -f sovmesh.app/Contents/MacOS/sovmesh
+  screencapture -x screen.png
+  xattr -d com.apple.quarantine $H/mesh # a terminal would refuse it, the app does not start it by itself
+else CGO_ENABLED=0 go build -trimpath -o $H/mesh ./cmd/mesh; fi
 check "it installs" 1 sudo $H/mesh install -manager "$USER"
 check "it answers" 5 has "not in a mesh yet" $mesh status
 check "nobody else may replace the program" 1 [ "$(stat -L -f '%Su %Lp' $mesh)" = "root 755" ]
@@ -48,7 +56,7 @@ name() { [ -n "$(dig +short +time=2 +tries=1 "$@" example.com A | grep -E '^[0-9
 fresh() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; dscacheutil -q host -a name "$1" | grep -q ip_address; }
 # These machines have no IPv6, so it gets a made up address. What a program says
 # about sending is not enough, so this counts packets at the network card.
-sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sudo ndp -s 2001:db8::2 02:00:00:00:00:02 > /dev/null
+sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sleep 3; sudo ndp -s 2001:db8::2 02:00:00:00:00:02
 seen() { # 4 or 6
   sudo tcpdump -ni "$card" udp port 9999 > $H/seen 2> /dev/null & sleep 2
   python3 - "$1" "$card" <<'P'
@@ -63,6 +71,7 @@ P
   sleep 1; sudo killall tcpdump; sleep 1; grep -c 9999 $H/seen
 }
 check "without the block IPv6 leaves" 20 has '^3$' seen 6
+ifconfig "$card" | grep inet6; ndp -an | grep 2001; route -n get -inet6 2001:db8::2 | head -5; cat $H/seen; seen 6
 check "and IPv4 for a program that names the card" 20 has '^3$' seen 4
 echo "before: $(way), our card is $card"
 check "past home first" 10 past
@@ -127,6 +136,8 @@ check "there is a way out" 5 sudo $mesh use internet off
 check "and then everything is as before" 15 past
 sudo $H/mesh install; $mesh use internet on; check "through home for the last part" 60 home
 $mesh log -all | grep -iE 'through home|routes|card|block' | tail -20
+check "the app is still there" 1 pgrep -f sovmesh.app/Contents/MacOS/sovmesh
+screencapture -x screen2.png; pkill -f sovmesh.app/Contents/MacOS/sovmesh
 check "it uninstalls" 5 sudo $mesh uninstall -purge
 check "the internet works afterwards" 15 past
 check "nothing is left" 1 [ ! -e $mesh -a ! -e "/Library/Application Support/sovmesh" -a ! -e /Library/LaunchDaemons/io.github.jehadbaeth.sovmesh.plist -a -z "$(grep 10.77 /etc/hosts)$(sudo pfctl -a com.apple/sovmesh -sr 2>/dev/null)" ]

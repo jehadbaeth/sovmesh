@@ -38,6 +38,7 @@ compose.desktop.application {
         targetFormats(TargetFormat.Deb, TargetFormat.Rpm)
         appResourcesRootDir.set(layout.projectDirectory.dir("resources")) // the mesh program, see build.sh
         windows { iconFile.set(file("icon.ico")) }
+        macOS { bundleID = "io.github.jehadbaeth.sovmesh"; file("build/icon.icns").takeIf { it.exists() }?.let { iconFile.set(it) } }
         linux { iconFile.set(file("src/main/resources/icon.png")) }
     }
 }

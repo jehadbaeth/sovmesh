@@ -14,8 +14,9 @@ import java.util.Base64
 const val VERSION = "0.9.0"
 
 val WINDOWS = System.getProperty("os.name").startsWith("Windows")
+val MAC = System.getProperty("os.name").startsWith("Mac")
 private val DATA = File(System.getenv("ProgramData") ?: "C:\\ProgramData", "sovmesh")
-private val SOCKET = if (WINDOWS) File(DATA, "run\\mesh.sock").path else "/run/mesh/mesh.sock"
+private val SOCKET = if (WINDOWS) File(DATA, "run\\mesh.sock").path else if (MAC) "/var/run/sovmesh/mesh.sock" else "/run/mesh/mesh.sock"
 
 class ServiceError(message: String) : IOException(message)
 
@@ -99,7 +100,7 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
     }
 
     companion object {
-        private const val INSTALLED = "/usr/local/bin/mesh"
+        private val INSTALLED = if (MAC) "/Library/Application Support/sovmesh/bin/mesh" else "/usr/local/bin/mesh"
         val installed get() = if (WINDOWS) File(SOCKET).parentFile.exists() else File(INSTALLED).exists()
 
         /** The program that came with this app, or the installed one. */
@@ -109,6 +110,7 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
         /** Runs with root rights. The system asks for the password, this app never sees it. */
         private fun asRoot(vararg command: String) {
             if (WINDOWS) return asAdministrator(*command)
+            if (MAC) return asMacAdministrator(*command)
             val p = try {
                 ProcessBuilder("pkexec", *command).redirectErrorStream(true).start()
             } catch (e: IOException) {
@@ -121,6 +123,16 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
                 127 -> throw ServiceError("The password was not accepted, or no password window could open. In a terminal: sudo " + command.joinToString(" "))
                 else -> throw ServiceError(out.trim().lines().last())
             }
+        }
+
+        /** macOS asks in its own window. The words go in as arguments, never as a part of the script. */
+        private fun asMacAdministrator(vararg command: String) {
+            val script = listOf("on run words", "set c to \"\"", "repeat with w in words", "set c to c & quoted form of w & \" \"", "end repeat",
+                "do shell script c with prompt \"sovmesh sets up its background service.\" with administrator privileges", "end run")
+            val p = ProcessBuilder(listOf("/usr/bin/osascript") + script.flatMap { listOf("-e", it) } + command).redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText().trim()
+            if (p.waitFor() == 0) return
+            throw ServiceError(if ("-128" in out) "Cancelled, nothing was changed." else out.lines().last().substringAfter("execution error: "))
         }
 
         /** Windows asks in its own window. The words after the program must not need quotes. */

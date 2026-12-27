@@ -7,7 +7,9 @@ import org.json.JSONObject
 
 /** What this app keeps for itself, and how it uses the desktop. */
 object Local {
-    private val config = File(System.getenv("XDG_CONFIG_HOME") ?: System.getenv("APPDATA")?.takeIf { WINDOWS } ?: (System.getProperty("user.home") + "/.config"))
+    /** Where apps on macOS keep their things. */
+    val library = File(System.getProperty("user.home"), "Library/Application Support")
+    private val config = if (MAC && System.getenv("XDG_CONFIG_HOME") == null) library else File(System.getenv("XDG_CONFIG_HOME") ?: System.getenv("APPDATA")?.takeIf { WINDOWS } ?: (System.getProperty("user.home") + "/.config"))
     private val file = File(config, "sovmesh/shortcuts.json")
 
     private fun all() = try { JSONObject(file.readText()) } catch (e: Exception) { JSONObject() }
@@ -35,7 +37,7 @@ object Local {
     /** Shows the folder and not the file itself: that could be a program. */
     fun showFolder(f: File) = if (WINDOWS) java.awt.Desktop.getDesktop().open(f) else open(f.path)
 
-    fun open(url: String) { if (WINDOWS) java.awt.Desktop.getDesktop().browse(java.net.URI(url)) else ProcessBuilder("xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
+    fun open(url: String) { if (WINDOWS) java.awt.Desktop.getDesktop().browse(java.net.URI(url)) else ProcessBuilder(if (MAC) "/usr/bin/open" else "xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
 
     fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 
@@ -44,7 +46,7 @@ object Local {
         ProcessBuilder(Service.system("reg.exe"), what, "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", *more)
             .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() == 0
 
-    private val autostart = File(config, "autostart/sovmesh.desktop")
+    private val autostart = if (MAC) File(System.getProperty("user.home"), "Library/LaunchAgents/io.github.jehadbaeth.sovmesh.app.plist") else File(config, "autostart/sovmesh.desktop")
     private val program: String? get() = System.getProperty("jpackage.app-path")
     val canAutostart get() = program != null
     var startsWithDesktop: Boolean
@@ -57,7 +59,14 @@ object Local {
             if (!on) autostart.delete()
             else {
                 autostart.parentFile.mkdirs()
-                autostart.writeText("[Desktop Entry]\nType=Application\nName=sovmesh\nExec=\"$program\" --hidden\n")
+                if (MAC) autostart.writeText("""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>io.github.jehadbaeth.sovmesh.app</string>
+<key>ProgramArguments</key><array><string>${program!!.replace("&", "&amp;").replace("<", "&lt;")}</string><string>--hidden</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+""") else autostart.writeText("[Desktop Entry]\nType=Application\nName=sovmesh\nExec=\"$program\" --hidden\n")
             }
         }
 }
