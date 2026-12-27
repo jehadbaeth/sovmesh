@@ -95,6 +95,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - Of a connection of an ordinary program one end can have any port, also ours. Look at both ports before you take a packet (`ownTraffic`).
 - What the service leaves in the system after a stop must not get in the way of an older version. Rules that it does not know once cut it off. `ReleaseMesh` runs on SIGTERM.
 - When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
+- While a VPN carries all traffic, Android lets its apps receive only through it. The VPN app is an exception, but Android forgets that when the app is updated (`dumpsys connectivity trafficcontroller` shows `IIF_MATCH` for our number, and `/proc/net/udp` counts drops). So the app excludes itself with `addDisallowedApplication`.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 

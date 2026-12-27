@@ -41,11 +41,14 @@ type Phone interface {
 	System() string
 }
 
-type Mesh struct{ c *engine.Client }
+type Mesh struct {
+	c *engine.Client
+	p Phone
+}
 
 func New(dir string, p Phone) *Mesh {
 	_ = engine.OpenBook(dir)
-	return &Mesh{engine.NewClient(dir, engine.System{
+	return &Mesh{p: p, c: engine.NewClient(dir, engine.System{
 		Saving: true,
 		About: func() engine.About {
 			return engine.About{Host: p.Name(), OS: p.System(), Kind: "android", Version: engine.Version}
@@ -146,6 +149,40 @@ func (m *Mesh) Send(to, name string, size, mtime int64, fd int) *Transfer {
 // Run blocks until the file has arrived, or until that is hopeless.
 func (t *Transfer) Run() error { return t.run() }
 func (t *Transfer) Stop()      { t.stop() }
+
+// Reception waits for the invitation that a phone hands over, see engine/reception.go.
+type Reception struct{ r *engine.Reception }
+
+// Receive starts that. Text is for the QR code, and Next blocks until the
+// invitation is there or Close is called.
+func (m *Mesh) Receive() (*Reception, error) {
+	var own []netip.Addr
+	for _, s := range strings.Fields(m.p.Addresses()) {
+		if a, err := netip.ParseAddr(s); err == nil {
+			own = append(own, a.Unmap())
+		}
+	}
+	r, err := engine.NewReception(own)
+	if err != nil {
+		return nil, err
+	}
+	return &Reception{r}, nil
+}
+
+func (r *Reception) Text() string          { return r.r.Text() }
+func (r *Reception) Next() (string, error) { return r.r.Wait() }
+func (r *Reception) Close()                { r.r.Close() }
+
+// HandOver gives an invitation to the television whose code was scanned. It
+// blocks for up to 5 s.
+func (m *Mesh) HandOver(tv, invitation string) error {
+	return engine.HandOver(tv, invitation, func(fd uintptr) error {
+		m.p.Protect(int(fd)) // the home network, not a tunnel
+		return nil
+	})
+}
+
+func LooksLikeReception(s string) bool { return engine.LooksLikeReception(s) }
 
 // LooksLikeCode helps the app to pick a code out of the clipboard or a QR code.
 func LooksLikeCode(s string) bool { return engine.LooksLikeCode(s) }

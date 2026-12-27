@@ -108,7 +108,7 @@ fun OffersCard(s: Status, askPin: Boolean, enabled: Boolean, share: (String, Boo
 
 /** Runs the check at once, and shows what is wrong first. [check] and [report] block. */
 @Composable
-fun CheckCard(check: () -> List<Finding>, report: () -> String, give: (String) -> Unit, giveText: String) {
+fun CheckCard(check: () -> List<Finding>, report: () -> String, give: ((String) -> Unit)?, giveText: String) {
     val scope = rememberCoroutineScope()
     var all by remember { mutableStateOf<List<Finding>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -136,16 +136,16 @@ fun CheckCard(check: () -> List<Finding>, report: () -> String, give: (String) -
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button({ round++ }, enabled = !busy) { Text("Check again") }
-                OutlinedButton({ busy = true; scope.launch { error = attempt { give(report()) }; busy = false } }, enabled = !busy) { Text(giveText) }
+                if (give != null) OutlinedButton({ busy = true; scope.launch { error = attempt { give(report()) }; busy = false } }, enabled = !busy) { Text(giveText) }
             }
-            Text("The report helps somebody to help you. Public addresses and the names of your devices and files are left out.", style = MaterialTheme.typography.bodySmall)
+            if (give != null) Text("The report helps somebody to help you. Public addresses and the names of your devices and files are left out.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 /** The newest lines, only when asked for. [log] blocks. */
 @Composable
-fun LogCard(log: () -> String, copy: (String) -> Unit) {
+fun LogCard(log: () -> String, copy: ((String) -> Unit)?) {
     var text by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var round by remember { mutableStateOf(0) }
@@ -157,7 +157,7 @@ fun LogCard(log: () -> String, copy: (String) -> Unit) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton({ round++ }) { Text(if (text == null) "Show the log" else "Refresh") }
-                text?.let { t -> OutlinedButton({ copy(t) }) { Text("Copy") } }
+                if (copy != null) text?.let { t -> OutlinedButton({ copy(t) }) { Text("Copy") } }
             }
             // The newest first, so that nobody has to scroll to the end.
             text?.let { t -> SelectionContainer { Text(t.lines().takeLast(200).reversed().joinToString("\n"), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) } }
@@ -165,8 +165,8 @@ fun LogCard(log: () -> String, copy: (String) -> Unit) {
     }
 }
 
-/** A file that this app has put into the person's own folder. */
-data class Saved(val name: String, val peer: String, val size: Long, val open: () -> Unit)
+/** A file that this app has put into the person's own folder. [picture] is where it is, if it is a picture. */
+data class Saved(val name: String, val peer: String, val size: Long, val picture: String? = null, val open: () -> Unit)
 
 /** Files on their way and those that have arrived. Without a [send] there is no button. */
 @Composable

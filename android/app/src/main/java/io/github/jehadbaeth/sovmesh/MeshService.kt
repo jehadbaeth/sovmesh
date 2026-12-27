@@ -55,6 +55,7 @@ class MeshService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) {
+            wanted(this, false)
             shutDown()
             return START_NOT_STICKY
         }
@@ -115,6 +116,11 @@ class MeshService : VpnService() {
             .addRoute(address.substringBeforeLast('.') + ".0", prefix).setMtu(mtu)
             .setConfigureIntent(screen())
         val internet = "0.0.0.0/0" in routes
+        // This app itself never uses the interface, the engine has a stack of its
+        // own. If it were part of the VPN, Android could throw away the answers from
+        // home: after an update of the app it takes us for an ordinary app, which may
+        // receive only through the VPN.
+        b.addDisallowedApplication(packageName)
         // Android blocks all IPv6 traffic of the phone without this. That is right
         // only while the internet goes through home, or IPv6 would go past it.
         if (!internet) b.allowFamily(OsConstants.AF_INET6)
@@ -163,7 +169,10 @@ class MeshService : VpnService() {
         fun watch(c: Context, address: String, on: Boolean) {
             store(c).edit().putStringSet("devices", watched(c).let { if (on) it + address else it - address }).apply()
         }
-        fun start(c: Context) { c.startForegroundService(Intent(c, MeshService::class.java)) }
+        /** Whether it was on when the device was switched off, see Boot. */
+        fun wanted(c: Context) = store(c).getBoolean("on", false)
+        private fun wanted(c: Context, on: Boolean) = store(c).edit().putBoolean("on", on).apply()
+        fun start(c: Context) { wanted(c, true); c.startForegroundService(Intent(c, MeshService::class.java)) }
         fun stop(c: Context) { c.startService(Intent(c, MeshService::class.java).setAction(STOP)) }
     }
 }

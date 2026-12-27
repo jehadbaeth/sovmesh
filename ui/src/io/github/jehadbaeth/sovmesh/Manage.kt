@@ -90,9 +90,10 @@ private fun afterPin(keeper: PinKeeper?, pin: String, keep: Boolean, error: Stri
 /**
  * Asks for a name, shows the code, and sees when the new device has joined.
  * [add] gets the name, the PIN and what it may reach, and blocks. The hub itself needs no PIN.
+ * [tv] gets the code, and passes it on to a television. [tvSays] is what came of that.
  */
 @Composable
-fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> Unit, add: (String, String, String) -> String) {
+fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> Unit, tv: ((String) -> Unit)? = null, tvSays: String = "", add: (String, String, String) -> String) {
     val devices = s.devices
     val keeper = LocalPinKeeper.current
     var keep by remember { mutableStateOf(false) }
@@ -120,7 +121,7 @@ fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> U
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 } else if (joined != null) Text("${joined.title} has joined.")
-                else Code(code, ends, copy)
+                else Code(code, ends, copy, tv, tvSays)
             }
         },
         confirmButton = {
@@ -144,8 +145,7 @@ fun AddDialog(s: Status, askPin: Boolean, copy: (String) -> Unit, close: () -> U
 }
 
 @Composable
-private fun Code(code: String, ends: Long, copy: (String) -> Unit) {
-    val m = remember(code) { QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3)) }
+private fun Code(code: String, ends: Long, copy: (String) -> Unit, tv: ((String) -> Unit)?, tvSays: String) {
     var left by remember { mutableStateOf(ends - now()) }
     LaunchedEffect(ends) { while (true) { left = ends - now(); delay(1000) } }
     if (left <= 0) {
@@ -153,16 +153,26 @@ private fun Code(code: String, ends: Long, copy: (String) -> Unit) {
         return
     }
     Text("On the new phone, open sovmesh and scan it:")
-    Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).background(Color.White).semantics { contentDescription = "Code to scan" }) {
-        val step = size.width / m.width
-        for (y in 0 until m.height) for (x in 0 until m.width)
-            if (m.get(x, y)) drawRect(Color.Black, Offset(x * step, y * step), Size(step + 0.5f, step + 0.5f))
+    QrCode(code, Modifier.widthIn(max = 300.dp).fillMaxWidth())
+    if (tv != null) {
+        OutlinedButton({ tv(code) }, Modifier.fillMaxWidth()) { Text("It is a television: scan its code") }
+        if (tvSays.isNotEmpty()) Text(tvSays)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("On a new computer, choose \"Join with a code\" and paste it.", Modifier.weight(1f))
         TextButton({ copy(code) }) { Text("Copy the code") }
     }
     Text("It works once, for ${left / 60}:${"%02d".format(left % 60)} more minutes. Show it to nobody else.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+fun QrCode(text: String, modifier: Modifier) {
+    val m = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3)) }
+    Canvas(modifier.aspectRatio(1f).background(Color.White).semantics { contentDescription = "Code to scan" }) {
+        val step = size.width / m.width
+        for (y in 0 until m.height) for (x in 0 until m.width)
+            if (m.get(x, y)) drawRect(Color.Black, Offset(x * step, y * step), Size(step + 0.5f, step + 0.5f))
+    }
 }
 
 /** [rename] gets the new name and the PIN, and blocks. */
