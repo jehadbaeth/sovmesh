@@ -27,6 +27,8 @@ Check "Wintun gives it an address" { (Get-NetIPAddress -IPAddress 10.77.0.1).Int
 Check "every mesh address has its own route" { (Get-NetRoute -DestinationPrefix 10.77.0.9/32).InterfaceAlias -eq 'mesh0' } 1
 $card = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Select-Object -First 1)
 New-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -NextHop $card.NextHop -RouteMetric 1 -PolicyStore ActiveStore | Out-Null
+Get-NetRoute -DestinationPrefix 10.77.0.9/32 | Format-Table InterfaceAlias, NextHop, RouteMetric, InterfaceMetric | Out-String
+Find-NetRoute -RemoteIPAddress 10.77.0.9 | Format-List InterfaceAlias, IPAddress, DestinationPrefix, NextHop | Out-String
 Check "a Wi-Fi cannot take it over" { $x = Find-NetRoute -RemoteIPAddress 10.77.0.9; $x.InterfaceAlias -contains 'mesh0' -and $x.InterfaceAlias -notcontains $card.InterfaceAlias } 1
 Remove-NetRoute -DestinationPrefix 10.77.0.9/32 -InterfaceIndex $card.ifIndex -Confirm:$false
 Check "the names are in the hosts file" { (Get-Content $hosts) -match '^10\.77\.0\.1 .*\.mesh' }
