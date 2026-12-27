@@ -44,6 +44,7 @@ Decided:
 | `engine/files.go`, `space_*.go` | Files between devices, on port 28700 of a built-in stack |
 | `engine/services.go`, `engine/icon.go`, `engine/wake.go` | Web pages on the hub and their pictures, Wake on LAN |
 | `ui/src/.../Shelf.kt`, `Services.kt`, `Frame.kt` | Favourites and names of the services, their page, and the three places of the apps |
+| `ui/src/.../Look.kt`, `MeshMap.kt`, `Icons.kt` | Colours and letters of all apps, the living map, our signs |
 | `engine/check.go` | The network check in plain words, and the report |
 | `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
 | `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |
@@ -102,6 +103,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
 - While a VPN carries all traffic, Android lets its apps receive only through it. The VPN app is an exception, but Android forgets that when the app is updated (`dumpsys connectivity trafficcontroller` shows `IIF_MATCH` for our number, and `/proc/net/udp` counts drops). So the app excludes itself with `addDisallowedApplication`.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
+- Things move only when something has changed, and dots only while data flows (`Pulse`). An endless animation costs processor time in a window that is open all day. `LocalCalm` is on when the person asked the system for less motion.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 
 ## Lock order

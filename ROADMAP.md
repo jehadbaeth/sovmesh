@@ -24,7 +24,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 |---|---|
 | A page for services: favourites with their pictures, own order and names, search | done, separate on each device |
 | The same favourites on all devices | idea |
-| A picture of the mesh that moves, and a new look | next, for 0.13 |
+| A living map of the mesh, and one look for all apps | done, the app for televisions has its own |
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |

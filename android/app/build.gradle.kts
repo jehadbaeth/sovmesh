@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.jehadbaeth.sovmesh"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.12.0"
+        versionCode = 19
+        versionName = "0.13.0"
     }
     // The key stays with the person who publishes, see packaging/new-android-key.sh.
     val key = System.getenv("ANDROID_KEYSTORE_FILE")
