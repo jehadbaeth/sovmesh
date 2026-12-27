@@ -142,6 +142,10 @@ For a bug, write the failing test first. Several faults here looked like bad net
 2. Rehearse: start the workflow "release" by hand. It builds and tests everything, signs the Android app with a throwaway key and publishes nothing.
 3. Push a tag such as `v0.6.0`. The workflow makes a draft, and the owner publishes it.
 
+The workflow signs the list of files (`release.json`) with the secret `UPDATE_KEY`, see `packaging/sign`. The public half is in `engine/release.go`. To replace the key, first release a version that knows both.
+
+**Updates:** `engine/update.go` decides and `Installer.Run` does it, with a way back. The service only asks. On Linux it cannot do more: `mesh-update.path` wakes `mesh-update.service`, which removes the wish first, because systemd also calls when the file goes away. On Windows and macOS a copy of the program does it, which must not be called mesh.exe or sovmesh.exe. `packaging/test-update.sh` updates a real service on all three systems, only on GitHub. On Android the engine fetches and checks the file, and `Update.kt` hands it to Android.
+
 The Android key belongs to the owner, who makes it with `packaging/new-android-key.sh`. Never ask for it or its password.
 
 The project was called homemesh before 0.6. That name stays in three places on purpose: the key for probes (`ways.go`), reading old `/etc/hosts` blocks, and `desktop/install.sh`.

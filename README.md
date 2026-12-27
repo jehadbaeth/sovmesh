@@ -149,6 +149,18 @@ sudo mesh access tv all                         # no limit any more
 
 `mesh send laptop photo.jpg` sends a file, `mesh get` takes received ones out into the current folder. The apps put them into Downloads by themselves.
 
+### Updates
+
+sovmesh asks GitHub once a day whether there is a newer version. In the settings you choose what happens then: nothing (“Off”), a card in the app (“Tell me”, the default), or “Install by itself”. On a server:
+
+```
+sudo mesh update                 # installs the newest version
+sudo mesh update check           # only looks
+sudo mesh update install         # from now on by itself, or tell, or off
+```
+
+Before anything changes, the new and the old version are downloaded and their signatures checked. If the new one does not start or loses your mesh, the old one comes back by itself. Android always asks you before it installs.
+
 ### When something does not work
 
 `mesh check` explains the network in plain words. `mesh log` shows in detail what the service has done, and `mesh report` makes a text for somebody who helps you, without public addresses and without the names of your devices and files. All three are in the apps too.
@@ -160,7 +172,11 @@ sudo mesh access tv all                         # no limit any more
 
 ## Does it really need nobody else?
 
-Your internet provider, yes. Apart from that there is one exception, and you can turn it off: to find out your home's IPv4 address, the hub asks a public server, `stun.cloudflare.com`, at every start, and up to four times an hour behind routers that do not let your home call itself. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
+Your internet provider, yes. Apart from that there are two exceptions, and you can turn off both.
+
+**The address of your home.** To find out your home's IPv4 address, the hub asks a public server, `stun.cloudflare.com`, at every start, and up to four times an hour behind routers that do not let your home call itself. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
+
+**New versions.** Once a day each device asks GitHub for them. GitHub sees the address of the device, but nothing about your mesh. `sudo mesh update off` stops it, or “Off” in the settings.
 
 ## Limits
 

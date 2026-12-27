@@ -14,6 +14,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Version of each device | done | shown when it differs | done on Linux |
 | Search, from ten devices on | done | | done |
 | Notice when a device needs an update | done | `mesh status` | done |
+| Updates from inside, with the old version as the way back | done, Android asks each time | done, `mesh update` | done |
 | Notification when a chosen device goes offline | done | | done, while the app runs |
 | Network check: IPv4, IPv6, kind of router, and what to change | done | done, `mesh check` | done |
 | Report for asking for help, without private addresses | done | done, `mesh report` | done |
