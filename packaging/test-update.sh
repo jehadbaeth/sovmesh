@@ -95,7 +95,7 @@ ls -l "$root"/www/download/*
 
 held() { # Somebody without rights can keep a file open. Then nothing may change, and the service has to go on.
   powershell -NoProfile -Command '$f = [IO.File]::Open("$env:ProgramFiles\sovmesh\app\resources\wintun.dll", "Open", "Read", "Read"); Start-Sleep 60' & local p=$!
-  sleep 5; "$copy" update > "$W/out" 2>&1; [ $? != 0 ] && grep -q "files of sovmesh open" "$W/out"; ok $? "a file is held open: the update says so"
+  sleep 5; "$copy" update > "$W/out" 2>&1; [ $? != 0 ] && grep -q "files of sovmesh open" "$W/out"; ok $? "a file is held open: the update says so: $(tail -n 1 "$W/out" | cut -c1-150)"
   wait_is 98.0.0; ok $? "and the old version goes on"; wait $p
 }
 round() { # NAME

@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -236,5 +238,39 @@ func TestAProblemFromBeforeDoesNotCount(t *testing.T) {
 	i, now, _ := computer(t, "1.0.0", map[string]Status{"1.0.0": ill, "1.1.0": ill})
 	if err := i.Run(t.Context()); err != nil || *now != "1.1.0" {
 		t.Error(*now, err)
+	}
+}
+
+// On Windows a reader and a writer get into each other's way.
+func TestTheStateIsNeverEmptyWhileItChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := writeOpen(path, UpdateState{Step: "installing", Time: time.Now().Unix()}); err != nil {
+		t.Fatal(err)
+	}
+	stop, wait, empty := make(chan struct{}), sync.WaitGroup{}, atomic.Int64{}
+	for range 2 {
+		wait.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(100 * time.Microsecond):
+				}
+				if readUpdateState(path).Step == "" {
+					empty.Add(1)
+				}
+			}
+		})
+	}
+	lost := 0
+	for i := range 1000 {
+		if writeOpen(path, UpdateState{Step: "installing", Done: i, Time: time.Now().Unix()}) != nil {
+			lost++
+		}
+	}
+	close(stop)
+	wait.Wait()
+	if lost > 0 || empty.Load() > 0 {
+		t.Errorf("%d of 1000 changes were lost, and the state was empty %d times", lost, empty.Load())
 	}
 }

@@ -53,7 +53,18 @@ type UpdateState struct {
 const updateFor = 20 * time.Minute // a step that is older has died
 
 func readUpdateState(path string) (s UpdateState) {
-	b, err := os.ReadFile(path)
+	var b []byte
+	err := patiently(func() (err error) {
+		if b, err = os.ReadFile(path); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		// Windows may have taken the old one away while the new one still waits, see writeOpen.
+		if next, e := os.Stat(path + ".new"); e == nil && time.Since(next.ModTime()) < 10*time.Second {
+			return errors.New("it is being replaced")
+		}
+		b, err = os.ReadFile(path) // it may have come between the two looks
+		return err
+	})
 	if err != nil || json.Unmarshal(b, &s) != nil {
 		return UpdateState{}
 	}
@@ -61,6 +72,19 @@ func readUpdateState(path string) (s UpdateState) {
 		s.Step, s.Why = "", cmp.Or(s.Why, "the update has stopped in the middle, please try it again")
 	}
 	return s
+}
+
+// patiently tries again for a moment. Windows refuses to read a file while it is
+// being replaced, and to replace it while somebody reads it.
+func patiently(do func() error) error {
+	end := time.Now().Add(2 * time.Second)
+	for {
+		err := do()
+		if err == nil || errors.Is(err, os.ErrNotExist) || time.Now().After(end) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 type updater struct {
@@ -73,11 +97,15 @@ type updater struct {
 }
 
 func (d *daemon) updates() *Updates {
+	var stored UpdateState
+	if updateStateFile != "" {
+		stored = readUpdateState(updateStateFile) // may wait, so not while holding the lock
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	u := &Updates{Mode: cmp.Or(d.set.Updates, updatesTell), Error: d.update.err, Can: canUpdate(), UpdateState: d.update.state}
 	if updateStateFile != "" {
-		u.UpdateState = readUpdateState(updateStateFile)
+		u.UpdateState = stored
 	}
 	if newer(d.update.found, Version) {
 		u.Version = d.update.found
@@ -339,5 +367,5 @@ func writeOpen(path string, v any) error {
 	if err := os.WriteFile(path+".new", b, 0o644); err != nil {
 		return err
 	}
-	return errors.Join(os.Chmod(path+".new", 0o644), os.Rename(path+".new", path))
+	return errors.Join(os.Chmod(path+".new", 0o644), patiently(func() error { return os.Rename(path+".new", path) }))
 }

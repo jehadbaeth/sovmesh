@@ -53,7 +53,7 @@ func update(socket, what string) error {
 	if runtime.GOOS == "windows" {
 		fmt.Println("The setup program ends this command in the middle. A minute later, mesh version shows whether it has worked.")
 	}
-	started, last := false, ""
+	started, last, quiet := false, "", 0
 	begin := time.Now()
 	for time.Since(begin) < time.Hour {
 		time.Sleep(300 * time.Millisecond)
@@ -63,7 +63,7 @@ func update(socket, what string) error {
 		}
 		u := s.Updates
 		if u.Step != "" {
-			started = true
+			started, quiet = true, 0
 			if u.Step != last {
 				last = u.Step
 				fmt.Println(last + " ...")
@@ -71,6 +71,9 @@ func update(socket, what string) error {
 			continue
 		}
 		if !started && time.Since(begin) < 20*time.Second && s.Me.Version == before && u.Time < begin.Unix() {
+			continue
+		}
+		if quiet++; u.Why == "" && s.Me.Version == before && quiet < 10 { // one empty answer is no end yet
 			continue
 		}
 		switch {
