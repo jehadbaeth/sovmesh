@@ -25,7 +25,7 @@ const (
 )
 
 // applyUpdate runs as root in mesh-update.service.
-func applyUpdate(socket string) error {
+func applyUpdate(socket string, _ bool) error {
 	if os.Geteuid() != 0 {
 		return errors.New("this is for the system. Please use: mesh update")
 	}

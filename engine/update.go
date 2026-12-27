@@ -111,7 +111,7 @@ func (d *daemon) setUpdates(text string) error {
 		if d.updates().Version == "" {
 			return errors.New("this is already the newest version")
 		}
-		return startUpdate()
+		return startUpdate(true)
 	}
 	return errors.New("please say off, tell, install, check or now")
 }
@@ -153,7 +153,7 @@ func (d *daemon) updateLoop() {
 		wait = updateEvery + rand.N(time.Hour)
 		if u := d.updates(); mode == updatesInstall && u.Version != "" && u.Can && u.Step == "" && u.Failed != u.Version {
 			log.Printf("version %s is there, installing it", u.Version)
-			if err := startUpdate(); err != nil {
+			if err := startUpdate(false); err != nil {
 				log.Print("the update does not start: ", err)
 			}
 		}

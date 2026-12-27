@@ -475,7 +475,9 @@ func command(name string, args []string) {
 		fail(err)
 		fmt.Println("It can be reached as " + f.Arg(1) + ".mesh now.")
 	case "apply-update": // called by the system as root, see setup_linux.go
-		fail(applyUpdate(*socket))
+		show := f.Bool("show", false, "open the window afterwards, a person waits for it")
+		_ = f.Parse(args)
+		fail(applyUpdate(*socket, *show))
 	case "update":
 		_ = f.Parse(args)
 		fail(update(*socket, f.Arg(0)))

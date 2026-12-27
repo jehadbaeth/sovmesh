@@ -25,6 +25,6 @@ func canUpdate() bool {
 }
 
 // startUpdate wakes mesh-update.service. What is in the file does not matter.
-func startUpdate() error {
+func startUpdate(bool) error {
 	return os.WriteFile("/run/mesh/update", []byte(time.Now().String()+"\n"), 0o600)
 }
