@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -176,6 +178,7 @@ private fun Mesh(app: AppState, s: Status) {
     val d = s.devices.find { it.address == chosen }
     Row(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val narrow = maxWidth < 600.dp
             val map = (maxHeight - 170.dp).coerceIn(320.dp, 620.dp)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 MeshTop(title, text, color) {
@@ -186,7 +189,11 @@ private fun Mesh(app: AppState, s: Status) {
                 if (s.limited) Text(t("This computer is a guest here and reaches only a part of the devices.") + if (s.ends > 0) " " + t("Until %s.", day(s.ends)) else "", style = MaterialTheme.typography.bodySmall)
                 Box {
                     MeshMap(s, s.name, Modifier.fillMaxWidth().height(map), chosen) { chosen = if (chosen == it) null else it }
-                    if (s.running) Button({ adding = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), enabled = s.mayChange, colors = ButtonDefaults.buttonColors(Color(0xFFDFF5EC), Color(0xFF0A2721))) { Text(t("Add a device")) }
+                    if (s.running) Button({ adding = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), enabled = s.mayChange, colors = ButtonDefaults.buttonColors(Color(0xFFDFF5EC), Color(0xFF0A2721))) {
+                        // Next to the details of a device the words would lie on the map.
+                        val add = t("Add a device")
+                        if (narrow) Text("+", Modifier.semantics { contentDescription = add }, style = MaterialTheme.typography.titleLarge) else Text(add)
+                    }
                     if (s.devices.isEmpty() && s.isHub) Text(t("Next, add your phone or your laptop."), Modifier.align(Alignment.BottomStart).padding(24.dp), color = Color(0xFFDFF5EC))
                 }
                 if (s.devices.count { !it.hub } > ON_WIDE_MAP) {
