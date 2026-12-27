@@ -125,7 +125,13 @@ clean() { [ -z "$(in_ pc ip rule | grep 527)$(in_ pc ip -6 rule | grep 527)$(in_
 # the pc comes home: the same network, so nothing takes the way round
 mesh pc use home on; soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"
 ip link set ppc nomaster; ip link set ppc master br-home; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.5.2/24 dev eth0; in_ pc ip route add default via 192.168.5.1 dev eth0
-soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.2"; ok $? "at home the printer sees the pc itself"
+# first a slow way to the hub, as if a foreign Wi-Fi only looked like home and passed our packets on
+in_ pc tc qdisc add dev eth0 root netem delay 20ms
+soon sh -c "$M status -socket $W/pc.sock | grep -q 'hub'"; sleep 8; get http://192.168.5.9/ 1 3 | grep -q 192.168.5.14; ok $? "what only looks like home gets no traffic for home"
+in_ pc tc qdisc del dev eth0 root
+for _ in 1 2 3 4; do soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.2" && break; done; ok $? "at home the printer sees the pc itself"
+mesh pc use home always; soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"; ok $? "unless the person wants always through the hub"
+mesh pc use home on
 ip link set ppc nomaster; ip link set ppc master br-hotel; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.7.2/24 dev eth0; in_ pc ip route add default via 192.168.7.1 dev eth0
 soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"; ok $? "and away from home it is reached through the hub again"
 [ $fail = 0 ] && echo "all fine" || { tail -15 pc.log; echo; tail -5 hub.log; }

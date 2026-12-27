@@ -9,7 +9,7 @@
 - Nobody can join without a code from your hub. A code works once, for 15 minutes.
 - Private keys stay on the device that made them.
 - The service on Linux runs as its own user with a single right, managing network interfaces. Only root and users that you allowed can change its settings. Every program of such a user can do it too: leave the mesh, join another one, send the traffic of this computer through home, and on the hub let new devices in.
-- On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys.
+- On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys. Windows answers with the number of a program, and gives such numbers out again. sovmesh therefore refuses a program that is younger than the connection.
 
 ## What you should know
 
@@ -23,13 +23,13 @@
 - **On macOS it is closed too**, with the packet filter that is part of the system (pf). It stays during a crash and an update of sovmesh. After a restart of the computer there is a moment before our service starts in which programs can go past home. macOS offers no earlier place. If another program has replaced the rules of pf, sovmesh says so and does not send the internet through home.
 - **A login page** in a hotel cannot open through home. “Pause” in the app, or `mesh use internet pause`, lets everything go the usual way for 5 minutes. In that time the Wi-Fi sees as much as it would without sovmesh.
 - **If home is gone for good** and you want your internet back: switch it off in the app, or run `sudo mesh use internet off`. That also works when the service does not run.
-- **A hostile Wi-Fi** cannot take over the addresses of your mesh while sovmesh is running. While it is switched off, `10.77.0.1` in a browser goes wherever the network leads it. With "Home network" switched on, a Wi-Fi made to look like your home could make the device believe that it is at home. It would then see what you send to your printer or router, but nothing of the mesh.
+- **A hostile Wi-Fi** cannot take over the addresses of your mesh while sovmesh is running. While it is switched off, `10.77.0.1` in a browser goes wherever the network leads it. With "Home network" switched on, a Wi-Fi made to look like your home does not get what you send to your printer or router: the device believes that it is at home only if the hub answers within 3 milliseconds. Somebody whose connection to your home is that short, such as a neighbour with the same provider, could still deceive it. `mesh use home always` rules that out too, everything for the home network then goes through the hub.
 - **Home network:** devices that may use it reach everything there, also things that have no password. Limited devices may not, unless you allow it.
 - **Files** are accepted from every device that may reach the receiver, without asking. They never replace existing files, and never fill the disk.
 - **The log** on each device tells which of your devices was where and when, but no websites, codes, PINs or keys. Only people who may manage the mesh can read it. The report leaves out names and public addresses.
 - **A code is a key.** Whoever sees the QR code and is faster than you can join. If your own device then says that the code is used up, look at the list of devices and remove the stranger. The code that a television shows is harmless by itself. But whoever sees it can invite the television into another network, so look at the names it shows after joining.
 - **An old copy of the hub's settings** can lock your devices out, because it holds old secrets. If you ever restore `hub.json`, delete the part `"secrets"` in it first.
-- **An outside server**, normally one of Cloudflare, tells the hub its IPv4 address. The hub asks at every start, and behind some routers again every few seconds. The server learns your public address and when a hub runs there, but no names and no traffic. `mesh stun none` forbids it.
+- **An outside server**, normally one of Cloudflare, tells the hub its IPv4 address. The hub asks at every start, and behind some routers again up to four times an hour. The server learns your public address and when a hub runs there, but no names and no traffic. `mesh stun none` forbids it.
 - **The hub answers strangers in one case.** It tells anybody who asks from which address the question came, because your devices need this. The number of answers is limited. Everything else stays silent for strangers.
 
 ## If you lose a device

@@ -316,7 +316,10 @@ type node struct {
 	setRoutes    func(Routes) error
 	reopen       func()
 	reuse        chan struct{} // look at the routes now
-	limited      bool          // we may not reach everything
+	nearAt       time.Time     // last proof that we are at home, see closeToHub
+	nearAsked    time.Time
+	nearWhere    string
+	limited      bool // we may not reach everything
 	ends         int64
 	invites      []invite
 
@@ -340,7 +343,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	var routes Routes
 	if sys.Open != nil {
 		if sys.Addrs != nil {
-			routes = routesWanted(sys.use, st.Share, sys.Addrs(0), st.HubAddrs, netip.AddrPort{}, netip.AddrPort{})
+			routes = routesWanted(sys.use, st.Share, sys.Addrs(0), st.HubAddrs, netip.AddrPort{}, netip.AddrPort{}, false)
 		}
 		if sys.routes != nil {
 			routes = *sys.routes
@@ -360,6 +363,9 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), secretEvery: cmp.Or(sys.secretEvery, secretEvery), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
 		locals = func(port uint16) []netip.AddrPort { return localAddrs(iface, port) }
+	}
+	if sys.routes != nil && sys.use.Home && len(routes.Home) == 0 && len(st.Share.Home) > 0 {
+		n.nearAt = time.Now() // that was the reason for the restart
 	}
 	n.locals = func() []netip.AddrPort { return locals(n.port()) }
 	s.route.onPong = n.pong

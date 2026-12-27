@@ -171,3 +171,13 @@ private fun Graph(results: List<Pong>, direct: Boolean) {
         }
     }
 }
+
+/** The devices that fit to what a person types. With a few devices there is nothing to search. */
+fun found(all: List<Device>, text: String): List<Device> = if (all.size < 10 || text.isBlank()) all
+else all.filter { d -> listOf(d.name, d.host, d.address).any { it.contains(text.trim(), ignoreCase = true) } }
+
+@Composable
+fun SearchField(all: List<Device>, text: String, change: (String) -> Unit) {
+    if (all.size < 10) return
+    OutlinedTextField(text, change, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
+}

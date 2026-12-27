@@ -2,6 +2,7 @@ package engine
 
 import (
 	"net"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -15,6 +16,7 @@ const getPeerPID = 0x58000100 // SIO_AF_UNIX_GETPEERPID
 // Root means that it runs with administrator rights, which an administrator's
 // programs normally do not, or as the user of the service itself.
 func callerID(c net.Conn) (caller, bool) {
+	now := time.Now()
 	u, ok := c.(*net.UnixConn)
 	if !ok {
 		return caller{}, false
@@ -34,6 +36,12 @@ func callerID(c net.Conn) (caller, bool) {
 		return caller{}, false
 	}
 	defer windows.CloseHandle(p)
+	// Windows gives out process numbers again. A program that has started after the
+	// connection cannot be the one that has made it.
+	var born, x windows.Filetime
+	if windows.GetProcessTimes(p, &born, &x, &x, &x) != nil || born.Nanoseconds() > now.UnixNano() {
+		return caller{}, false
+	}
 	var t windows.Token
 	if err := windows.OpenProcessToken(p, windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, &t); err != nil {
 		return caller{}, false

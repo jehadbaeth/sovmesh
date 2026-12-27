@@ -107,11 +107,19 @@ func TestRoutesWanted(t *testing.T) {
 		if c.public != "" {
 			p = netip.MustParseAddrPort(c.public)
 		}
-		if r := routesWanted(Use{Home: true}, s, c.own, hub, p, netip.AddrPort{}); (len(r.Home) == 1) != c.home || r.Internet {
+		if r := routesWanted(Use{Home: true}, s, c.own, hub, p, netip.AddrPort{}, true); (len(r.Home) == 1) != c.home || r.Internet {
 			t.Error(c.what, r)
 		}
+		for _, u := range []struct {
+			u    Use
+			near bool
+		}{{Use{Home: true}, false}, {Use{Home: true, Always: true}, true}} {
+			if r := routesWanted(u.u, s, c.own, hub, p, hub[0], u.near); len(r.Home) != 1 {
+				t.Error(c.what, "without a proof", u, r)
+			}
+		}
 	}
-	if r := routesWanted(Use{Internet: true}, Share{}, nil, hub, netip.AddrPort{}, netip.AddrPort{}); !r.Internet {
+	if r := routesWanted(Use{Internet: true}, Share{}, nil, hub, netip.AddrPort{}, netip.AddrPort{}, true); !r.Internet {
 		t.Error("goes past home when home stops to offer it")
 	}
 }
@@ -121,7 +129,7 @@ func TestStrangeHomeNetworks(t *testing.T) {
 	for _, p := range []string{"0.0.0.0/0", "0.0.0.0/1", "8.8.8.8/32", "8.8.8.0/24", "10.0.0.0/8", "10.77.0.0/16", "10.76.0.0/16", "::/0", "192.168.5.0/24", "10.20.0.0/16"} {
 		s.Home = append(s.Home, netip.MustParsePrefix(p))
 	}
-	if r := routesWanted(Use{Home: true}, s, nil, nil, netip.AddrPort{}, netip.AddrPort{}); len(r.Home) != 2 {
+	if r := routesWanted(Use{Home: true}, s, nil, nil, netip.AddrPort{}, netip.AddrPort{}, true); len(r.Home) != 2 {
 		t.Error(r.Home)
 	}
 }

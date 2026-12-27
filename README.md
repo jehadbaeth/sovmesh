@@ -130,7 +130,7 @@ sudo mesh share internet on      # devices may send all their internet traffic t
 sudo mesh share home on          # devices may reach the printer, the router and so on
 ```
 
-Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. If a hotel wants you to log in on a page first, press “Pause” or run `mesh use internet pause`.
+Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. At home the device uses the network directly. If you never want that, say `mesh use home always`. If a hotel wants you to log in on a page first, press “Pause” or run `mesh use internet pause`.
 
 ### Guests and limits
 
@@ -157,7 +157,7 @@ sudo mesh access tv all                         # no limit any more
 
 ## Does it really need nobody else?
 
-Your internet provider, yes. Apart from that there is one exception, and you can turn it off: to find out your home's IPv4 address, the hub asks a public server, `stun.cloudflare.com`, at every start and behind some routers again and again. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
+Your internet provider, yes. Apart from that there is one exception, and you can turn it off: to find out your home's IPv4 address, the hub asks a public server, `stun.cloudflare.com`, at every start, and up to four times an hour behind routers that do not let your home call itself. That server sees the address, but no traffic and no names. `sudo mesh stun none` forbids it, `sudo mesh stun SERVER` chooses another one.
 
 ## Limits
 

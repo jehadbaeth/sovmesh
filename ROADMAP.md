@@ -12,7 +12,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Live latency with a graph, on request | done | done, `mesh ping` | done on Linux |
 | Traffic per device | done | JSON only | done on Linux |
 | Version of each device | done | shown when it differs | done on Linux |
-| Search and pinned devices | planned, useful from about ten devices | | planned |
+| Search, from ten devices on | done | | done |
 | Notice when a device needs an update | done | `mesh status` | done |
 | Notification when a chosen device goes offline | done | | done, while the app runs |
 | Network check: IPv4, IPv6, kind of router, and what to change | done | done, `mesh check` | done |
@@ -30,7 +30,8 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Sending files between devices, also from the share menu | done |
 | App for televisions (Android TV, Google TV), joined by scanning its code with the phone | done, tested on an emulator only |
 | Rename a device or the hub | done |
-| Home screen widget, and turning on by itself away from home | planned |
+| Switch on the home screen | done on Android |
+| Turning on by itself away from home | not needed: it can stay on, at home your devices talk to each other directly |
 | Wake a sleeping computer (Wake on LAN) through the hub | done, only over a cable |
 
 ## More networks
@@ -39,7 +40,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 |---|---|
 | Reach other things at home, such as a printer or a router, through one device | done, through the hub |
 | Send all internet traffic through home, for hotel Wi-Fi | done on Android, Linux, Windows and macOS, on computers with a complete block of everything else |
-| Choose which Android apps use the mesh | planned |
+| Choose Android apps that stay outside | done |
 | A second hub that takes over | idea, large |
 
 ## Managing and safety

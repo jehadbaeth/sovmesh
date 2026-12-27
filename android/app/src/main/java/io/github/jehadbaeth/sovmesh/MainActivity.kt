@@ -209,6 +209,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
     var leaving by remember { mutableStateOf(false) }
     var always by remember { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
     val (color, title, text) = summary(s)
     // The code is kept, because the scanner is another screen.
     var forTv by rememberSaveable { mutableStateOf("") }
@@ -249,8 +250,9 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         ThroughHomeCard(s, true) { what, on -> Engine.api(context).use(what, on) }
         FilesCard(Files.all, Files.saved, null, false, stringResource(R.string.downloads), Files::stop, { scope.launch(Dispatchers.IO) { runCatching { Engine.api(context).forget(it.id) } } })
         Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleMedium)
+        SearchField(s.devices, search) { search = it }
         Card(Modifier.fillMaxWidth()) {
-            for (d in s.devices) {
+            for (d in found(s.devices, search)) {
                 DeviceRow(d, s.running) { open(d.address) }
                 HorizontalDivider()
             }

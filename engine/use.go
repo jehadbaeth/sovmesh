@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -19,6 +20,7 @@ import (
 type Use struct {
 	Internet bool `json:"internet,omitempty"`
 	Home     bool `json:"home,omitempty"`
+	Always   bool `json:"always,omitempty"` // Home also while we seem to be there
 }
 
 // Routes is what the system has to send into the mesh, besides the mesh itself.
@@ -33,14 +35,15 @@ func (r Routes) equal(o Routes) bool {
 	return r.Internet == o.Internet && slices.Equal(r.Home, o.Home)
 }
 
-// routesWanted leaves out a home network that we are in right now.
-func routesWanted(u Use, s Share, own, hub []netip.AddrPort, public, at netip.AddrPort) (r Routes) {
+// routesWanted leaves out a home network that we are in right now. near is the
+// proof for it, see closeToHub. All the rest can be faked by a foreign Wi-Fi.
+func routesWanted(u Use, s Share, own, hub []netip.AddrPort, public, at netip.AddrPort, near bool) (r Routes) {
 	r.Internet = u.Internet // also when the hub has stopped to offer it, or it would go past home in silence
 	if !u.Home {
 		return
 	}
 	for _, p := range s.Home {
-		if goodHome(p) && !atHome(p, own, hub, public, at) {
+		if goodHome(p) && (u.Always || !near || !atHome(p, own, hub, public, at)) {
 			r.Home = append(r.Home, p)
 		}
 	}
@@ -67,8 +70,8 @@ func (n *node) problem() string {
 
 // atHome tells whether we are in the hub's network, and not in another one that
 // happens to use the same addresses, as many do.
-// at is where the hub answers now. Our own packets always take the usual way, so
-// an answer from inside the network is a proof.
+// at is where the hub answers now. Whoever runs the network can pass our packets
+// on and use such an address too, so this is only a sign and not a proof.
 func atHome(p netip.Prefix, own, hub []netip.AddrPort, public, at netip.AddrPort) bool {
 	if !slices.ContainsFunc(own, func(a netip.AddrPort) bool { return p.Contains(a.Addr()) }) {
 		return false
@@ -83,6 +86,52 @@ func atHome(p netip.Prefix, own, hub []netip.AddrPort, public, at netip.AddrPort
 		n, err := h.Addr().Prefix(64)
 		return err == nil && slices.ContainsFunc(own, func(a netip.AddrPort) bool { return n.Contains(a.Addr()) })
 	})
+}
+
+const (
+	nearHub  = 3 * time.Millisecond
+	nearFor  = 90 * time.Second // a busy network at home must not move the routes to and fro
+	nearNext = 15 * time.Second
+)
+
+// closeToHub is the proof that we are at home: an encrypted answer from the hub in
+// so little time. Somebody elsewhere who passes our packets on cannot make the way
+// shorter. A wrong no costs little, the traffic then takes the way through the hub.
+// Only routesLoop calls it.
+func (n *node) closeToHub(own []netip.AddrPort) bool {
+	here := fmt.Sprint(own)
+	if here != n.nearWhere { // another network, so a new proof
+		if n.nearWhere != "" {
+			n.nearAt = time.Time{}
+		}
+		n.nearWhere, n.nearAsked = here, time.Time{}
+	}
+	near := time.Since(n.nearAt) < nearFor
+	if near && time.Since(n.nearAt) < nearFor/2 || time.Since(n.nearAsked) < nearNext {
+		return near
+	}
+	n.nearAsked = time.Now()
+	best := time.Hour
+	for range 8 {
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		start := time.Now()
+		c, err := n.ctl.DialContext(ctx, "tcp4", ctlIP(HubID).String()+":80")
+		took := time.Since(start)
+		cancel()
+		if err != nil {
+			continue
+		}
+		c.Close()
+		if best = min(best, took); best < nearHub {
+			if !near {
+				log.Printf("at home: the hub answers in %s", best.Round(10*time.Microsecond))
+			}
+			n.nearAt = time.Now()
+			return true
+		}
+	}
+	detail("routes", "this looks like home, but the hub needs %s to answer", best)
+	return near
 }
 
 // routesLoop keeps the routes right when the person, the hub or the network
@@ -102,7 +151,11 @@ func (n *node) routesLoop() {
 		k, _ := keyHex(n.st.HubKey) // never changes
 		at, _ := netip.ParseAddrPort(n.endpoints()[k])
 		n.mu.Lock()
-		want := routesWanted(n.use, n.st.Share, locals, n.st.HubAddrs, n.public, at)
+		seems := n.hubOK() && !routesWanted(n.use, n.st.Share, locals, n.st.HubAddrs, n.public, at, true).equal(routesWanted(n.use, n.st.Share, locals, n.st.HubAddrs, n.public, at, false))
+		n.mu.Unlock()
+		near := seems && n.closeToHub(locals)
+		n.mu.Lock()
+		want := routesWanted(n.use, n.st.Share, locals, n.st.HubAddrs, n.public, at, near)
 		if !n.hubOK() && n.use.Home { // we cannot know whether we are at home, so nothing changes
 			want.Home = n.routes.Home
 		}
@@ -247,6 +300,10 @@ func (n *node) allowedIPs(r Routes) string {
 // setUse is "internet on" and so on, on this device.
 func (d *daemon) setUse(text string) error {
 	f := strings.Fields(text)
+	always := text == netHome+" always"
+	if always {
+		f[1] = "on"
+	}
 	if len(f) != 2 || f[0] != netInternet && f[0] != netHome || f[1] != "on" && f[1] != "off" && !(f[0] == netInternet && f[1] == "pause") {
 		return errors.New("please say internet or home, and on or off. For the internet also pause")
 	}
@@ -275,7 +332,7 @@ func (d *daemon) setUse(text string) error {
 	if f[0] == netInternet {
 		s.Use.Internet = on
 	} else {
-		s.Use.Home = on
+		s.Use.Home, s.Use.Always = on, always
 	}
 	if n := d.node; n != nil {
 		n.mu.Lock()

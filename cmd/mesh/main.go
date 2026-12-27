@@ -35,7 +35,8 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh files, mesh get      what has arrived, and take it out into this folder
   mesh use internet on      send all internet traffic through home, or off again.
                             pause instead of on: 5 minutes for a login page
-  mesh use home on          reach the printer and the router at home from elsewhere
+  mesh use home on          reach the printer and the router at home from elsewhere.
+                            always instead of on: through the hub even at home
   mesh wake NAME            start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
   mesh report               a text for somebody who helps you, without names and addresses

@@ -54,7 +54,7 @@ sequenceDiagram
     Note over H: Asked again all the time, so the ports stay open and a change is noticed
 ```
 
-To begin this, the hub has to know one outer address. If you have told it the port range of your provider, it searches there. Otherwise it asks a public server, `stun.cloudflare.com` unless you choose another one or forbid it. That happens at every start, and again when A and B lose sight of each other. Behind some routers, which do not let a home call itself, that is every few seconds.
+To begin this, the hub has to know one outer address. If you have told it the port range of your provider, it searches there. Otherwise it asks a public server, `stun.cloudflare.com` unless you choose another one or forbid it. That happens at every start, and again when A and B lose sight of each other. Behind some routers, which do not let a home call itself, they never see each other. The hub then asks less and less often, down to once in 15 minutes.
 
 With IPv6 none of this is needed, because the hub has a real address of its own.
 
@@ -152,7 +152,7 @@ On Linux the device does two things. Rules next to the routing table lead everyt
 
 The table is the last thing to go and the first to come. A small service closes the door before the network comes up, a crash leaves it closed, and an update hands it over from the old version to the new one. Switching the internet through home off, a normal stop and uninstalling remove it. If another program removes it, it is there again within seconds.
 
-If you are at home, the device notices it and uses the network directly.
+If you are at home, the device notices it and uses the network directly. The addresses alone do not prove that, because any Wi-Fi can use the same ones and even pass your packets on to your home. So the device also measures: an encrypted answer of the hub has to be back within 3 milliseconds. The way from a café to your home takes longer, and nobody can make it shorter. If the measurement fails at home, nothing breaks, the traffic then goes through the hub.
 
 ## Files
 

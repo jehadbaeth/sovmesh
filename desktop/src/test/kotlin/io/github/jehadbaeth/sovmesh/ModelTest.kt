@@ -41,4 +41,14 @@ class ModelTest {
         assertTrue(s.can.isEmpty() && s.offers.isEmpty() && !s.starting && !s.devices[0].files)
         assertEquals(setOf("home"), parseStatus("""{"offers":{"home":true}}""").offers)
     }
+
+    @Test
+    fun searchStartsAtTenDevices() {
+        val few = List(9) { Device("d$it", "10.77.0.${it + 2}", "online") }
+        val many = few + Device("tv", "10.77.0.99", "online", host = "Living-Room")
+        assertEquals(9, found(few, "tv").size)
+        assertEquals(listOf("tv"), found(many, " living").map { it.name })
+        assertEquals(listOf("tv"), found(many, "0.99").map { it.name })
+        assertEquals(10, found(many, "").size)
+    }
 }

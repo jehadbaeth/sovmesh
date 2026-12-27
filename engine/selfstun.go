@@ -148,8 +148,19 @@ func holdPort(stun func() string, discover func(context.Context, netip.AddrPort)
 	return a.external
 }
 
+// askAgain is how long to wait after a number of failed checks: not at all after
+// the first one, because the provider may have changed the address.
+func askAgain(fails int) time.Duration {
+	if fails == 0 {
+		return 0
+	}
+	return min(15*time.Minute, 15*time.Second<<min(fails, 10))
+}
+
 func keepPorts(a, b *helper, stun func() string, discover func(context.Context, netip.AddrPort) (netip.AddrPort, error), last netip.AddrPort, lo, hi uint16, changed func(netip.AddrPort, string)) {
 	how := "own ports"
+	var next time.Time // for the next question to the public server
+	fails := 0
 	// learn finds the helpers' external addresses: search the known port block
 	// first, and use a public server only when the home IPv4 is not known.
 	learn := func() bool {
@@ -174,6 +185,9 @@ func keepPorts(a, b *helper, stun func() string, discover func(context.Context, 
 			}
 		}
 		server := stun()
+		if time.Now().Before(next) {
+			return false
+		}
 		if server == NoStun {
 			return false // the hub is reachable over IPv6 only, until a port in the block answers
 		}
@@ -207,15 +221,26 @@ func keepPorts(a, b *helper, stun func() string, discover func(context.Context, 
 		if !ready {
 			ready = learn()
 		}
-		if ready {
+		// Also without news the checks go on. They keep the ports open.
+		if ready || a.external().IsValid() && b.external().IsValid() {
 			ea, errA := within(4*time.Second, func(c context.Context) (netip.AddrPort, error) { return a.ask(c, b.external()) })
 			eb, errB := within(4*time.Second, func(c context.Context) (netip.AddrPort, error) { return b.ask(c, a.external()) })
 			e, errT := within(4*time.Second, func(c context.Context) (netip.AddrPort, error) { return discover(c, a.external()) })
-			if errA != nil || errB != nil || errT != nil {
+			if bad := errA != nil || errB != nil || errT != nil; bad && !ready {
+				time.Sleep(max(time.Second, keepEvery-time.Since(start)))
+				continue
+			} else if bad {
 				log.Printf("check failed (helpers %v %v, tunnel %v), learning again", errA, errB, errT)
 				ready = false
+				// Some routers never let us reach our own outer address. Then every
+				// check fails, and we would ask the public server for ever.
+				if how == "public STUN" {
+					next = time.Now().Add(askAgain(fails))
+					fails++
+				}
 				continue
 			}
+			ready, fails, next = true, 0, time.Time{}
 			a.setExternal(ea)
 			b.setExternal(eb)
 			if e != last {
