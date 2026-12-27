@@ -226,7 +226,8 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         MeshTop(stringResource(title), stringResource(text), color) { Switch(s.running || s.starting, { if (it) turnOn() else MeshService.stop(context) }) }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        NewerCard(s.newer, stringResource(R.string.newer_text)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASES))) } }
+        UpdateHere(s, Modifier.fillMaxWidth())
+        if (s.updates.version.isEmpty() && s.updates.step.isEmpty()) NewerCard(s.newer, stringResource(R.string.newer_text)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASES))) } }
         if (s.limited) Text(stringResource(R.string.limited) + if (s.ends > 0) " " + stringResource(R.string.until, day(s.ends)) else "", style = MaterialTheme.typography.bodySmall)
         MeshMap(s, s.name, Modifier.fillMaxWidth().height(420.dp), open = open)
         if (s.running) Button({ adding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add)) }
@@ -260,6 +261,8 @@ private fun SettingsScreen(s: Status, check: () -> Unit, outside: () -> Unit) {
                 Text(stringResource(text), Modifier.fillMaxWidth().clickable(onClick = act).padding(20.dp))
                 HorizontalDivider()
             }
+            Box(Modifier.padding(20.dp)) { UpdateSetting(s.updates, true) { what -> scope.launch(Dispatchers.IO) { runCatching { Engine.api(context).update(what) } } } }
+            HorizontalDivider()
             Box(Modifier.padding(20.dp)) { Fact(stringResource(R.string.version), s.me.version) }
         }
         TextButton({ leaving = true }) { Text(stringResource(R.string.leave), color = MaterialTheme.colorScheme.error) }

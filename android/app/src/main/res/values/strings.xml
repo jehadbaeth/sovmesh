@@ -93,6 +93,9 @@
     <string name="tv_yes">On</string>
     <string name="tv_no">Off</string>
     <string name="tv_leave_text">This television loses access to your devices. To come back, it needs a new code.</string>
+    <string name="update_allow">Android first asks whether sovmesh may install its own updates. Allow it, go back, and tap the button again.</string>
+    <string name="update_now">Update to %s</string>
+    <string name="update_failed">Android did not install it: %s</string>
     <string name="tv_newer">Version %s is there. Install it in the same way as this one.</string>
     <string name="tv_pages">Services</string>
     <string name="tv_hold">Hold OK to keep a page at the top, or to let it go.</string>

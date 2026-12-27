@@ -65,12 +65,16 @@ type updater struct {
 	checked time.Time
 	err     string
 	now     chan struct{}
+	state   UpdateState // inside of an app, which has no installing program
 }
 
 func (d *daemon) updates() *Updates {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	u := &Updates{Mode: cmp.Or(d.set.Updates, updatesTell), Error: d.update.err, Can: canUpdate(), UpdateState: readUpdateState(updateStateFile)}
+	u := &Updates{Mode: cmp.Or(d.set.Updates, updatesTell), Error: d.update.err, Can: canUpdate(), UpdateState: d.update.state}
+	if updateStateFile != "" {
+		u.UpdateState = readUpdateState(updateStateFile)
+	}
 	if newer(d.update.found, Version) {
 		u.Version = d.update.found
 	}

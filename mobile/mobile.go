@@ -48,7 +48,7 @@ type Mesh struct {
 
 func New(dir string, p Phone) *Mesh {
 	_ = engine.OpenBook(dir)
-	return &Mesh{p: p, c: engine.NewClient(dir, engine.System{
+	m := &Mesh{p: p, c: engine.NewClient(dir, engine.System{
 		Saving: true,
 		About: func() engine.About {
 			return engine.About{Host: p.Name(), OS: p.System(), Kind: "android", Version: engine.Version}
@@ -92,6 +92,14 @@ func New(dir string, p Phone) *Mesh {
 			return
 		},
 	})}
+	go m.c.WatchUpdates()
+	return m
+}
+
+// FetchUpdate gets the newest version of this app and returns where the file is.
+// It is signed by the project twice: in the list of the release, and as an app.
+func (m *Mesh) FetchUpdate() (string, error) {
+	return m.c.FetchUpdate(func(v string) string { return "sovmesh-" + v + "-android.apk" })
 }
 
 // Address is empty until the phone has joined a mesh.

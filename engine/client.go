@@ -159,3 +159,43 @@ func (c *Client) FilePath(id string) (string, error) {
 	defer f.Close()
 	return f.Name(), nil
 }
+
+// WatchUpdates looks for new versions while the app runs. It does not come back.
+func (c *Client) WatchUpdates() {
+	c.d.update.now = make(chan struct{}, 1)
+	c.d.updateLoop()
+}
+
+// FetchUpdate gets the file of the newest version for this app and checks it. The
+// installer of the system does the rest.
+func (c *Client) FetchUpdate(file func(version string) string) (path string, err error) {
+	d := c.d
+	tell := func(s UpdateState) { d.mu.Lock(); d.update.state = s; d.mu.Unlock() }
+	d.mu.Lock()
+	busy := d.update.state.Step != ""
+	if !busy {
+		d.update.state = UpdateState{Step: "downloading"}
+	}
+	d.mu.Unlock()
+	if busy {
+		return "", errors.New("an update is already running")
+	}
+	defer func() {
+		s := UpdateState{}
+		if err != nil {
+			s.Why = err.Error()
+		}
+		tell(s)
+	}()
+	r, err := fetchRelease(context.Background(), http.DefaultClient, "")
+	if err != nil {
+		return "", err
+	}
+	if !newer(r.Version, Version) {
+		return "", errors.New("this is already the newest version")
+	}
+	path = d.file("update.new")
+	return path, r.fetchFile(context.Background(), http.DefaultClient, file(r.Version), path, func(done, all int64) {
+		tell(UpdateState{Step: "downloading", Done: int(done * 100 / max(1, all))})
+	})
+}

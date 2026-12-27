@@ -153,3 +153,21 @@ func TestUpdateSettings(t *testing.T) {
 		t.Error("not kept", err)
 	}
 }
+
+func TestFetchUpdateInAnApp(t *testing.T) {
+	files := releases(t, "99.0.0")
+	c := NewClient(t.TempDir(), System{})
+	name := func(v string) string { return "f-" + v }
+	p, err := c.FetchUpdate(name)
+	if b, _ := os.ReadFile(p); err != nil || string(b) != "program 99.0.0" {
+		t.Fatal(p, err)
+	}
+	files["/download/v99.0.0/f-99.0.0"] = []byte("program 66.0.0")
+	p, err = c.FetchUpdate(name)
+	if _, e := os.Stat(p); err == nil || e == nil {
+		t.Error("a changed file was accepted")
+	}
+	if u := c.d.updates(); u.Step != "" {
+		t.Error("it still runs", u)
+	}
+}

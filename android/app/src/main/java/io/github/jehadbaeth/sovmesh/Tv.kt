@@ -83,7 +83,7 @@ private fun TvItem(click: () -> Unit, modifier: Modifier = Modifier, enabled: Bo
 }
 
 @Composable
-private fun TvButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, click: () -> Unit) =
+internal fun TvButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, click: () -> Unit) =
     TvItem(click, modifier, enabled) { Text(text, style = MaterialTheme.typography.titleMedium) }
 
 /** The arrows go to the next thing to choose. Where there is none, they scroll, so that all text can be read. */
@@ -199,7 +199,8 @@ private fun TvHome(s: Status, kept: Kept, problem: String?, turnOn: () -> Unit, 
             }
             Text(stringResource(text), style = small)
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (s.newer.isNotEmpty()) Text(stringResource(R.string.tv_newer, s.newer), style = small, color = MaterialTheme.colorScheme.primary)
+            TvUpdate(s.updates)
+            if (s.newer.isNotEmpty() && s.updates.version.isEmpty()) Text(stringResource(R.string.tv_newer, s.newer), style = small, color = MaterialTheme.colorScheme.primary)
             TvButton(stringResource(if (on) R.string.tv_turn_off else R.string.tv_turn_on), Modifier.focusRequester(rememberFirst())) { if (on) MeshService.stop(context) else turnOn() }
             if (s.running) for ((what, name, about) in listOf(
                 Triple("internet", R.string.tv_internet, R.string.tv_internet_text), Triple("home", R.string.tv_home, R.string.tv_home_text),
