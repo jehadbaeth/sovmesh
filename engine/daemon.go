@@ -696,6 +696,11 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 		c.Close()
 		return errors.New("the service is already running")
 	}
+	if tunName != "" && runtime.GOOS == "darwin" { // nothing closes it earlier there. Not above: it would change the block of a running service
+		if err := BlockEarly(dir); err != nil {
+			log.Print("closing the way past home: ", err)
+		}
+	}
 	_ = os.Remove(socket)
 	l, err := net.Listen("unix", socket)
 	if err != nil {

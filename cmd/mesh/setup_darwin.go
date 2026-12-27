@@ -41,10 +41,10 @@ func unit(names bool) string {
 func mayChangeSystem() bool { return os.Geteuid() == 0 }
 
 // service makes the folders, because /var/run is empty after each start of the
-// computer, and closes everything until the way home is there.
+// computer.
 func service(run func() error) error {
 	if os.Geteuid() == 0 {
-		if err := errors.Join(engine.OwnGroup(), engine.PreparePlace(), engine.BlockEarly(engine.DefaultDir())); err != nil {
+		if err := errors.Join(engine.OwnGroup(), engine.PreparePlace()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 	}

@@ -63,6 +63,7 @@ check "names work" 10 fresh example.com
 check "names of a program that insists on a server" 5 name @1.1.1.1
 check "our own server answers them all" 5 has '^10\.77\.0\.1$' dig +short +time=2 +tries=1 @1.1.1.1 hub.mesh A
 check "nothing leaves by the network card" 1 no way --interface "$card"
+ifconfig "$card" | grep inet6; curl -6 -v -o /dev/null -m 5 $site 2>&1 | grep -vE '^[{}]|TLS|^[*] +(sub|issu|start|exp|Cert)' | head -20
 check "nor over IPv6" 1 no curl -6 -s -o /dev/null -m 5 $site
 # What really leaves: only packets of our own program. The hub is on the same
 # computer, so its connections are known by their group, and the rules counted.
