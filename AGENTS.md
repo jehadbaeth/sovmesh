@@ -46,6 +46,7 @@ Decided:
 | `engine/check.go` | The network check in plain words, and the report |
 | `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
 | `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |
+| `engine/block_linux.go`, `names_local.go`, `early_linux.go` | Nothing may go past home while the internet goes through it, from before the network starts (`mesh-block.service`) |
 | `engine/client.go` | The engine inside an app. `Ask` takes the same commands as the socket |
 | `engine/about.go` | Names, systems, status and ping for every UI |
 | `ui/src` | What the Android and the desktop app share: `Api.kt` (all commands), models and most screens |
@@ -95,6 +96,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - With policy routing, let our own marked packets take the usual way with the first rule. "All others go into the mesh" as the only rule sent our own packets there too.
 - Of a connection of an ordinary program one end can have any port, also ours. Look at both ports before you take a packet (`ownTraffic`).
 - What the service leaves in the system after a stop must not get in the way of an older version. Rules that it does not know once cut it off. `ReleaseMesh` runs on SIGTERM.
+- A unit that has to run before the network must not get into a circle, or systemd leaves out some other unit, such as SSH. `DefaultDependencies=no`, and look for "ordering cycle" in the journal of several distributions.
 - When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
 - While a VPN carries all traffic, Android lets its apps receive only through it. The VPN app is an exception, but Android forgets that when the app is updated (`dumpsys connectivity trafficcontroller` shows `IIF_MATCH` for our number, and `/proc/net/udp` counts drops). So the app excludes itself with `addDisallowedApplication`.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.

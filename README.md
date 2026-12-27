@@ -126,7 +126,7 @@ sudo mesh share internet on      # devices may send all their internet traffic t
 sudo mesh share home on          # devices may reach the printer, the router and so on
 ```
 
-Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. On Windows only the home network works, see [Limits](#limits).
+Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. If a hotel wants you to log in on a page first, press “Pause” or run `mesh use internet pause`. On Windows only the home network works, see [Limits](#limits).
 
 ### Guests and limits
 

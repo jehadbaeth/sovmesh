@@ -38,7 +38,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Feature | State |
 |---|---|
 | Reach other things at home, such as a printer or a router, through one device | done, through the hub |
-| Send all internet traffic through home, for hotel Wi-Fi | done on Android and Linux, missing on Windows |
+| Send all internet traffic through home, for hotel Wi-Fi | done on Android and Linux, on Linux with a complete block of everything else. Missing on Windows |
 | Choose which Android apps use the mesh | planned |
 | A second hub that takes over | idea, large |
 

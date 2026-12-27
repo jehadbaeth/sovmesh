@@ -3,9 +3,11 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/jehadbaeth/sovmesh/engine"
 )
@@ -257,11 +259,21 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 	steps = append(steps, []string{"systemctl", "enable", "mesh.service"}, []string{"systemctl", "restart", "mesh.service"})
 	// The running service, if it knows this, keeps the block until the new one is
 	// there. Older ones simply end from it, and start again below.
-	_ = exec.Command("systemctl", "kill", "--kill-whom=main", "-s", "HUP", "mesh.service").Run()
+	if !show {
+		_ = exec.Command("systemctl", "kill", "--kill-whom=main", "-s", "HUP", "mesh.service").Run()
+	}
 	for _, a := range steps {
 		if err := run(a...); err != nil {
 			return err
 		}
+	}
+	// The next command is often "mesh join". The service needs a moment.
+	for i := 0; !show && i < 50; i++ {
+		if c, err := net.Dial("unix", engine.DefaultSocket()); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	if incoming != nil && firewall {
 		change := "--change-interface=mesh0"

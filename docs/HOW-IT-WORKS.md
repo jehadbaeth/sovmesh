@@ -148,7 +148,9 @@ The hub keeps the rules. The device that receives a packet enforces them, becaus
 
 Traffic for the outside goes to the hub inside the mesh. There a small network stack inside the service ends each connection and opens a new one, as a program on the hub would. So the hub needs no special rights, no forwarding in the system and no firewall rules. The hub refuses its own addresses and anything that is not meant to be reached.
 
-On Linux the device sets rules of its own next to the routing table. A normal stop removes them. After a crash they stay and keep traffic from going past home, until the service is back two seconds later. While the internet goes through home, IPv6 is answered with "no route", because it would go past home, and all questions for names go to the hub.
+On Linux the device does two things. Rules next to the routing table lead everything into the mesh. And a table of its own in nftables, `sovmesh`, refuses what would leave by any other way, except for the network around you. Questions for names are redirected to a small name server on the computer itself, which asks at home. So it does not matter which program asks, or whom.
+
+The table is the last thing to go and the first to come. A small service closes the door before the network comes up, a crash leaves it closed, and an update hands it over from the old version to the new one. Switching the internet through home off, a normal stop and uninstalling remove it. If another program removes it, it is there again within seconds.
 
 If you are at home, the device notices it and uses the network directly.
 
