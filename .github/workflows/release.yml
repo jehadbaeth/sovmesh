@@ -57,16 +57,18 @@ jobs:
         with: {name: android, path: dist/*, if-no-files-found: error}
   windows-setup:
     uses: ./.github/workflows/windows.yml
+  macos:
+    uses: ./.github/workflows/macos.yml
   draft:
     if: github.ref_type == 'tag'
-    needs: [test, linux, android, windows-setup]
+    needs: [test, linux, android, windows-setup, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {path: dist, merge-multiple: true}
-      - run: rm -f dist/screen.png
+      - run: rm -f dist/screen*.png
       - run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --generate-notes --title "sovmesh $GITHUB_REF_NAME"
         env:

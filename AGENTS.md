@@ -8,9 +8,9 @@ A mesh VPN between one person's devices that owes nothing to anybody but the int
 
 Decided:
 
-- Order of work: Linux, Android, Windows.
+- Order of work: Linux, Android, Windows, macOS.
 - The app creates its network interface itself. Nobody should need a script or a terminal for daily use.
-- Linux and Windows get a GUI that guides through setup and shows the status. The command line stays, with a flag for everything.
+- Linux, Windows and macOS get a GUI that guides through setup and shows the status. The command line stays, with a flag for everything.
 - MIT licence. **Never copy code from STUNMESH-go**, which is LGPL. The project began as an experiment on top of it, and `udp/` was written new to replace its last part.
 - Small commits. No mention of AI tools in commits or pull requests.
 - No private data in the repository: no real addresses, host names, keys or MAC addresses. Use 192.0.2.0/24, 198.51.100.0/24 and 2001:db8::/32 in examples.
@@ -47,10 +47,11 @@ Decided:
 | `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
 | `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |
 | `engine/block_linux.go`, `names_local.go`, `early_linux.go` | Nothing may go past home while the internet goes through it, from before the network starts (`mesh-block.service`) |
+| `engine/block_windows.go`, `outer_windows.go`, `routes_darwin.go` | The same on Windows (WFP) and macOS (pf). Our own sockets name the real network card there, because the default route leads into the mesh |
 | `engine/client.go` | The engine inside an app. `Ask` takes the same commands as the socket |
 | `engine/about.go` | Names, systems, status and ping for every UI |
 | `ui/src` | What the Android and the desktop app share: `Api.kt` (all commands), models and most screens |
-| `desktop/` | The app for Linux and Windows. `WindowsTray.kt` and the `WINDOWS` branches are what differs. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
+| `desktop/` | The app for Linux, Windows and macOS. `JavaTray.kt` and the `WINDOWS` and `MAC` branches are what differs. `build.sh`, `install.sh`, `test.sh`. It only talks to the service, `engine/settings.go` decides who may change things |
 | `packaging/` | Linux packages, licences, the Android signing key, the version check |
 | `docs/` | Design and security for readers. Keep them true when the code changes |
 | `ROADMAP.md` | Features, their state, and the plan for the desktop app |
@@ -145,6 +146,7 @@ The project was called homemesh before 0.6. That name stays in three places on p
 
 - Ports 28700 to 29699 of a mesh address: the service takes connections between 28700 and that range for itself.
 - A device that goes back to a version below 0.8 has to join again, because the hub expects its secret.
+- macOS: a socket that names its card finds no way once there are more exact routes elsewhere, so `outerCard` adds a default route of the card (RTF_IFSCOPE). Tests run only on GitHub: `packaging/test-macos.sh`.
 - Windows: the block does not look at packets of virtual machines and WSL 2, which are forwarded and not sent by a program.
 - Internet through home knows only IPv4.
 

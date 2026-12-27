@@ -27,6 +27,8 @@ if ls dist/*.dmg > /dev/null 2>&1; then # as a person would, from the disk image
   screencapture -x screen.png
   xattr -d com.apple.quarantine $H/mesh # a terminal would refuse it, the app does not start it by itself
 else CGO_ENABLED=0 go build -trimpath -o $H/mesh ./cmd/mesh; fi
+# The app asks for the password with this, and hands over the words like so. Root is not asked.
+check "a command with administrator rights" 5 has '^a b;c$' sudo osascript -e 'on run words' -e 'set c to ""' -e 'repeat with w in words' -e 'set c to c & quoted form of w & " "' -e 'end repeat' -e 'do shell script c with prompt "x" with administrator privileges' -e 'end run' /bin/echo 'a b;c'
 check "it installs" 1 sudo $H/mesh install -manager "$USER"
 check "it answers" 5 has "not in a mesh yet" $mesh status
 check "nobody else may replace the program" 1 [ "$(stat -L -f '%Su %Lp' $mesh)" = "root 755" ]
@@ -59,21 +61,20 @@ fresh() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; dscache
 # IPv6 the first one is the question who has that address.
 sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sleep 3
 seen() { # 4 or 6
-  sudo ndp -d 2001:db8::2 > /dev/null 2>&1
+  local to=2001:db8::$((RANDOM % 9000 + 1000)) # macOS remembers where nobody has answered
   sudo tcpdump -ni "$card" udp port 9999 or icmp6 > $H/seen 2> /dev/null & sleep 2
-  python3 - "$1" "$card" <<'P'
+  python3 - "$1" "$card" "$to" <<'P'
 import socket, sys
 six = sys.argv[1] == "6"
 s = socket.socket(socket.AF_INET6 if six else socket.AF_INET, socket.SOCK_DGRAM)
 if not six: s.setsockopt(socket.IPPROTO_IP, 25, socket.if_nametoindex(sys.argv[2])) # IP_BOUND_IF
 for _ in range(3):
-    try: s.sendto(b"x", ("2001:db8::2" if six else "203.0.113.9", 9999))
+    try: s.sendto(b"x", (sys.argv[3] if six else "203.0.113.9", 9999))
     except OSError as e: print(e, file=sys.stderr)
 P
-  sleep 1; sudo killall tcpdump; sleep 1; grep -cE "\.9999|has 2001:db8::2" $H/seen
+  sleep 1; sudo killall tcpdump; sleep 1; grep -cE "\.9999|has $to" $H/seen
 }
 check "without the block IPv6 leaves" 20 has '^[1-9]' seen 6
-seen 6; cat $H/seen; ndp -an | grep 2001; netstat -rn -f inet6 | grep -E '2001|default'; sysctl net.inet6.ip6.forwarding net.inet6.ip6.dad_count
 check "and IPv4 for a program that names the card" 20 has '^[1-9]' seen 4
 echo "before: $(way), our card is $card"
 check "past home first" 10 past

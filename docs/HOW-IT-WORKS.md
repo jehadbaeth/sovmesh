@@ -118,7 +118,7 @@ Whoever listens in between, or passes packets on, gains nothing from any of this
 The hub hands out the list of names.
 
 - **On Linux** a small helper writes them to `/etc/hosts`, in a part of its own. The service itself may not write there.
-- **On Windows** the service writes them to the hosts file in the same way.
+- **On Windows and macOS** the service writes them to the hosts file in the same way.
 - **On Android** the app answers questions for names that end in `.mesh` and passes all others on to the servers the phone uses anyway.
 
 ## Protection from quantum computers

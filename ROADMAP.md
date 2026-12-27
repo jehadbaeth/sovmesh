@@ -38,7 +38,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Feature | State |
 |---|---|
 | Reach other things at home, such as a printer or a router, through one device | done, through the hub |
-| Send all internet traffic through home, for hotel Wi-Fi | done on Android, Linux and Windows, on computers with a complete block of everything else |
+| Send all internet traffic through home, for hotel Wi-Fi | done on Android, Linux, Windows and macOS, on computers with a complete block of everything else |
 | Choose which Android apps use the mesh | planned |
 | A second hub that takes over | idea, large |
 
@@ -59,11 +59,13 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Notice about a new version inside the app | done, once another device of yours has it |
 | Independent security review | needed before recommending it to others |
 
-## Desktop app for Linux and Windows
+## Desktop app for Linux, Windows and macOS
 
 Windows: setup program, service, names, tray icon and permission window are done. It is not signed yet, and choosing between several network cards works only on Linux.
 
-One app for both systems. It only talks to the service over its local socket, so the connection does not depend on the window.
+macOS: disk image, service, names, menu bar icon and password window are done. It is not signed by a publisher that Apple knows, and has not been tried on a real Mac of a person yet.
+
+One app for all of them. It only talks to the service over its local socket, so the connection does not depend on the window.
 
 1. **First start.** Two large choices: "This computer is always on, make it the meeting point" and "Join with a code". Each checks what it needs and says in plain words what is missing, such as a rule in the router.
 2. **Main window.** The same list and device page as on the phone.

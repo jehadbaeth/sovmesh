@@ -13,7 +13,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 - **Ready for later.** WireGuard encrypts everything, and a second key exchange (ML-KEM-768) protects what is recorded today from the quantum computers of tomorrow.
 - **Honest.** The code is open under the MIT licence, and [the documents](docs/SECURITY.md) also say what is not protected.
 
-> **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
+> **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far, and on macOS only by automatic tests. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
 <p><img src="docs/images/tv.png" height="270" alt="The app on a television"></p>
@@ -42,10 +42,10 @@ These are good projects, and for many people one of them is the better choice. T
 | What you have to run | one computer at home | nothing | [a server with a public address and HTTPS](https://github.com/juanfont/headscale/blob/main/docs/setup/requirements.md) | [a public server and a domain](https://github.com/netbirdio/netbird#quickstart-with-self-hosted-netbird) | nothing |
 | When there is no direct way | through your home | through the company's relays or your own | through Tailscale's relays or your own | through your server | through the company's servers |
 | Protection from quantum computers | yes | [yes, since 1.106](https://tailscale.com/docs/concepts/post-quantum-cryptography) | depends on the apps of Tailscale | [yes, to be switched on](https://netbird.io/knowledge-hub/the-first-quantum-resistant-mesh-vpn) | [in a plan of its own](https://www.zerotier.com/pricing) |
-| macOS and iPhone | not yet | yes | yes | yes | yes |
+| iPhone | not yet | yes | yes | yes | yes |
 | Experience | **new, one author, no independent review** | years, very many users | years | years | years |
 
-**Take another one** if you have no computer that is always on, if you need macOS or iPhone today, if you manage a company, or if a fault would be dangerous. As of December 2026. If something is wrong here, please [tell us](https://github.com/jehadbaeth/sovmesh/issues).
+**Take another one** if you have no computer that is always on, if you need an iPhone app today, if you manage a company, or if a fault would be dangerous. As of December 2026. If something is wrong here, please [tell us](https://github.com/jehadbaeth/sovmesh/issues).
 
 ## How it works
 
@@ -78,6 +78,8 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 | Arch, EndeavourOS, Manjaro | `.pkg.tar.zst`, with `sudo pacman -U FILE` |
 | A server without a screen, also ARM | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` |
 | Windows 10 (1809) or newer, 64 bit | `windows-setup.exe` |
+| macOS, a Mac with Apple silicon (M1 or newer) | `macos-apple-silicon.dmg` |
+| macOS, an older Mac with Intel | `macos-intel.dmg` |
 | Android 8 or newer, phones and televisions | `.apk` |
 
 1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
@@ -89,6 +91,8 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 `SHA256SUMS` lists the checksums of all files.
 
 **Windows shows a blue warning** that it does not know the publisher, because the setup program is not signed. Compare the checksum, for example with `certutil -hashfile FILE SHA256`, then choose “More info” and “Run anyway”.
+
+**macOS refuses to open the app at first**, because Apple does not know the publisher. Compare the checksum with `shasum -a 256 FILE`, drag sovmesh into the folder Applications and try to open it once. Then allow it in System Settings, “Privacy & Security”, with “Open Anyway”. The service it sets up starts with the computer. To remove it, run `sudo mesh uninstall` in a terminal before you delete the app. The version for macOS is new and has only been tested on GitHub's machines (macOS 15 and 26), please [tell us](https://github.com/jehadbaeth/sovmesh/issues) how it goes.
 
 **A television** has no simple way to open a file from the web. Allow “unknown apps” in its settings, and bring the `.apk` there with a file app and a USB stick, a download app, or `adb install FILE` from a computer. The app is new there and has been tested on an emulator of Android TV 16 only. Please [tell us](https://github.com/jehadbaeth/sovmesh/issues) how it goes on yours.
 
@@ -158,10 +162,11 @@ Your internet provider, yes. Apart from that there is one exception, and you can
 ## Limits
 
 - The hub has to be on. While it is off, devices cannot find each other.
+- On macOS the hub cannot be asked to wake other computers.
 - Waking a computer works only over a cable, and only if its BIOS and system are set up for it.
 - After an update to 0.8 a device cannot go back to an older version without joining again, because of the additional keys.
 - Up to 253 devices, one hub.
-- macOS and iPhone are missing.
+- The app for iPhone is missing.
 
 The [roadmap](ROADMAP.md) has the rest.
 

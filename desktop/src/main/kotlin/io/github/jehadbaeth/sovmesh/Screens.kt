@@ -68,7 +68,8 @@ private fun Install(app: AppState) = Page {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (Service.installed) "The background service is not running" else "First, a small background service", style = MaterialTheme.typography.titleMedium)
             Text("It keeps the connection up, also while this window is closed. " + (if (WINDOWS) "Windows asks for your permission once." else "Your system asks for your password once. This app never sees it."))
-            Tick(incoming, "My other devices may use services on this computer, such as shared folders") { incoming = it }
+            // The firewall of macOS decides for each program and not for each network.
+            if (!MAC) Tick(incoming, "My other devices may use services on this computer, such as shared folders") { incoming = it }
             Button({ app.run("Setting up…") { Service.install(incoming) } }, enabled = app.busy == null) { Text("Set up") }
         }
     }
