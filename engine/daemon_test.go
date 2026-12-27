@@ -42,8 +42,9 @@ func TestPairing(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(hd.hub.st.stop)
+	port := uint16(hd.conf.Port)
 	hd.hub.mu.Lock()
-	hd.hub.addrs = func() []netip.AddrPort { return loopback(uint16(hd.conf.Port)) }
+	hd.hub.addrs = func() []netip.AddrPort { return loopback(port) }
 	hd.hub.mu.Unlock()
 	if err := hd.becomeHub(InitRequest{Port: freePort()}); err == nil {
 		t.Fatal("two roles")

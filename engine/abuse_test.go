@@ -211,8 +211,9 @@ func TestForeignKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.hub.st.stop()
+	port := uint16(d.conf.Port)
 	d.hub.mu.Lock()
-	d.hub.addrs = func() []netip.AddrPort { return loopback(uint16(d.conf.Port)) }
+	d.hub.addrs = func() []netip.AddrPort { return loopback(port) }
 	d.hub.mu.Unlock()
 	c, err := d.add("laptop")
 	if err != nil {
