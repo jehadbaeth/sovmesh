@@ -126,7 +126,7 @@ sudo mesh share internet on      # devices may send all their internet traffic t
 sudo mesh share home on          # devices may reach the printer, the router and so on
 ```
 
-Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. If a hotel wants you to log in on a page first, press “Pause” or run `mesh use internet pause`. On Windows only the home network works, see [Limits](#limits).
+Then each device decides for itself, with a switch in the app or `mesh use internet on` and `mesh use home on`. If a hotel wants you to log in on a page first, press “Pause” or run `mesh use internet pause`.
 
 ### Guests and limits
 
@@ -158,7 +158,6 @@ Your internet provider, yes. Apart from that there is one exception, and you can
 ## Limits
 
 - The hub has to be on. While it is off, devices cannot find each other.
-- Internet through home does not work on Windows yet. We could not make sure that nothing goes past home there, so the app refuses it.
 - Waking a computer works only over a cable, and only if its BIOS and system are set up for it.
 - After an update to 0.8 a device cannot go back to an older version without joining again, because of the additional keys.
 - Up to 253 devices, one hub.
