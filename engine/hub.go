@@ -136,7 +136,8 @@ type hub struct {
 	share       Share
 	reshare     chan struct{} // something about it has changed
 	services    []Service
-	look        chan struct{} // for services now
+	icons       map[uint16]icon // never changed, only replaced
+	look        chan struct{}   // for services now
 	keepCards   func(id byte, cards []string)
 	rules       atomic.Pointer[ruleTable]             // nil: no device is limited
 	told        [256]atomic.Bool                      // who has the present rules
@@ -352,6 +353,7 @@ func (h *hub) handler() http.Handler {
 	mux.HandleFunc("POST /join", h.serveJoin)
 	mux.HandleFunc("POST /manage/{op}", h.serveManage)
 	mux.HandleFunc("POST /wake", h.serveWake)
+	mux.HandleFunc("POST /icon", h.serveIcon)
 	mux.HandleFunc("POST /quantum/offer", h.serveOffer)
 	mux.HandleFunc("POST /quantum/commit", h.serveCommit)
 	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {

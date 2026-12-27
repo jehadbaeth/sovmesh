@@ -638,6 +638,14 @@ func (d *daemon) commands() *http.ServeMux {
 		}
 		fmt.Fprint(w, d.report())
 	})
+	mux.HandleFunc("GET /icon", func(w http.ResponseWriter, r *http.Request) {
+		s, err := d.icon(r.URL.Query().Get("port"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		fmt.Fprint(w, s)
+	})
 	change("/wake", func(r *http.Request) (string, error) { return "", d.wake(text(r)) })
 	change("/use", func(r *http.Request) (string, error) { return "", d.setUse(text(r)) })
 	change("/services", func(r *http.Request) (string, error) { return "", d.setServices(text(r)) })

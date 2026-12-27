@@ -86,10 +86,12 @@ mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin" && grep -q 'going on
 in_ a tc qdisc del dev eth0 root
 mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done; sleep 1; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
-mkdir page; echo '<html><title>My &amp; Page</title>' > page/index.html; in_ hub python3 -m http.server 3010 -d page >/dev/null 2>&1 & sleep 0.5
+mkdir page; echo '<html><title>My &amp; Page</title>' > page/index.html; python3 -c 'import struct,zlib; c=lambda t,d: struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)); open("page/favicon.ico","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">2I5B",16,16,8,2,0,0,0))+c(b"IDAT",zlib.compress((b"\0"+b"\xff\0\0"*16)*16))+c(b"IEND",b""))'; in_ hub python3 -m http.server 3010 -d page >/dev/null 2>&1 & sleep 0.5
 mesh hub services off; mesh hub services on; for _ in {1..80}; do mesh a status | grep -q 'My & Page' && break; sleep 0.1; done
 mesh a status | grep -q 'My & Page *http://10.77.0.1:3010'; ok $? "the hub finds its web page"
-mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status | grep -q 'My & Page' || break; sleep 0.1; done; ! mesh b status | grep -q 'My & Page'; ok $? "and shows it only to those who may open it"
+icon() { in_ $1 curl -s --unix-socket $1.sock http://mesh/icon?port=$2 | base64 -d 2>/dev/null | file - | grep -q "PNG image data, 16 x 16"; }
+icon a 3010 && icon hub 3010 && ! icon a 7; ok $? "and its picture"
+mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status | grep -q 'My & Page' || break; sleep 0.1; done; ! mesh b status | grep -q 'My & Page'; ! icon b 3010; ok $? "and shows it only to those who may open it"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
 mesh a check > check.out; grep -q '^+ Connected to homelab' check.out && grep -q '^+ phone is connected directly' check.out; ok $? "mesh check on a device"
 mesh hub check | grep -q 'devices are here'; ok $? "mesh check on the hub"

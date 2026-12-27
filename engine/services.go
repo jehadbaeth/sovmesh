@@ -29,11 +29,23 @@ type Service struct {
 	Port uint16 `json:"port"`
 	Name string `json:"name"`
 	TLS  bool   `json:"tls,omitempty"`
+	Icon string `json:"icon,omitempty"` // changes with the picture, see icon.go
 }
 
 const servicesEvery = time.Minute
 
 var title = regexp.MustCompile(`(?is)<title[^>]*>(.{1,300}?)</title>`)
+
+// What a page says about its first screen is not its name.
+var signIn = regexp.MustCompile(`(?i)^(?:log ?in|sign ?in)\s*[-|:·–—]\s*|\s*[-|:·–—]?\s+(?:log ?in|sign ?in)$`)
+
+func tidyTitle(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if t := signIn.ReplaceAllString(s, ""); t != "" {
+		return t
+	}
+	return s
+}
 
 // Ports that are never web pages for people. Knocking there only fills logs.
 var notWeb = []uint16{21, 22, 25, 53, 110, 111, 139, 143, 445, 465, 587, 631, 873, 993, 995, 2049, 3306, 5355, 5432, 6379, 11211, 27017, ownPort}
@@ -72,11 +84,12 @@ func parseListening(s string, me netip.Addr) (out []uint16) {
 	return
 }
 
-// findServices asks every open port for a page.
-func findServices(ctx context.Context, me netip.Addr) []Service {
+// findServices asks every open port for a page. The pictures known from last
+// time are not fetched again each minute.
+func findServices(ctx context.Context, me netip.Addr, known map[uint16]icon) ([]Service, map[uint16]icon) {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	out := []Service{}
+	out, icons := []Service{}, map[uint16]icon{}
 	slots := make(chan struct{}, 8)
 	ports := slices.DeleteFunc(listening(me), func(p uint16) bool { return slices.Contains(notWeb, p) })
 	for _, p := range ports[:min(len(ports), 100)] {
@@ -84,9 +97,14 @@ func findServices(ctx context.Context, me netip.Addr) []Service {
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			for _, tls := range []bool{false, true} {
-				if name, ok := pageTitle(ctx, me, p, tls); ok {
+				if name, picture, ok := look(ctx, me, p, tls); ok {
+					i := known[p]
+					if i.name != name || time.Now().After(i.next) {
+						i = newIcon(name, picture())
+					}
 					mu.Lock()
-					out = append(out, Service{p, name, tls})
+					out = append(out, Service{p, name, tls, i.hash})
+					icons[p] = i
 					mu.Unlock()
 					return
 				}
@@ -95,10 +113,11 @@ func findServices(ctx context.Context, me netip.Addr) []Service {
 	}
 	wg.Wait()
 	slices.SortFunc(out, func(a, b Service) int { return int(a.Port) - int(b.Port) })
-	return out[:min(len(out), 40)]
+	return out[:min(len(out), 40)], icons
 }
 
-func pageTitle(ctx context.Context, me netip.Addr, port uint16, secure bool) (string, bool) {
+// look returns the title of a page, and a way to get its picture.
+func look(ctx context.Context, me netip.Addr, port uint16, secure bool) (string, func() []byte, bool) {
 	at := netip.AddrPortFrom(me, port).String()
 	c := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{
 		DisableKeepAlives: true,
@@ -118,47 +137,51 @@ func pageTitle(ctx context.Context, me netip.Addr, port uint16, secure bool) (st
 	}
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, scheme+"://"+at+"/", nil)
 	if err != nil {
-		return "", false
+		return "", nil, false
 	}
 	r.Header.Set("User-Agent", "sovmesh")
 	res, err := c.Do(r)
 	if err != nil {
-		return "", false
+		return "", nil, false
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 256<<10))
 	page := strings.Contains(res.Header.Get("Content-Type"), "text/html")
 	if res.StatusCode == http.StatusBadRequest && !secure && strings.Contains(strings.ToLower(string(b)), "https") {
-		return "", false // it wants TLS
+		return "", nil, false // it wants TLS
 	}
 	moved := res.StatusCode >= 300 && res.StatusCode < 400
 	if !page && !moved || res.StatusCode == http.StatusNotFound || res.StatusCode >= 500 {
-		return "", false
+		return "", nil, false
 	}
 	name := ""
 	if m := title.FindSubmatch(b); m != nil {
 		name = html.UnescapeString(string(m[1]))
 	}
-	name = About{Host: strings.Join(strings.Fields(name), " ")}.clean().Host
+	name = About{Host: tidyTitle(name)}.clean().Host
 	if name == "" {
 		name = fmt.Sprintf("Page on port %d", port)
 	}
-	return name, true
+	picture := func() []byte { return fetchIcon(ctx, &c, res.Request.URL, iconLinks(b)) }
+	return name, picture, true
 }
 
 func (h *hub) servicesLoop(wanted func() bool) {
 	for {
-		found := []Service{}
+		found, icons := []Service{}, map[uint16]icon{}
 		if wanted() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			found = findServices(ctx, MeshIP(HubID))
+			h.mu.Lock()
+			known := h.icons
+			h.mu.Unlock()
+			found, icons = findServices(ctx, MeshIP(HubID), known)
 			cancel()
 		}
 		h.mu.Lock()
 		if !slices.Equal(found, h.services) {
 			detail("services", "pages on this computer: %v", found)
 		}
-		h.services = found
+		h.services, h.icons = found, icons
 		h.mu.Unlock()
 		select {
 		case <-h.st.done:
