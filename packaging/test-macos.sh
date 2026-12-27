@@ -73,6 +73,7 @@ P
   sleep 1; sudo killall tcpdump; sleep 1; grep -cE "\.9999|has 2001:db8::2" $H/seen
 }
 check "without the block IPv6 leaves" 20 has '^[1-9]' seen 6
+seen 6; cat $H/seen; ndp -an | grep 2001; netstat -rn -f inet6 | grep -E '2001|default'; sysctl net.inet6.ip6.forwarding net.inet6.ip6.dad_count
 check "and IPv4 for a program that names the card" 20 has '^[1-9]' seen 4
 echo "before: $(way), our card is $card"
 check "past home first" 10 past
