@@ -127,7 +127,7 @@ private fun App(tv: Boolean) {
 
     val s = status ?: return
     val problem = message ?: Engine.lastError?.let { stringResource(R.string.failed, it) } ?: Files.problem
-    if (tv) TvApp(s, joining, joinError, problem, join, { joinError = null }, turnOn)
+    if (tv) TvApp(s, kept, joining, joinError, problem, join, { joinError = null }, turnOn)
     else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {

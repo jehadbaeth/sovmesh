@@ -14,6 +14,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,27 +54,27 @@ internal fun isTv(c: Context) =
     c.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
         c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
-/** Always dark, as everything on a television, and with colours that differ clearly. */
+/** Always dark, as everything on a television. */
 @Composable
-internal fun TvTheme(content: @Composable () -> Unit) = MaterialTheme(
-    darkColorScheme(
-        primary = Color(0xFF7FD1B9), onPrimary = Color(0xFF00382C), background = Color(0xFF0E1513), surface = Color(0xFF0E1513),
-        surfaceContainerHighest = Color(0xFF1D2724), surfaceVariant = Color(0xFF1D2724), onSurfaceVariant = Color(0xFFB8C9C2),
-    ),
-    content = content,
-)
+internal fun TvTheme(content: @Composable () -> Unit) = Look(dark = true, content = content)
 
 /** Televisions cut off the edges. */
 private val EDGE = PaddingValues(horizontal = 48.dp, vertical = 28.dp)
 
 /** Something to choose. What the remote control points at is bright and a little bigger. */
 @Composable
-private fun TvItem(click: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+private fun TvItem(click: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
     var on by remember { mutableStateOf(false) }
     val size by animateFloatAsState(if (on) 1.02f else 1f)
     val c = MaterialTheme.colorScheme
+    var held by remember { mutableStateOf(false) }
+    val holding = if (hold == null) Modifier else Modifier.onPreviewKeyEvent { e ->
+        if (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0) { if (!held) { held = true; hold() }; true }
+        else held.also { if (e.type == KeyEventType.KeyUp) held = false } // its end is no click
+    }
     Surface(
-        click, modifier.onFocusChanged { on = it.isFocused }.fillMaxWidth().scale(size), enabled, RoundedCornerShape(12.dp),
+        click, modifier.then(holding).onFocusChanged { on = it.isFocused }.fillMaxWidth().scale(size), enabled, RoundedCornerShape(12.dp),
         color = if (on) c.primary else c.surfaceVariant, contentColor = if (on) c.onPrimary else c.onSurface,
         border = if (on) BorderStroke(2.dp, Color.White) else null,
     ) {
@@ -106,7 +108,7 @@ private fun rememberFirst(): FocusRequester {
 }
 
 @Composable
-internal fun TvApp(s: Status, joining: Boolean, joinError: String?, problem: String?, join: (String) -> Unit, clearError: () -> Unit, turnOn: () -> Unit) {
+internal fun TvApp(s: Status, kept: Kept, joining: Boolean, joinError: String?, problem: String?, join: (String) -> Unit, clearError: () -> Unit, turnOn: () -> Unit) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var checking by rememberSaveable { mutableStateOf(false) }
     var picture by rememberSaveable { mutableStateOf<String?>(null) }
@@ -115,8 +117,8 @@ internal fun TvApp(s: Status, joining: Boolean, joinError: String?, problem: Str
         s.address.isEmpty() || joining -> TvWelcome(joining, joinError, join, clearError)
         picture != null -> TvPicture(picture!!) { picture = null }
         checking -> TvCheck { checking = false }
-        d != null -> TvDevice(d, s) { opened = null }
-        else -> TvHome(s, problem, turnOn, { checking = true }, { picture = it }) { opened = it }
+        d != null -> TvDevice(d, s, kept) { opened = null }
+        else -> TvHome(s, kept, problem, turnOn, { checking = true }, { picture = it }) { opened = it }
     }
 }
 
@@ -181,7 +183,7 @@ private fun TvWelcome(busy: Boolean, error: String?, join: (String) -> Unit, cle
 }
 
 @Composable
-private fun TvHome(s: Status, problem: String?, turnOn: () -> Unit, check: () -> Unit, look: (String) -> Unit, open: (String) -> Unit) {
+private fun TvHome(s: Status, kept: Kept, problem: String?, turnOn: () -> Unit, check: () -> Unit, look: (String) -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var leaving by remember { mutableStateOf(false) }
@@ -213,6 +215,7 @@ private fun TvHome(s: Status, problem: String?, turnOn: () -> Unit, check: () ->
                     Column { Text(f.name, style = MaterialTheme.typography.titleMedium); Text("From ${f.peer}, ${size(f.size)}", style = small) }
                 }
             }
+            TvPages(kept.shelf.items(s), kept)
             Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleMedium)
             for (d in s.devices) TvItem({ open(d.address) }) {
                 Dot(if (s.running && d.reachable) Green else MaterialTheme.colorScheme.outline)
@@ -230,6 +233,33 @@ private fun TvHome(s: Status, problem: String?, turnOn: () -> Unit, check: () ->
         MeshService.stop(context)
         scope.launch(Dispatchers.IO) { runCatching { Engine.get(context).leave() } }
     }
+}
+
+/** Web pages, the favourites first. Holding OK is the star of the other apps. */
+@Composable
+private fun TvPages(all: List<Item>, kept: Kept) {
+    val context = LocalContext.current
+    var says by remember { mutableStateOf("") }
+    val shown = all.filter { !it.hidden }
+    if (shown.isEmpty()) return
+    Text(stringResource(R.string.tv_pages), style = MaterialTheme.typography.titleMedium)
+    for (i in shown) key(i.key) {
+        // The list follows a page that has just moved to the top, or away from it.
+        val view = remember { BringIntoViewRequester() }
+        var was by remember { mutableStateOf(i.favourite) }
+        LaunchedEffect(i.favourite) { if (was != i.favourite) { was = i.favourite; delay(50); view.bringIntoView() } }
+        TvItem({
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(i.url))) }.onFailure { says = context.getString(R.string.tv_no_browser, i.url) }
+        }, Modifier.bringIntoViewRequester(view), hold = { kept.arrange(kept.shelf.star(i, !i.favourite)) }) {
+            Picture(i, kept.pictures, 36.dp)
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(i.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                if (i.up == false) Text("Does not answer", style = MaterialTheme.typography.bodySmall)
+            }
+            if (i.favourite) Icon(Signs.starred, null, Modifier.size(20.dp))
+        }
+    }
+    Text(says.ifEmpty { stringResource(R.string.tv_hold) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A question. The usual answer comes first, or Cancel if it cannot be undone. */
@@ -274,7 +304,7 @@ private fun TvSwitch(title: String, text: String, on: Boolean, change: (Boolean)
 }
 
 @Composable
-private fun TvDevice(d: Device, s: Status, back: () -> Unit) {
+private fun TvDevice(d: Device, s: Status, kept: Kept, back: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val api = remember { Engine.api(context) }
@@ -302,13 +332,7 @@ private fun TvDevice(d: Device, s: Status, back: () -> Unit) {
             Text(if (s.running) stateText(d) else stringResource(R.string.off))
             if (d.wakes) TvButton("Wake it up") { says = "One moment…"; scope.launch { says = attempt { api.wake(d.name) } ?: "The signal was sent." } }
             if (says.isNotEmpty()) Text(says)
-            if (d.hub && s.services.isNotEmpty()) {
-                Text(stringResource(R.string.tv_pages), style = MaterialTheme.typography.titleMedium)
-                for (x in s.services) TvButton(x.name) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(x.url(d.address)))) }
-                        .onFailure { says = context.getString(R.string.tv_no_browser, x.url(d.address)) }
-                }
-            }
+            TvPages(kept.shelf.items(s).filter { it.address == d.address }, kept)
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val ms = results.lastOrNull()

@@ -94,7 +94,8 @@
     <string name="tv_no">Off</string>
     <string name="tv_leave_text">This television loses access to your devices. To come back, it needs a new code.</string>
     <string name="tv_newer">Version %s is there. Install it in the same way as this one.</string>
-    <string name="tv_pages">Web pages on it</string>
+    <string name="tv_pages">Services</string>
+    <string name="tv_hold">Hold OK to keep a page at the top, or to let it go.</string>
     <string name="tv_no_browser">This television has no browser. The address is %s</string>
     <string name="tv_files">Received files</string>
     <string name="outside">Apps that stay outside</string>
