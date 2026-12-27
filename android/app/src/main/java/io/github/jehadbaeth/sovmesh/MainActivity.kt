@@ -321,7 +321,7 @@ private fun CheckScreen(back: () -> Unit) {
     val api = remember { Engine.api(context) }
     androidx.activity.compose.BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(back) { Text("‹  " + stringResource(R.string.devices)) }
+        TextButton(back) { Text("‹  " + Place.SETTINGS.title) }
         CheckCard(api::check, api::report, { text ->
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.takeLast(200_000))
             context.startActivity(Intent.createChooser(send, null))

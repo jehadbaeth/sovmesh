@@ -22,11 +22,13 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 
 | Feature | State |
 |---|---|
-| Shortcuts to web pages on a device | done on Android and Linux |
+| A page for services: favourites with their pictures, own order and names, search | done, separate on each device |
+| The same favourites on all devices | idea |
+| A picture of the mesh that moves, and a new look | next, for 0.13 |
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
-| Shortcuts found automatically: the hub looks for web pages on itself | done |
+| Services found automatically: the hub looks for web pages on itself | done |
 | Sending files between devices, also from the share menu | done |
 | App for televisions (Android TV, Google TV), joined by scanning its code with the phone | done, tested on an emulator only |
 | Rename a device or the hub | done |
@@ -71,15 +73,15 @@ One app for all of them. It only talks to the service over its local socket, so 
 1. **First start.** Two large choices: "This computer is always on, make it the meeting point" and "Join with a code". Each checks what it needs and says in plain words what is missing, such as a rule in the router.
 2. **Main window.** The same list and device page as on the phone.
 3. **Add a device.** Shows the QR code and the time it has left, and says when the device has joined.
-4. **Tray icon.** State, on and off, copy an address, open a shortcut.
+4. **Tray icon.** State, on and off, copy an address, open the window.
 5. **Settings.** Start with the computer, incoming connections, port, provider's port range. An "Advanced" page has everything the command line has.
 
 The service lets everybody read the status but only root change things. An app without a terminal needs a password window (polkit on Linux, a service right on Windows), or the installer names one user who may manage it.
 
 ### Toolkit
 
-Compose Multiplatform. `ui/src` holds what both apps show: models, device list, latency graph, shortcuts. Its price is size: about 145 MB installed.
+Compose Multiplatform. `ui/src` holds what both apps show: models, device list, latency graph, services. Its price is size: about 145 MB installed.
 
 ### State on Linux
 
-Done: guided setup, joining, meeting point, list and device page, latency, shortcuts, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings.
+Done: guided setup, joining, meeting point, list and device page, latency, services, adding with QR code, removing, on and off, tray icon, leaving. Missing: advanced settings.

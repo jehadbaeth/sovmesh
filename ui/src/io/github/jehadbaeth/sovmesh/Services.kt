@@ -79,7 +79,7 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
         if (all.isNotEmpty()) item("search", wide) {
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth().focusRequester(field), singleLine = true, shape = RoundedCornerShape(14.dp),
-                placeholder = { Text("Search ${all.count { !it.hidden }} services") }, leadingIcon = { Icon(Signs.search, null) },
+                placeholder = { Text(all.count { !it.hidden }.let { if (it == 1) "Search" else "Search $it services" }) }, leadingIcon = { Icon(Signs.search, null) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions { if (text.isNotBlank()) shown.firstOrNull()?.let(open) },
             )

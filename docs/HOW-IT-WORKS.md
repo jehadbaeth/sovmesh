@@ -158,6 +158,12 @@ If you are at home, the device notices it and uses the network directly. The add
 
 Files use one port of the mesh address in a small network stack inside the service. So they need no firewall rule. The receiver keeps them until the app or `mesh get` takes them, because the service may not write into your folders. The sender first asks how much is there already, and goes on from that point.
 
+## Services
+
+Once a minute the hub knocks on its own open ports and notes which of them answer with a web page. It takes the title of each page as its name, and its picture. The hub alone opens that picture, up to a size limit, and draws it anew as a small PNG. So the apps never open a file that some program on the hub has made. Pictures in the SVG format are left out, such a page gets a coloured letter. A limited device hears only of the pages that it may open.
+
+Favourites, other names and their order stay on each device.
+
 ## Battery
 
 A phone that is not being used asks the hub one question, and the hub keeps it open until there is news. After two minutes without traffic, direct connections go to sleep. The first packet wakes them.

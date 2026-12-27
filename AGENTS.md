@@ -42,7 +42,8 @@ Decided:
 | `engine/quantum.go` | Secrets from ML-KEM-768 for the handshakes |
 | `engine/rules.go` | What a limited device may reach, enforced by the receiver |
 | `engine/files.go`, `space_*.go` | Files between devices, on port 28700 of a built-in stack |
-| `engine/services.go`, `engine/wake.go` | Web pages on the hub, Wake on LAN |
+| `engine/services.go`, `engine/icon.go`, `engine/wake.go` | Web pages on the hub and their pictures, Wake on LAN |
+| `ui/src/.../Shelf.kt`, `Services.kt`, `Frame.kt` | Favourites and names of the services, their page, and the three places of the apps |
 | `engine/check.go` | The network check in plain words, and the report |
 | `engine/gateway.go` | On the hub: the way to the internet and the home network, without rights of the system |
 | `engine/use.go`, `engine/routes_*.go`, `engine/reject.go` | On a device: whether it uses that way, and the routes for it |

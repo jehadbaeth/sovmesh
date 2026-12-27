@@ -56,7 +56,7 @@ internal fun OutsideScreen(back: () -> Unit) {
     }
     BackHandler(onBack = done)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        TextButton(done, Modifier.padding(top = 20.dp)) { Text("‹  " + stringResource(R.string.devices)) }
+        TextButton(done, Modifier.padding(top = 20.dp)) { Text("‹  " + Place.SETTINGS.title) }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -56,8 +56,8 @@ data class Shelf(
             val d = s.devices.firstOrNull { it.address == address } ?: if (address == s.address) s.me else null
             val up = when {
                 !s.running || s.starting -> null
-                k in found -> true
                 d == null || address != s.address && !d.reachable -> false
+                k in found -> true
                 // The hub looks at itself only. One added by hand may be no page that it can see.
                 k !in own && address == hub && found.isNotEmpty() -> false
                 else -> null

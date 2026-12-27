@@ -37,6 +37,8 @@ class ServicesTest {
         val fewer = status(1)
         assertEquals(listOf(false, false, true), s.items(fewer).map { it.up })
         assertEquals("Photos", s.items(fewer)[0].name)
+        // The device remembers the list while its home is away.
+        assertTrue(s.items(status().copy(devices = listOf(home.copy(state = "offline")))).all { it.up == false })
         // With no page at all nobody knows whether the hub looks for them.
         assertNull(s.items(status(0))[0].up)
         s = s.star(item(s, 4), false)

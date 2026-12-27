@@ -17,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.11.2"
+const Version = "0.12.0"
 
 // About is what a device tells the others about itself.
 type About struct {

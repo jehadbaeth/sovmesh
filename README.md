@@ -15,6 +15,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 
 > **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far, and on macOS only by automatic tests. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
+<p><img src="docs/images/services.png" height="360" alt="Web pages of the home server, the favourites as tiles on top"></p>
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
 <p><img src="docs/images/tv.png" height="270" alt="The app on a television"></p>
 
@@ -23,6 +24,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 - Your phone reaches your home server, your laptop reaches your desktop, from any network.
 - Every device has a name: `http://laptop.mesh`.
 - Devices talk directly to each other whenever the networks between them allow it. The app shows whether they do, and how fast it is.
+- The web pages on your home server appear by themselves, with their pictures. Your favourites are on top, one tap or one key away.
 - A new device joins with a QR code that works once.
 - Send files of any size straight to another device, on Android from the share menu. They go on where they stopped.
 - In a hotel or café, send all your internet traffic through home, or reach the printer and the router there.
