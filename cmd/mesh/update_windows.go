@@ -14,6 +14,7 @@ import (
 
 	"github.com/jehadbaeth/sovmesh/engine"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc/mgr"
 )
 
 // applyUpdate is a copy of the service that the service has started, with another
@@ -44,11 +45,26 @@ func applyUpdate(socket string, show bool) error {
 
 // installUpdate leaves the choices of the first installation as they were.
 func installUpdate(file string) error {
-	c := exec.Command(file, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG="+filepath.Join(engine.UpdateDir, "setup.log"))
+	c := exec.Command(file, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", "/LOG="+filepath.Join(engine.UpdateDir, "setup.log"))
 	if err := c.Run(); err != nil {
+		startService() // it may have given up after it had stopped the service
 		return fmt.Errorf("the setup program: %w", err)
 	}
 	return nil
+}
+
+func startService() {
+	m, err := mgr.Connect()
+	if err != nil {
+		return
+	}
+	defer m.Disconnect()
+	if s, err := m.OpenService(serviceName); err == nil {
+		defer s.Close()
+		if err := s.Start(); err != nil {
+			log.Print("starting the service: ", err)
+		}
+	}
 }
 
 func appFile() (string, error) {

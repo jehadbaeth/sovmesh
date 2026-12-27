@@ -13,6 +13,7 @@ import (
 
 	"github.com/jehadbaeth/sovmesh/engine"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 )
@@ -27,6 +28,17 @@ const (
 // is about to take over, so everything stays closed until then. An older one
 // would not know the block, so a normal stop removes it.
 const keepBlock = svc.Cmd(128)
+
+// namesNow: whoever installs again keeps the choice from before.
+func namesNow() bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+serviceName, registry.QUERY_VALUE)
+	if err != nil {
+		return true
+	}
+	defer k.Close()
+	s, _, err := k.GetStringValue("ImagePath")
+	return err != nil || !strings.Contains(s, "-names=false")
+}
 
 func mayChangeSystem() bool { return windows.GetCurrentProcessToken().IsElevated() }
 

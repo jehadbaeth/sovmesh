@@ -126,6 +126,11 @@ case $os in
   windows)
     "$W/www/download/v98.0.0/sovmesh-98.0.0-windows-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=incoming; "$mesh" init -stun none -port 41944; sleep 2
     powershell -NoProfile -Command 'Start-Process "$env:ProgramFiles\sovmesh\sovmesh.exe"; Start-Sleep 12; Get-Process sovmesh | Format-Table Id, SessionId'
+    # Somebody without rights can keep a file open. Then nothing may change, and the service has to go on.
+    newest 98.0.1
+    powershell -NoProfile -Command '$f = [IO.File]::Open("$env:ProgramFiles\sovmesh\app\resources\wintun.dll", "Open", "Read", "Read"); Start-Sleep 75' & held=$!
+    sleep 5; "$copy" update; [ $? != 0 ]; ok $? "a file is held open: the update says so"
+    wait_is 98.0.0; ok $? "and the old version goes on"; wait $held
     round setup
     powershell -NoProfile -Command 'Start-Sleep 5; Get-Process sovmesh | Format-Table Id, SessionId; exit [int]-not (Get-Process sovmesh -ErrorAction SilentlyContinue)'; ok $? "the window came back"
     powershell -NoProfile -Command 'exit [int]-not (Get-NetFirewallRule -DisplayName "sovmesh, services for my devices" -ErrorAction SilentlyContinue)'; ok $? "the choice for the firewall has stayed"

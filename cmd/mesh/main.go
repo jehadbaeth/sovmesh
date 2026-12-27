@@ -520,7 +520,7 @@ func command(name string, args []string) {
 		fmt.Println(forSystem("This computer has left the mesh. Also run on the hub: sudo mesh remove NAME"))
 	case "install", "uninstall":
 		manager := f.String("manager", "", "install: this user may manage the mesh without sudo")
-		names := f.Bool("names", true, "write names such as laptop.mesh to the hosts file")
+		names := f.Bool("names", namesNow(), "write names such as laptop.mesh to the hosts file")
 		in := f.Bool("allow-incoming", false, "let your other devices reach the services on this computer (firewalld or the Windows firewall), =false takes it back")
 		purge := f.Bool("purge", false, "uninstall: delete keys and settings too")
 		show := f.Bool("show", false, "only show what would be done")

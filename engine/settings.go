@@ -18,6 +18,7 @@ type settings struct {
 	// Web pages on this computer. The hub has the same in its own settings.
 	HideServices bool   `json:"hide_services,omitempty"`
 	Updates      string `json:"updates,omitempty"` // see update.go, empty: tell
+	SeenVersion  string `json:"seen_version,omitempty"`
 }
 
 // caller is who sent a command over the local socket: the number of a user, or

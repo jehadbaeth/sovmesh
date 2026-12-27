@@ -95,11 +95,7 @@ func installUpdate(kind, file string) error {
 		return err
 	}
 	defer os.Remove(to)
-	names := "-names=true"
-	if _, err := os.Stat(namesPath); err != nil {
-		names = "-names=false"
-	}
-	return run(to, "install", names)
+	return run(to, "install")
 }
 
 // unpackProgram takes only the one program out of the archive.

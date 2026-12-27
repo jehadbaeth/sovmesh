@@ -126,6 +126,7 @@ Type=oneshot
 ExecStart=` + program + ` apply-update
 StateDirectory=mesh-update
 StateDirectoryMode=0755
+TimeoutStartSec=12h
 PrivateTmp=yes
 ProtectHome=yes
 `
@@ -171,6 +172,13 @@ SystemCallArchitectures=native
 [Install]
 WantedBy=multi-user.target
 `
+
+// namesNow: whoever installs again keeps the choice from before.
+func namesNow() bool {
+	_, there := os.Stat(unitFile)
+	_, err := os.Stat(namesPath)
+	return there != nil || err == nil
+}
 
 func mayChangeSystem() bool { return os.Geteuid() == 0 }
 

@@ -34,6 +34,8 @@ const (
 	maxRelease  = 1 << 30
 )
 
+var stalled = time.Minute // a download without any new bytes for so long has ended
+
 // Release is the list of one version.
 type Release struct {
 	Version string                 `json:"version"`
@@ -136,6 +138,15 @@ func (r Release) fetchFile(ctx context.Context, c *http.Client, name, to string,
 	if !ok {
 		return fmt.Errorf("version %s has no file %s", r.Version, name)
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	late := time.AfterFunc(stalled, cancel)
+	defer late.Stop()
+	defer func() {
+		if err != nil && ctx.Err() != nil {
+			err = errors.New("the download has stopped in the middle")
+		}
+	}()
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, updateFrom+"/download/v"+r.Version+"/"+name, nil)
 	if err != nil {
 		return err
@@ -165,6 +176,9 @@ func (r Release) fetchFile(ctx context.Context, c *http.Client, name, to string,
 	for err == nil {
 		var n int
 		n, err = in.Read(buf)
+		if n > 0 {
+			late.Reset(stalled)
+		}
 		sum.Write(buf[:n])
 		if _, e := out.Write(buf[:n]); e != nil {
 			err = e

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -26,6 +27,7 @@ const (
 	updatesInstall = "install"
 	updateEvery    = 24 * time.Hour
 	updateRetry    = 2 * time.Hour
+	updateAgain    = 3 * 24 * time.Hour // when only the connection was missing
 )
 
 // Updates is what a UI shows about it.
@@ -45,6 +47,7 @@ type UpdateState struct {
 	Failed string `json:"failed,omitempty"` // a version that did not work here
 	Why    string `json:"why,omitempty"`
 	Time   int64  `json:"time,omitempty"`
+	Again  int64  `json:"again,omitempty"` // from then on it may be tried again by itself, 0: never
 }
 
 const updateFor = 20 * time.Minute // a step that is older has died
@@ -65,6 +68,7 @@ type updater struct {
 	checked time.Time
 	err     string
 	now     chan struct{}
+	begin   sync.Mutex  // from looking whether one runs until it does
 	state   UpdateState // inside of an app, which has no installing program
 }
 
@@ -102,6 +106,8 @@ func (d *daemon) setUpdates(text string) error {
 	case "check":
 		return d.lookForUpdate()
 	case "now":
+		d.update.begin.Lock()
+		defer d.update.begin.Unlock()
 		u := d.updates()
 		switch {
 		case !u.Can:
@@ -129,6 +135,17 @@ func (d *daemon) lookForUpdate() error {
 		d.update.err = "no answer about updates: " + err.Error()
 		return errors.New(d.update.err)
 	}
+	// Whoever controls the server could offer an old list, to keep something from us.
+	if newer(d.set.SeenVersion, r.Version) {
+		d.update.err = fmt.Sprintf("the newest version is said to be %s, but there was %s before", r.Version, d.set.SeenVersion)
+		return errors.New(d.update.err)
+	}
+	if s := d.set; r.Version != s.SeenVersion {
+		s.SeenVersion = r.Version
+		if err := d.changeSettings(s); err != nil {
+			return err
+		}
+	}
 	d.update.found = r.Version
 	return nil
 }
@@ -155,9 +172,12 @@ func (d *daemon) updateLoop() {
 			continue
 		}
 		wait = updateEvery + rand.N(time.Hour)
-		if u := d.updates(); mode == updatesInstall && u.Version != "" && u.Can && u.Step == "" && u.Failed != u.Version {
+		if u := d.updates(); mode == updatesInstall && u.Version != "" && u.Can && u.Step == "" && (u.Failed != u.Version || u.Again != 0 && time.Now().Unix() > u.Again) {
 			log.Printf("version %s is there, installing it", u.Version)
-			if err := startUpdate(false); err != nil {
+			d.update.begin.Lock()
+			err := startUpdate(false)
+			d.update.begin.Unlock()
+			if err != nil {
 				log.Print("the update does not start: ", err)
 			}
 		}
@@ -177,6 +197,9 @@ type Installer struct {
 	running string                        // the version before, for tests
 }
 
+// errNoHome may be a fault of the network and not of the new version.
+var errNoHome = errors.New("no connection to the home")
+
 // Run installs the newest version. If that does not work here, the old one comes
 // back. Its file is fetched before anything changes, because afterwards there
 // may be no way to the internet.
@@ -186,6 +209,15 @@ func (i Installer) Run(ctx context.Context) error {
 	if c == nil {
 		c = http.DefaultClient
 	}
+	// Two at once could exchange each other's files after they were checked.
+	if err := os.MkdirAll(filepath.Dir(i.State), 0o755); err != nil {
+		return err
+	}
+	unlock, err := lockFile(i.State + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	state := readUpdateState(i.State)
 	tell := func(step string, done int) {
 		state.Step, state.Done, state.Time = step, done, time.Now().Unix()
@@ -195,7 +227,10 @@ func (i Installer) Run(ctx context.Context) error {
 	}
 	fail := func(version string, err error) error {
 		if state.Why = err.Error(); version != "" { // or it would forget which one has failed before
-			state.Failed = version
+			state.Failed, state.Again = version, 0
+			if errors.Is(err, errNoHome) {
+				state.Again = time.Now().Add(updateAgain).Unix()
+			}
 		}
 		tell("", 0)
 		return err
@@ -220,21 +255,17 @@ func (i Installer) Run(ctx context.Context) error {
 	if err != nil {
 		return fail("", fmt.Errorf("the service does not answer: %w", err))
 	}
-	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
+	if err := errors.Join(os.RemoveAll(i.Dir), os.MkdirAll(i.Dir, 0o700)); err != nil {
 		return fail("", err)
 	}
+	defer os.RemoveAll(i.Dir)
 	files := []string{}
-	defer func() {
-		for _, f := range files {
-			_ = os.Remove(f)
-		}
-	}()
 	for n, r := range []Release{before, now} {
 		name := i.File(r.Version)
 		to, last := filepath.Join(i.Dir, name), -1
 		files = append(files, to)
 		if err := r.fetchFile(ctx, c, name, to, func(done, all int64) {
-			if p := (n*100 + int(done*100/max(1, all))) / 2; p/5 != last/5 || last < 0 {
+			if p := (n*100 + int(done*100/max(1, all))) / 2; p/5 != last/5 || last < 0 || time.Now().Unix()-state.Time > 60 {
 				last = p
 				tell("downloading", p)
 			}
@@ -257,7 +288,10 @@ func (i Installer) Run(ctx context.Context) error {
 	}
 	i.Log("version %s does not work here (%v), going back to %s", now.Version, err, i.running)
 	tell("going back to version "+i.running, 100)
-	if e := errors.Join(i.Install(files[0]), i.works(ctx, i.running, was)); e != nil {
+	// The first try may have changed nothing, then only the second answer counts.
+	back := i.Install(files[0])
+	if e := i.works(ctx, i.running, was); e != nil {
+		e = errors.Join(back, e)
 		return fail(now.Version, fmt.Errorf("version %s does not work here (%w), and going back failed: %w", now.Version, err, e))
 	}
 	return fail(now.Version, fmt.Errorf("version %s does not work here, so version %s is back: %w", now.Version, i.running, err))
@@ -277,10 +311,10 @@ func (i Installer) works(ctx context.Context, version string, was *Status) error
 			why = errors.New("the computer has lost its place in the mesh")
 		case s.Starting:
 			why = errors.New("the network is not ready")
-		case s.Problem != "":
+		case s.Problem != "" && was.Problem == "": // one from before is no fault of the new version
 			why = errors.New(s.Problem)
 		case was.HubOK && !s.HubOK:
-			why = errors.New("no connection to the home")
+			why = errNoHome
 		default:
 			return nil
 		}

@@ -38,6 +38,12 @@ func unit(names bool) string {
 `
 }
 
+// namesNow: whoever installs again keeps the choice from before.
+func namesNow() bool {
+	b, _ := os.ReadFile(unitFile)
+	return !strings.Contains(string(b), "-names=false")
+}
+
 func mayChangeSystem() bool { return os.Geteuid() == 0 }
 
 // service makes the folders, because /var/run is empty after each start of the

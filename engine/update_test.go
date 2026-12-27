@@ -102,6 +102,9 @@ func TestUpdateGoesBack(t *testing.T) {
 		if s := readUpdateState(i.State); s.Failed != "1.1.0" || s.Why == "" || s.Step != "" {
 			t.Error(name, "state", s)
 		}
+		if soft := readUpdateState(i.State).Again != 0; soft != (name == "it lost the home") {
+			t.Error(name, "tried again by itself:", soft)
+		}
 		// A network error later must not make it forget that.
 		from := updateFrom
 		updateFrom = "http://127.0.0.1:1"
@@ -169,5 +172,69 @@ func TestFetchUpdateInAnApp(t *testing.T) {
 	}
 	if u := c.d.updates(); u.Step != "" {
 		t.Error("it still runs", u)
+	}
+}
+
+// Two at once: the second one must not exchange the file of the first.
+func TestOneUpdateAtATime(t *testing.T) {
+	releases(t, "1.0.0", "1.1.0")
+	i, now, done := computer(t, "1.0.0", nil)
+	unlock, err := lockFile(i.State + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := i.Run(t.Context()); err == nil || len(*done) != 0 {
+		t.Error("a second update ran", *done, err)
+	}
+	unlock()
+	if err := i.Run(t.Context()); err != nil || *now != "1.1.0" {
+		t.Error("not free again", err)
+	}
+}
+
+func TestStalledDownloadEnds(t *testing.T) {
+	k, pub := releaseKey(7)
+	list := releaseOf("99.0.0", "f", []byte("0123456789"))
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch filepath.Base(r.URL.Path) {
+		case ReleaseList:
+			_, _ = w.Write(list)
+		case ReleaseSign:
+			_, _ = w.Write([]byte(SignRelease(k, list)))
+		default:
+			w.Header().Set("Content-Length", "10")
+			_, _ = w.Write([]byte("0123"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		}
+	}))
+	defer s.Close()
+	defer func(k, f string, w time.Duration) { updateKeys, updateFrom, stalled = k, f, w }(updateKeys, updateFrom, stalled)
+	updateKeys, updateFrom, stalled = pub, s.URL, 200*time.Millisecond
+	c := NewClient(t.TempDir(), System{})
+	for range 2 { // and the next try is possible
+		if _, err := c.FetchUpdate(func(string) string { return "f" }); err == nil || !strings.Contains(err.Error(), "stopped in the middle") {
+			t.Error(err)
+		}
+	}
+}
+
+func TestAnOldListIsNoticed(t *testing.T) {
+	d := newDaemon(t)
+	t.Run("new", func(t *testing.T) { releases(t, "99.0.0", "99.1.0"); _ = d.lookForUpdate() })
+	t.Run("old", func(t *testing.T) {
+		releases(t, "99.0.0")
+		if err := d.lookForUpdate(); err == nil || d.updates().Error == "" {
+			t.Error("nobody noticed", err)
+		}
+	})
+}
+
+func TestAProblemFromBeforeDoesNotCount(t *testing.T) {
+	releases(t, "1.0.0", "1.1.0")
+	ill := Status{Role: "device", Problem: "no network card"}
+	i, now, _ := computer(t, "1.0.0", map[string]Status{"1.0.0": ill, "1.1.0": ill})
+	if err := i.Run(t.Context()); err != nil || *now != "1.1.0" {
+		t.Error(*now, err)
 	}
 }

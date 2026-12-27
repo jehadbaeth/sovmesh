@@ -95,10 +95,31 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im mesh.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+{ A folder in which any file is open cannot be moved. Then the files could not all
+  be replaced, and half a version would stay. }
+function Free(Folder: String): Boolean;
+var
+  I: Integer;
 begin
-  CloseEverything(True);
+  Folder := ExpandConstant('{app}\') + Folder;
+  Result := not DirExists(Folder);
+  for I := 1 to 20 do begin
+    if Result then exit;
+    if DirExists(Folder) then RenameFile(Folder, Folder + '.free');
+    if DirExists(Folder + '.free') then Result := RenameFile(Folder + '.free', Folder);
+    if not Result then Sleep(500);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
   Result := '';
+  CloseEverything(True);
+  if Free('app') and Free('runtime') then exit;
+  Exec(ExpandConstant('{sys}\net.exe'), 'start sovmesh', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := 'Another program has files of sovmesh open. Please close it, or restart the computer, and try again.';
 end;
 
 procedure CurStepChanged(Step: TSetupStep);
@@ -110,7 +131,9 @@ begin
   SetPath(WizardIsTaskSelected('path'));
   RegWriteStringValue(HKLM, 'Software\sovmesh', 'AskedAutostart', 'yes');
   Args := 'install';
-  if WizardIsTaskSelected('incoming') then Args := Args + ' -allow-incoming' else Args := Args + ' -allow-incoming=false';
+  { An update from inside must not change what somebody has chosen since then. }
+  if ExpandConstant('{param:update|0}') = '1' then
+  else if WizardIsTaskSelected('incoming') then Args := Args + ' -allow-incoming' else Args := Args + ' -allow-incoming=false';
   if not Exec(Tools + '\mesh.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
     RaiseException('The background service could not be set up. In a terminal opened with "Run as administrator", this shows the reason:' + #13#10 + '"' + Tools + '\mesh.exe" install');
   { The person at the keyboard may use the app without being asked again. If that

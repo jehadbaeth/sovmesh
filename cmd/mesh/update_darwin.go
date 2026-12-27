@@ -68,7 +68,9 @@ func installUpdate(image string) error {
 	}
 	// The app only where it was. Somebody may use nothing but the command.
 	if i, err := os.Lstat(appPlace); err == nil && i.IsDir() {
-		fresh, old := appPlace+".new", appPlace+".old"
+		// Not next to the old one: people may write there, and could exchange what
+		// we copy with all rights. This folder is on the same volume.
+		fresh, old := filepath.Join(filepath.Dir(image), "new.app"), filepath.Join(filepath.Dir(image), "old.app")
 		if err := errors.Join(os.RemoveAll(fresh), os.RemoveAll(old)); err != nil {
 			return err
 		}
@@ -88,9 +90,5 @@ func installUpdate(image string) error {
 		}
 		_ = os.RemoveAll(old)
 	}
-	names := "-names=true"
-	if b, err := os.ReadFile(unitFile); err == nil && strings.Contains(string(b), "-names=false") {
-		names = "-names=false"
-	}
-	return run(inside, "install", names)
+	return run(inside, "install")
 }
