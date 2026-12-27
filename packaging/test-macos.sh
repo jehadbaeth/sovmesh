@@ -46,6 +46,24 @@ home() { has '10\.77\.0\.' way; }
 past() { has "$own" way; }
 name() { [ -n "$(dig +short +time=2 +tries=1 "$@" example.com A | grep -E '^[0-9.]+$')" ]; }
 fresh() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; dscacheutil -q host -a name "$1" | grep -q ip_address; }
+# These machines have no IPv6, so it gets a made up address. What a program says
+# about sending is not enough, so this counts packets at the network card.
+sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sudo ndp -s 2001:db8::2 02:00:00:00:00:02 > /dev/null
+seen() { # 4 or 6
+  sudo tcpdump -ni "$card" udp port 9999 > $H/seen 2> /dev/null & sleep 2
+  python3 - "$1" "$card" <<'P'
+import socket, sys
+six = sys.argv[1] == "6"
+s = socket.socket(socket.AF_INET6 if six else socket.AF_INET, socket.SOCK_DGRAM)
+if not six: s.setsockopt(socket.IPPROTO_IP, 25, socket.if_nametoindex(sys.argv[2])) # IP_BOUND_IF
+for _ in range(3):
+    try: s.sendto(b"x", ("2001:db8::2" if six else "203.0.113.9", 9999))
+    except OSError as e: print(e, file=sys.stderr)
+P
+  sleep 1; sudo killall tcpdump; sleep 1; grep -c 9999 $H/seen
+}
+check "without the block IPv6 leaves" 20 has '^3$' seen 6
+check "and IPv4 for a program that names the card" 20 has '^3$' seen 4
 echo "before: $(way), our card is $card"
 check "past home first" 10 past
 sudo $H/mesh share -socket $H/s internet on
@@ -63,8 +81,8 @@ check "names work" 10 fresh example.com
 check "names of a program that insists on a server" 5 name @1.1.1.1
 check "our own server answers them all" 5 has '^10\.77\.0\.1$' dig +short +time=2 +tries=1 @1.1.1.1 hub.mesh A
 check "nothing leaves by the network card" 1 no way --interface "$card"
-ifconfig "$card" | grep inet6; curl -6 -v -o /dev/null -m 5 $site 2>&1 | grep -vE '^[{}]|TLS|^[*] +(sub|issu|start|exp|Cert)' | head -20
-check "nor over IPv6" 1 no curl -6 -s -o /dev/null -m 5 $site
+check "nor over IPv6" 1 [ "$(seen 6)" = 0 ]
+check "nor over IPv4 for a program that names the card" 1 [ "$(seen 4)" = 0 ]
 # What really leaves: only packets of our own program. The hub is on the same
 # computer, so its connections are known by their group, and the rules counted.
 sudo pfctl -a com.apple/sovmesh -vsr | grep -A1 'group\|block'
