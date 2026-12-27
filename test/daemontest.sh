@@ -67,8 +67,8 @@ mesh b files | grep -q 'a b.txt.*from laptop.*done'; ok $? "they are listed"
 mesh b get -d got >/dev/null && cmp big.bin got/big.bin && cmp "a b.txt" "got/a b.txt" && mesh b files | grep -q 'No files'; ok $? "and arrive unchanged"
 mesh hub send laptop "a b.txt" >/dev/null && mesh a send hub "a b.txt" >/dev/null; ok $? "to and from the hub"
 in_ a tc qdisc add dev eth0 root tbf rate 40mbit burst 64k latency 50ms
-mesh a send phone big.bin > send2.out 2>&1 & X=$!; sleep 2; stop b; start b; wait $X; ok $? "the receiver restarts in the middle: $(grep going send2.out | tail -1)"
-mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin" && grep -q 'going on' send2.out; ok $? "it goes on where it stopped, and replaces no file"
+mesh a send phone big.bin > send2.out 2>&1 & X=$!; for _ in {1..100}; do [ -n "$(find b/files -size +2000k ! -name "*.json" 2>/dev/null)" ] && break; sleep 0.1; done; stop b; start b; wait $X; ok $? "the receiver restarts in the middle: $(grep going send2.out | tail -1)"
+mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin"; ok $? "it arrives unchanged, and replaces no file"; grep -q 'going on' send2.out; ok $? "it goes on where it stopped"
 in_ a tc qdisc del dev eth0 root
 mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done; sleep 1; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
