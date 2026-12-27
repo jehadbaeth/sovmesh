@@ -69,6 +69,7 @@ private fun App(tv: Boolean) {
     var status by remember { mutableStateOf<Status?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var checking by rememberSaveable { mutableStateOf(false) }
+    var outside by rememberSaveable { mutableStateOf(false) }
     var explain by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -133,9 +134,10 @@ private fun App(tv: Boolean) {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {
             val d = s.devices.find { it.address == opened }
-            if (checking) CheckScreen { checking = false }
+            if (outside) OutsideScreen { outside = false }
+            else if (checking) CheckScreen { checking = false }
             else if (d != null) DeviceScreen(d, s) { opened = null }
-            else Home(s, problem, turnOn, { checking = true }) { opened = it }
+            else Home(s, problem, turnOn, { checking = true }, { outside = true }) { opened = it }
         }
     }
     val go = {
@@ -200,7 +202,7 @@ private fun Welcome(busy: Boolean, error: String?, join: (String) -> Unit, clear
 }
 
 @Composable
-private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> Unit, open: (String) -> Unit) {
+private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> Unit, outside: () -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -223,6 +225,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
                 TextButton({ menu = true }) { Text(stringResource(R.string.menu)) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.check)) }, { menu = false; check() })
+                    DropdownMenuItem({ Text(stringResource(R.string.outside)) }, { menu = false; outside() })
                     DropdownMenuItem({ Text(stringResource(R.string.always_on)) }, { menu = false; always = true })
                     DropdownMenuItem({ Text(stringResource(R.string.leave)) }, { menu = false; leaving = true })
                 }

@@ -48,6 +48,7 @@ class MeshService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         Engine.service = this
+        MeshWidget.show(this, true)
         val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
         getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, network)
@@ -121,6 +122,7 @@ class MeshService : VpnService() {
         // home: after an update of the app it takes us for an ordinary app, which may
         // receive only through the VPN.
         b.addDisallowedApplication(packageName)
+        val outside = Outside.chosen(this).filter { app -> runCatching { b.addDisallowedApplication(app) }.isSuccess } // others are not installed any more
         // Android blocks all IPv6 traffic of the phone without this. That is right
         // only while the internet goes through home, or IPv6 would go past it.
         if (!internet) b.allowFamily(OsConstants.AF_INET6)
@@ -132,7 +134,7 @@ class MeshService : VpnService() {
         if (names) b.addDnsServer(dns).addRoute(dns, 32).addSearchDomain("mesh")
         val fd = b.establish()?.detachFd() ?: -1
         opened = fd >= 0
-        Engine.get(this).note("android", "interface $address, routes $routes, fd $fd")
+        Engine.get(this).note("android", "interface $address, routes $routes, ${outside.size} apps outside, fd $fd")
         return fd
     }
 
@@ -157,7 +159,7 @@ class MeshService : VpnService() {
     override fun onDestroy() {
         main.removeCallbacks(look)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
-        worker.execute { Engine.get(this).stop(); if (Engine.service === this) Engine.service = null }
+        worker.execute { Engine.get(this).stop(); if (Engine.service === this) { Engine.service = null; MeshWidget.show(this, false) } }
         worker.shutdown()
         super.onDestroy()
     }

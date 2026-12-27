@@ -37,6 +37,7 @@ object Engine {
             val before = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { t, e ->
                 runCatching { m.note("crash", "${t.name}: ${e.stackTraceToString().take(4000)}") }
+                runCatching { MeshWidget.show(app, false) }
                 before?.uncaughtException(t, e)
             }
             m.note("android", "the app starts, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, level ${Build.VERSION.SDK_INT}")

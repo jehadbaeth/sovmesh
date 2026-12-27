@@ -98,4 +98,9 @@
     <string name="tv_pages">Web pages on it</string>
     <string name="tv_no_browser">This television has no browser. The address is %s</string>
     <string name="tv_files">Received files</string>
+    <string name="outside">Apps that stay outside</string>
+    <string name="outside_text">These apps use the internet as if sovmesh were not there, for example an app of a bank that refuses to work from elsewhere. They cannot reach your devices, and the internet through home does not protect them. If Android blocks connections without a VPN, they have no internet at all.</string>
+    <string name="widget_on">On, tap to turn off</string>
+    <string name="widget_off">Off, tap to turn on</string>
+    <string name="widget_about">Turns sovmesh on and off</string>
 </resources>
