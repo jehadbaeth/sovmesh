@@ -129,9 +129,15 @@ function Way { $r = curl.exe -4 -s -o NUL -m 8 -w '%{http_code} %{local_ip}' @ar
 function Dns($server) { $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]$own), 0); $u.Client.ReceiveTimeout = 3000
   try { $q = [byte[]](1,2,1,0,0,1,0,0,0,0,0,0,7) + [Text.Encoding]::ASCII.GetBytes('example') + [byte[]](3) + [Text.Encoding]::ASCII.GetBytes('com') + [byte[]](0,0,1,0,1)
     [void]$u.Send($q, $q.Length, $server, 53); $e = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0; $u.Receive([ref]$e).Length -gt 0 } catch { $false } finally { $u.Close() } }
+# This machine has no IPv6, so it gets a made up address. Sending must work without the block.
+New-NetIPAddress -IPAddress 2001:db8::1 -PrefixLength 64 -InterfaceIndex $card.ifIndex -SkipAsSource $false | Out-Null
+New-NetNeighbor -IPAddress 2001:db8::2 -LinkLayerAddress '02-00-00-00-00-02' -InterfaceIndex $card.ifIndex -State Permanent | Out-Null
+function Six { $u = New-Object Net.Sockets.UdpClient ([Net.Sockets.AddressFamily]::InterNetworkV6); try { [void]$u.Send([byte[]](1..9), 9, '2001:db8::2', 9999); 'sent' } catch { "$_" } finally { $u.Close() } }
 "before: $(Way), our card has $own"
 Check "past home first" { (Way) -match [regex]::Escape($own) } 10
 Check "the test for names works without the block" { Dns 1.1.1.1 } 10
+Check "so does the test that insists on the card" { (Way --interface $own) -match [regex]::Escape($own) } 10
+Check "and the one for IPv6" { (Six) -eq 'sent' } 15
 & $mesh share -socket "$h\s" internet on
 Check "the internet goes through home" { & $mesh use internet on 2>&1 | Out-Null; (Way) -match '10\.77\.0\.' } 60
 & $mesh status
@@ -140,7 +146,12 @@ Get-DnsClientServerAddress -AddressFamily IPv4 | Format-Table | Out-String
 Check "nothing leaves by the network card" { -not (Way --interface $own) } 1
 Check "nor a question for a name" { -not (Dns 1.1.1.1) } 1
 Check "nor to the name server of the network here" { -not (Dns 168.63.129.16) } 1
-Check "nor over IPv6" { -not (curl.exe -6 -s -o NUL -m 5 -w '%{remote_ip}' $site) } 1
+"IPv6 says: $(Six)"
+Check "nor over IPv6" { (Six) -ne 'sent' } 1
+netsh wfp show filters file="$h\wfp.xml" | Out-Null
+$f = ([xml](Get-Content "$h\wfp.xml")).wfpdiag.filters.item | Where-Object { $_.displayData.name -like 'sovmesh: *' }
+"$($f.Count) filters"
+Check "Windows keeps the block over a restart" { $f.Count -gt 20 -and -not ($f | Where-Object { $_.flags.item -notcontains 'FWPM_FILTER_FLAG_PERSISTENT' }) } 1
 Check "names work" { Clear-DnsClientCache; (Resolve-DnsName -Type A -DnsOnly example.com).Count -ge 1 } 10
 $t = (Measure-Command { 1..5 | ForEach-Object { Clear-DnsClientCache; Way | Out-Null } }).TotalSeconds / 5; "one page takes $([Math]::Round($t, 2)) s"
 Check "and are quick" { $t -lt 3 } 1
@@ -178,6 +189,8 @@ Stop-Process $hub -Force
 $p = Start-Process "$env:ProgramFiles\sovmesh\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
 Check "uninstalled" { -not (Test-Path $mesh) -and -not (Get-Service sovmesh -ErrorAction SilentlyContinue) } 30
 Check "the internet works after uninstalling" { (Way) -match [regex]::Escape($own) } 20
+netsh wfp show filters file="$h\wfp.xml" | Out-Null
+Check "no filter is left" { -not (Select-String -Path "$h\wfp.xml" -Pattern 'sovmesh: ' -Quiet) } 1
 Check "names, path and firewall rules are gone" { -not ((Get-Content $hosts) -match 'mesh') -and [Environment]::GetEnvironmentVariable('Path', 'Machine') -notlike '*sovmesh*' -and -not (Get-NetFirewallRule -DisplayName 'sovmesh*' -ErrorAction SilentlyContinue) }
 Check "the key stays for the next time" { Test-Path "$data\state" }
 if ($script:bad) { Get-Content "$data\state\mesh.log" -Tail 40; Get-Content setup.log -Tail 25; Get-Content "$d\log" -Tail 10; Get-Content "$h\log" -Tail 40; exit 1 }

@@ -145,7 +145,7 @@ The project was called homemesh before 0.6. That name stays in three places on p
 
 - Ports 28700 to 29699 of a mesh address: the service takes connections between 28700 and that range for itself.
 - A device that goes back to a version below 0.8 has to join again, because the hub expects its secret.
-- Internet through home is refused on Windows. DNS and IPv6 would have to be proven not to leak.
+- Windows: the block does not look at packets of virtual machines and WSL 2, which are forwarded and not sent by a program.
 - Internet through home knows only IPv4.
 
 - The hub cannot learn its external address if its router does not let it reach itself from inside.
