@@ -54,7 +54,7 @@ var goodName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)
 func newHub(s *station) *hub {
 	h := &hub{st: s, members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, pending: map[byte]*Device{},
 		reflector: func() netip.AddrPort { return netip.AddrPort{} }, joined: func(Device) error { return nil }, about: func(byte, About) {}, keepSecrets: func(byte, secretStore) error { return nil },
-		keepCards: func(byte, []string) {}, look: make(chan struct{}, 1), reshare: make(chan struct{}, 1), me: aboutThis().clean()}
+		keepCards: func(byte, []string) {}, pages: newPages(), reshare: make(chan struct{}, 1), me: aboutThis().clean()}
 	h.seenAt = func(id byte) string {
 		if m := h.members[id]; m != nil {
 			k, _ := keyHex(m.Key)

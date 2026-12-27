@@ -16,6 +16,8 @@ fun parseShortcuts(json: String): List<Shortcut> = JSONArray(json).let { a ->
 data class Item(
     val key: String, val address: String, val page: Shortcut, val name: String, val device: String,
     val favourite: Boolean, val hidden: Boolean, val own: Boolean, val up: Boolean?,
+    /** It is on this very computer, and its firewall keeps the others out. */
+    val closed: Boolean = false,
 ) {
     val url get() = page.url(address)
 }
@@ -46,10 +48,12 @@ data class Shelf(
         return if (key == to || at < 0 || key !in favourites) this else copy(favourites = (favourites - key).toMutableList().apply { add(at, key) })
     }
 
-    /** Favourites first and in their order, then the others by name. */
+    /** Favourites first and in their order, then the others by name, those of the home first. */
     fun items(s: Status): List<Item> {
+        val pages = s.services.associateBy { key(it.address, it.page.port) }
+        val found = pages.mapValues { it.value.page }
+        val telling = s.services.map { it.address }.toSet()
         val hub = if (s.isHub) s.address else s.devices.firstOrNull { it.hub }?.address
-        val found = if (hub == null) mapOf() else s.services.associateBy { key(hub, it.port) }
         val all = (favourites + found.keys + own.keys).distinct().mapNotNull { k ->
             val page = own[k]?.copy(icon = found[k]?.icon.orEmpty()) ?: found[k] ?: seen[k] ?: return@mapNotNull null
             val address = k.substringBeforeLast(":")
@@ -58,14 +62,14 @@ data class Shelf(
                 !s.running || s.starting -> null
                 d == null || address != s.address && !d.reachable -> false
                 k in found -> true
-                // The hub looks at itself only. One added by hand may be no page that it can see.
-                k !in own && address == hub && found.isNotEmpty() -> false
+                // One added by hand may be no page that its computer can see.
+                k !in own && address in telling -> false
                 else -> null
             }
-            Item(k, address, page, names[k] ?: page.name, d?.title?.ifEmpty { null } ?: d?.name.orEmpty(), k in favourites, k in hidden, k in own, up)
+            Item(k, address, page, names[k] ?: page.name, d?.title?.ifEmpty { null } ?: d?.name.orEmpty(), k in favourites, k in hidden, k in own, up, pages[k]?.closed == true)
         }
         val (first, rest) = all.partition { it.favourite }
-        return first + rest.sortedBy { it.name.lowercase() }
+        return first + rest.sortedWith(compareBy({ it.address != hub }, { it.address == s.address }, { it.device.lowercase() }, { it.address }, { it.name.lowercase() }))
     }
 
     /** The favourites as they look today, or this same shelf. */

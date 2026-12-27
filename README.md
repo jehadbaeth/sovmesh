@@ -25,7 +25,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 - Your phone reaches your home server, your laptop reaches your desktop, from any network.
 - Every device has a name: `http://laptop.mesh`.
 - Devices talk directly to each other whenever the networks between them allow it. The app shows it on a map: green lines are direct, amber ones go through home, and dots run along them while data flows.
-- The web pages on your home server appear by themselves, with their pictures. Your favourites are on top, one tap or one key away.
+- The web pages on your computers and your home server appear by themselves, with their pictures. Your favourites are on top, one tap or one key away.
 - A new device joins with a QR code that works once.
 - Send files of any size straight to another device, on Android from the share menu. They go on where they stopped.
 - In a hotel or café, send all your internet traffic through home, or reach the printer and the router there.

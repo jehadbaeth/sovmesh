@@ -30,10 +30,13 @@ type syncRequest struct {
 	About  About    `json:"about,omitzero"`
 	Can    []string `json:"can,omitempty"`   // see abilities
 	Cards  []string `json:"cards,omitempty"` // hardware addresses, to wake this device
+	// Web pages on this computer. The list only when the hub does not have it yet.
+	PagesTag string     `json:"pages_tag,omitempty"`
+	Pages    *[]Service `json:"pages,omitempty"`
 }
 
 // abilities is what this version can do, for others that may be older.
-var abilities = []string{canQuantum, canRules, canFiles, canWake, canShare}
+var abilities = []string{canQuantum, canRules, canFiles, canWake, canShare, canPages}
 
 type peerInfo struct {
 	ID       byte             `json:"id"`
@@ -52,6 +55,7 @@ type peerInfo struct {
 	Wakes    bool             `json:"wakes,omitempty"`   // the hub can wake it
 	Quantum  bool             `json:"quantum,omitempty"` // its connection with the hub is protected
 	Secret   []byte           `json:"secret,omitempty"`  // for the direct path, see quantum.go
+	Services []Service        `json:"services,omitempty"`
 }
 
 type raceOrder struct {
@@ -89,6 +93,8 @@ type syncReply struct {
 	Ends      int64            `json:"ends,omitempty"`     // and is removed then, Unix seconds
 	Can       []string         `json:"can,omitempty"`      // the hub
 	Invites   []invite         `json:"invites,omitempty"`  // only for admins
+	PagesTag  string           `json:"pages_tag,omitempty"`
+	Shut      []uint16         `json:"shut,omitempty"` // pages of the asking computer that others cannot reach
 }
 
 type member struct {
@@ -107,6 +113,7 @@ type member struct {
 	changed   time.Time      // when it last told something new about itself
 	offered   time.Time      // when it last made an offer, see quantum.go
 	known     netip.AddrPort // last public address that was not empty
+	told      toldPages
 }
 
 type pair struct {
@@ -135,9 +142,7 @@ type hub struct {
 	keepSecrets func(id byte, s secretStore) error
 	share       Share
 	reshare     chan struct{} // something about it has changed
-	services    []Service
-	icons       map[uint16]icon // never changed, only replaced
-	look        chan struct{}   // for services now
+	pages       *pages
 	keepCards   func(id byte, cards []string)
 	rules       atomic.Pointer[ruleTable]             // nil: no device is limited
 	told        [256]atomic.Bool                      // who has the present rules
@@ -204,6 +209,11 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 	me.Addrs, me.Public, me.direct, me.rest, me.seen = q.Addrs, q.Public, q.Direct, q.Rest, now
 	r := syncReply{SeenAt: h.seenAt(id), Reflector: h.reflector(), HubAddrs: h.addrs(), Block: h.block, Hub: h.me, HubName: h.name, Name: me.Name, Admin: me.admin && h.pinSet, Can: abilities}
 	r.Services, r.Share = h.servicesFor(me.limit), h.shareFor(me.limit)
+	if q.Pages != nil {
+		me.told.take(q.PagesTag, *q.Pages, now)
+	}
+	r.PagesTag = me.told.tag
+	_, r.Shut = me.told.reachable()
 	if r.Limited = me.limit != nil; !me.ends.IsZero() {
 		r.Ends = me.ends.Unix()
 	}
@@ -221,6 +231,10 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 		i := m.peerInfo
 		i.Ports, i.Can = m.limit.ports(id), m.abilities
+		if m.limit == nil { // a guest could give a page a name that others trust
+			i.Services, _ = m.told.reachable()
+			i.Services = allowed(i.Services, me.limit, m.ID)
+		}
 		i.Wakes = len(m.cards) > 0 && me.limit == nil
 		if me.admin && (m.limit != nil || !m.ends.IsZero()) {
 			i.Access = m.limit.text(h.nameOf)
@@ -277,7 +291,7 @@ func (h *hub) sync(id byte, q syncRequest) (syncReply, error) {
 		}
 	}
 	slices.SortFunc(r.Peers, func(a, b peerInfo) int { return int(a.ID) - int(b.ID) })
-	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share, r.Invites})
+	b, _ := json.Marshal([]any{r.Reflector, r.HubAddrs, r.Peers, r.Block, r.Hub, r.HubName, r.Name, r.Admin, r.Limited, r.Ends, r.Services, r.Share, r.Invites, r.PagesTag, r.Shut})
 	sum := sha256.Sum256(b)
 	r.Tag = hex.EncodeToString(sum[:8])
 	h.told[id].Store(true)
@@ -361,7 +375,7 @@ func (h *hub) handler() http.Handler {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		a, err := netip.ParseAddr(host)
 		var q syncRequest
-		if err != nil || !a.Is4() || json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&q) != nil {
+		if err != nil || !a.Is4() || json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q) != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}

@@ -20,10 +20,30 @@ jobs:
       - run: sudo modprobe tcp_bbr; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: test/nettest.sh build/mesh
       - run: test/daemontest.sh build/mesh
+      - run: test/pagestest.sh build/mesh
       - run: test/hometest.sh build/mesh
       - run: test/v4test.sh
       - run: test/detourtest.sh build/mesh
       - run: test/abusetest.sh build/mesh
+  # The same kind of processor as a Raspberry Pi.
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: {go-version-file: go.mod}
+      - run: go test ./...
+      - run: CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
+      - run: sudo modprobe tcp_bbr; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: test/daemontest.sh build/mesh
+      - run: test/pagestest.sh build/mesh
+      - run: test/hometest.sh build/mesh
+      - name: Install it as a person would
+        run: |
+          sudo build/mesh install; sudo mesh init -stun none; sleep 2
+          mesh status | grep "is the hub"; systemctl is-active mesh.service
+          sudo mesh uninstall -purge
   desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 20

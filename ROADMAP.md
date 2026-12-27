@@ -28,7 +28,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Switch in the quick settings | done on Android |
 | Copy and share an address | done on Android |
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
-| Services found automatically: the hub looks for web pages on itself | done |
+| Services found automatically: every computer looks for web pages on itself, can be switched off there | done |
 | Sending files between devices, also from the share menu | done |
 | App for televisions (Android TV, Google TV), joined by scanning its code with the phone | done, tested on an emulator only |
 | Rename a device or the hub | done |

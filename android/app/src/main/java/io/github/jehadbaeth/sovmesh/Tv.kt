@@ -242,6 +242,7 @@ private fun TvPages(all: List<Item>, kept: Kept) {
     var says by remember { mutableStateOf("") }
     val shown = all.filter { !it.hidden }
     if (shown.isEmpty()) return
+    val many = shown.any { it.address != shown[0].address }
     Text(stringResource(R.string.tv_pages), style = MaterialTheme.typography.titleMedium)
     for (i in shown) key(i.key) {
         // The list follows a page that has just moved to the top, or away from it.
@@ -255,6 +256,7 @@ private fun TvPages(all: List<Item>, kept: Kept) {
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(i.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 if (i.up == false) Text("Does not answer", style = MaterialTheme.typography.bodySmall)
+                else if (many) Text(i.device, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
             if (i.favourite) Icon(Signs.starred, null, Modifier.size(20.dp))
         }

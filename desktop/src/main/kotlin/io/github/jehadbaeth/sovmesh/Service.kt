@@ -11,7 +11,7 @@ import java.nio.channels.SocketChannel
 import java.util.Base64
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.13.0"
+const val VERSION = "0.14.0"
 
 val WINDOWS = System.getProperty("os.name").startsWith("Windows")
 val MAC = System.getProperty("os.name").startsWith("Mac")

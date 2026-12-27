@@ -63,7 +63,7 @@ func TestFirstRaceKnowsPublicAddress(t *testing.T) {
 // fails to be read once, is not a move.
 func TestMoveStartsNewRace(t *testing.T) {
 	ap := netip.MustParseAddrPort
-	h := &hub{members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, seenAt: func(byte) string { return "" },
+	h := &hub{pages: newPages(), members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, seenAt: func(byte) string { return "" },
 		addrs: func() []netip.AddrPort { return nil }, reflector: func() netip.AddrPort { return netip.AddrPort{} }}
 	for _, id := range []byte{2, 3} {
 		h.members[id] = &member{peerInfo: peerInfo{ID: id}}
@@ -125,7 +125,7 @@ func TestSlowHubKeepsConnection(t *testing.T) {
 // A device can report its old direct path once more while a race is on its way.
 // That must not lead to a second race right after the first.
 func TestOldReportStartsNoSecondRace(t *testing.T) {
-	h := &hub{members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, seenAt: func(byte) string { return "" },
+	h := &hub{pages: newPages(), members: map[byte]*member{}, pairs: map[[2]byte]*pair{}, seenAt: func(byte) string { return "" },
 		addrs: func() []netip.AddrPort { return nil }, reflector: func() netip.AddrPort { return netip.AddrPort{} }}
 	for _, id := range []byte{2, 3} {
 		h.members[id] = &member{peerInfo: peerInfo{ID: id}}

@@ -36,6 +36,7 @@ fun Api.share(what: String, on: Boolean, pin: String = "") { ask("POST", "/share
 /** Without [on] it pauses for some minutes. */
 fun Api.use(what: String, on: Boolean?) { ask("POST", "/use", what + when (on) { true -> " on"; false -> " off"; null -> " pause" }) }
 fun Api.wake(name: String) { ask("POST", "/wake", name) }
+/** Whether this computer tells the others about its web pages. */
 fun Api.showServices(on: Boolean) { ask("POST", "/services", if (on) "on" else "off") }
 fun Api.askServer(yes: Boolean) { ask("POST", "/stun", if (yes) "" else "none") }
 fun Api.setPin(pin: String) { ask("POST", "/pin", pin) }

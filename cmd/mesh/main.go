@@ -40,6 +40,7 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh wake NAME            start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
   mesh report               a text for somebody who helps you, without names and addresses
+  mesh services on|off      tell your other devices which web pages are on this computer
   mesh on, mesh off         switch the connection of this device
   mesh log                  what the service has done, -f goes on, -all gives everything
   sudo mesh allow USER      let a user manage the mesh without sudo, as the app needs it
@@ -56,7 +57,6 @@ On the computer that is always on:
   sudo mesh stun SERVER     public server to ask for the home's IPv4 address, or none
   sudo mesh share internet|home on|off
                             allow the devices to use the internet or the network at home
-  sudo mesh services on|off tell the devices which web pages are on the hub
   sudo mesh pin             set the PIN that these devices need for it
 
 On every other device:
@@ -631,7 +631,7 @@ func printStatus(w io.Writer, s engine.Status) {
 		if p.TLS {
 			scheme = "https"
 		}
-		defer fmt.Fprintf(w, "  %-28s %s://%s:%d\n", p.Name, scheme, engine.MeshIP(engine.HubID), p.Port)
+		defer fmt.Fprintf(w, "  %-28s %s://%s:%d\n", p.Name, scheme, p.Address, p.Port)
 	}
 	all := s.Devices
 	if s.Hub != nil {

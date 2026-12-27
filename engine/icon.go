@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"html"
 	"image"
 	"image/color"
@@ -16,16 +17,18 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// A page's own picture says faster than its name what it is. Only the hub opens
-// what a page offers. It draws it anew in a small size, so that no phone ever
-// has to open a file that some program on the hub has made.
+// A page's own picture says faster than its name what it is. Only the
+// computer with the page opens what it offers. It draws it anew in a small size,
+// so that no phone ever has to open a file that some program there has made.
 
 const (
 	iconSize  = 96
@@ -213,11 +216,9 @@ func shrink(m image.Image) image.Image {
 
 // iconOf returns the picture of a page that this device may reach.
 func (h *hub) iconOf(l *limit, port uint16) []byte {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	for _, s := range h.servicesFor(l) {
 		if s.Port == port && s.Icon != "" {
-			return h.icons[port].png
+			return h.pages.picture(port)
 		}
 	}
 	return nil
@@ -246,30 +247,88 @@ func (h *hub) serveIcon(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(p)
 }
 
-// icon returns a page's picture as text, for the apps.
-func (d *daemon) icon(port string) (string, error) {
+// ownIcon answers another device that asks this computer directly.
+func (d *daemon) ownIcon(from byte, port uint16) []byte {
+	d.mu.Lock()
+	n := d.node
+	d.mu.Unlock()
+	if n == nil {
+		return nil // the hub has serveIcon
+	}
+	n.mu.Lock()
+	p := n.peers[from]
+	may := from == HubID || p != nil && (p.info.Ports == nil || slices.ContainsFunc(p.info.Ports, func(r portRange) bool { return r[0] <= port && port <= r[1] }))
+	n.mu.Unlock()
+	if !may {
+		return nil
+	}
+	return n.pages.picture(port)
+}
+
+// icon returns a page's picture as text, for the apps. Without an address the
+// page is on the hub.
+func (d *daemon) icon(port, address string) (string, error) {
 	p, err := strconv.ParseUint(port, 10, 16)
 	if err != nil {
 		return "", errors.New("this is not a port")
+	}
+	id := byte(HubID)
+	if address != "" {
+		a, err := netip.ParseAddr(address)
+		if err != nil || !a.Is4() || a != MeshIP(a.As4()[3]) {
+			return "", errors.New("this is not an address of the mesh")
+		}
+		id = a.As4()[3]
 	}
 	d.mu.Lock()
 	h, n := d.hub, d.node
 	d.mu.Unlock()
 	var b []byte
 	switch {
-	case h != nil:
-		b = h.iconOf(nil, uint16(p))
-	case n == nil:
+	case h == nil && n == nil:
 		return "", errors.New("this device is not connected to a mesh")
-	default:
+	case h != nil && id == HubID:
+		b = h.iconOf(nil, uint16(p))
+	case n != nil && id == n.id:
+		b = n.pages.picture(uint16(p))
+	case id == HubID:
 		if b, err = n.askHub("/icon", []byte(strconv.Itoa(int(p)))); err != nil {
 			return "", plain(err)
+		}
+	default:
+		if b, err = d.iconFrom(id, uint16(p)); err != nil {
+			return "", err
 		}
 	}
 	if len(b) == 0 {
 		return "", errors.New("there is no picture")
 	}
 	return base64.StdEncoding.EncodeToString(b), nil
+}
+
+// iconFrom asks another computer. It has drawn the picture itself, or so it says.
+// We draw it once more, and an app opens only that.
+func (d *daemon) iconFrom(id byte, port uint16) ([]byte, error) {
+	c, _, _, _, err := d.fileClient(MeshIP(id).String())
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s:%d/icon?port=%d", MeshIP(id), ownPort, port), nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.Do(r)
+	if err != nil {
+		return nil, errors.New("this computer does not answer")
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, iconBytes))
+	if err != nil || res.StatusCode != http.StatusOK {
+		return nil, errors.New("there is no picture")
+	}
+	return drawIcon(b)
 }
 
 func newIcon(name string, b []byte) icon {

@@ -20,7 +20,7 @@ class ServicesTest {
     private val home = Device("home-server", "10.77.0.1", "online", hub = true, host = "home-server")
     private val names = listOf("Homepage", "Photos", "Paperless", "Bookmarks", "Logs", "Music", "Recipes", "Server status", "Calendar", "Git")
     private fun status(count: Int = names.size) = parseStatus("""{"role":"device","hub_ok":true}""").copy(
-        address = "10.77.0.2", devices = listOf(home), services = names.take(count).mapIndexed { i, n -> Shortcut(n, 3000 + i, false, if (i % 3 == 1) "$i" else "") },
+        address = "10.77.0.2", devices = listOf(home), services = names.take(count).mapIndexed { i, n -> Found("10.77.0.1", Shortcut(n, 3000 + i, false, if (i % 3 == 1) "$i" else "")) },
     )
     private fun key(i: Int) = "10.77.0.1:${3000 + i}"
     private fun item(s: Shelf, i: Int, st: Status = status()) = s.items(st).first { it.key == key(i) }
@@ -43,6 +43,31 @@ class ServicesTest {
         assertNull(s.items(status(0))[0].up)
         s = s.star(item(s, 4), false)
         assertEquals(1, s.items(fewer).count { it.favourite })
+    }
+
+    @Test
+    fun pagesOfSeveralComputers() {
+        val pi = Device("pi", "10.77.0.4", "direct", host = "raspberry")
+        val st = status(2).copy(me = Device("laptop", "", ""), devices = listOf(home, pi), services = status(2).services +
+            Found("10.77.0.4", Shortcut("Printer", 3000, false)) + Found("10.77.0.4", Shortcut("Camera", 81, false)) + Found("10.77.0.2", Shortcut("Test page", 8080, false), closed = true))
+        val all = Shelf().items(st)
+        assertEquals(listOf("Homepage", "Photos", "Camera", "Printer", "Test page"), all.map { it.name }, "home first, this computer last")
+        assertEquals("http://10.77.0.4:3000", all[3].url)
+        assertEquals(listOf(false, true), all.takeLast(2).map { it.closed })
+        assertTrue(all.all { it.up == true })
+        val s = Shelf().star(all[3], true)
+        assertEquals("Printer", s.items(st)[0].name)
+        assertEquals(false, s.items(st.copy(devices = listOf(home, pi.copy(state = "offline"))))[0].up)
+        assertEquals(false, s.items(st.copy(services = st.services.filter { it.page.name != "Printer" }))[0].up, "the Pi says it is gone")
+        assertNull(s.items(st.copy(services = status(2).services))[0].up, "the Pi says nothing")
+        runDesktopComposeUiTest(980, 720) {
+            setContent { Theme(false) { ServicesPage(st, Shelf().star(all[0], true), Pictures(api) { org.jetbrains.skia.Image.makeFromEncoded(it).toComposeImageBitmap() }, "Ctrl", {}, {}, {}) } }
+            for (t in listOf("home-server", "raspberry", "This computer")) onNodeWithText(t).assertExists()
+            onNodeWithText("Port 8080, only on this computer. Its firewall keeps your other devices out.").assertExists()
+            shot("services-computers")
+            onNode(hasSetTextAction()).performTextInput("rasp")
+            onNodeWithText("Camera").assertExists(); onNodeWithText("Photos").assertDoesNotExist()
+        }
     }
 
     @Test

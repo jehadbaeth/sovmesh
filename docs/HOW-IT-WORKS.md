@@ -160,7 +160,13 @@ Files use one port of the mesh address in a small network stack inside the servi
 
 ## Services
 
-Once a minute the hub knocks on its own open ports and notes which of them answer with a web page. It takes the title of each page as its name, and its picture. The hub alone opens that picture, up to a size limit, and draws it anew as a small PNG. So the apps never open a file that some program on the hub has made. Pictures in the SVG format are left out, such a page gets a coloured letter. A limited device hears only of the pages that it may open.
+Every computer knocks on its own open ports and notes which of them answer with a web page. The hub does it once a minute, the others every five minutes and when a port opens or closes. Pages that only listen on the computer itself (`127.0.0.1`) are left alone. Phones and televisions do not look at all.
+
+A computer tells the hub what it has found. A firewall there may still keep everybody out, so the hub knocks on each page itself before it tells the others. If it does not get through, the page appears only on its own computer, with the reason.
+
+The title of a page is its name, and it has a picture. Only the computer with the page opens that picture, up to a size limit, and draws it anew as a small PNG. A device that shows it draws it once more. So the apps never open a file that some program has made. Pictures in the SVG format are left out, such a page gets a coloured letter. A limited device hears only of the pages that it may open, and nobody hears of the pages on a limited device.
+
+To leave a computer out, switch off “Show the web pages of this computer” in its settings, or run `mesh services off` there.
 
 Favourites, other names and their order stay on each device.
 

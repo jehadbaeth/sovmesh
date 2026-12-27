@@ -166,8 +166,9 @@ func (d *daemon) startHub() error {
 	go d.expire()
 	go h.gatewayLoop(func() (bool, bool) { d.mu.Lock(); defer d.mu.Unlock(); return d.conf.ShareInternet, d.conf.ShareHome })
 	if d.sys.Tun != nil { // otherwise nobody else can reach a page here
-		go h.servicesLoop(func() bool { d.mu.Lock(); defer d.mu.Unlock(); return !d.conf.HideServices })
+		go h.pages.loop(s.done, MeshIP(HubID), false, d.showsPages, func() {})
 	}
+	go h.knockLoop()
 	return nil
 }
 
@@ -221,6 +222,9 @@ func (d *daemon) startNode(st nodeState) error {
 	if err == nil {
 		d.node = n
 		go d.serveOwn(n.station, n.nameOf)
+		if d.sys.Tun != nil && !d.sys.Saving {
+			go n.pages.loop(n.done, MeshIP(n.id), true, d.showsPages, func() { poke(n.news) })
+		}
 	} else {
 		d.problem = err.Error()
 	}
@@ -639,7 +643,7 @@ func (d *daemon) commands() *http.ServeMux {
 		fmt.Fprint(w, d.report())
 	})
 	mux.HandleFunc("GET /icon", func(w http.ResponseWriter, r *http.Request) {
-		s, err := d.icon(r.URL.Query().Get("port"))
+		s, err := d.icon(r.URL.Query().Get("port"), r.URL.Query().Get("on"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return

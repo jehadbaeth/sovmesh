@@ -42,7 +42,7 @@ Decided:
 | `engine/quantum.go` | Secrets from ML-KEM-768 for the handshakes |
 | `engine/rules.go` | What a limited device may reach, enforced by the receiver |
 | `engine/files.go`, `space_*.go` | Files between devices, on port 28700 of a built-in stack |
-| `engine/services.go`, `engine/icon.go`, `engine/wake.go` | Web pages on the hub and their pictures, Wake on LAN |
+| `engine/services.go`, `engine/icon.go`, `engine/wake.go` | Web pages on each computer and their pictures (`pages`), what the hub has heard and checked of them (`toldPages`), Wake on LAN |
 | `ui/src/.../Shelf.kt`, `Services.kt`, `Frame.kt` | Favourites and names of the services, their page, and the three places of the apps |
 | `ui/src/.../Look.kt`, `MeshMap.kt`, `Icons.kt` | Colours and letters of all apps, the living map, our signs |
 | `engine/check.go` | The network check in plain words, and the report |
@@ -122,6 +122,7 @@ GOOS=windows go vet ./...
 CGO_ENABLED=0 go build -o build/mesh ./cmd/mesh
 test/nettest.sh build/mesh
 test/daemontest.sh build/mesh
+test/pagestest.sh build/mesh
 test/hometest.sh build/mesh
 test/v4test.sh
 test/detourtest.sh build/mesh

@@ -115,7 +115,7 @@ func TestFetchIcon(t *testing.T) {
 
 func TestIconOnlyForThoseWhoMayOpenThePage(t *testing.T) {
 	i := newIcon("b", []byte("x"))
-	h := &hub{services: []Service{{Port: 8096, Name: "b", Icon: i.hash}}, icons: map[uint16]icon{8096: i}}
+	h := &hub{pages: &pages{found: []Service{{Port: 8096, Name: "b", Icon: i.hash}}, icons: map[uint16]icon{8096: i}}}
 	may := &limit{To: []grant{{ID: HubID, Ports: []portRange{{8000, 9000}}}}}
 	if h.iconOf(nil, 8096) == nil || h.iconOf(may, 8096) == nil || h.iconOf(&limit{}, 8096) != nil || h.iconOf(nil, 80) != nil {
 		t.Fatal("wrong device or port")

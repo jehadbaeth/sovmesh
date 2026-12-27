@@ -15,6 +15,8 @@ type settings struct {
 	Users    []string `json:"users,omitempty"`    // the same on Windows, where users have no numbers
 	Use      Use      `json:"use,omitzero"`
 	Off      bool     `json:"off,omitempty"`
+	// Web pages on this computer. The hub has the same in its own settings.
+	HideServices bool `json:"hide_services,omitempty"`
 }
 
 // caller is who sent a command over the local socket: the number of a user, or

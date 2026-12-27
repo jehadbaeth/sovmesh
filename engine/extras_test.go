@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
@@ -22,6 +23,115 @@ func TestParseListening(t *testing.T) {
    4: 00000000000000000000000000000000:2000 00000000000000000000000000000000:0000 0A 0 0 0 0 0 5`
 	if got := parseListening(s, MeshIP(1)); !slices.Equal(got, []uint16{3010, 80, 8192}) {
 		t.Fatal(got)
+	}
+}
+
+func TestParseNetstat(t *testing.T) {
+	const windows = `
+Aktive Verbindungen
+
+  Proto  Lokale Adresse         Remoteadresse          Status
+  TCP    0.0.0.0:135            0.0.0.0:0              ABHÖREN
+  TCP    10.77.0.1:8096         0.0.0.0:0              ABHÖREN
+  TCP    127.0.0.1:9000         0.0.0.0:0              ABHÖREN
+  TCP    192.0.2.5:139          0.0.0.0:0              ABHÖREN
+  TCP    10.77.0.1:50000        192.0.2.9:443          HERGESTELLT
+  TCP    [::]:135               [::]:0                 ABHÖREN
+  TCP    [::1]:7000             [::]:0                 ABHÖREN`
+	const mac = `Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)
+tcp4       0      0  *.8080                 *.*                    LISTEN
+tcp46      0      0  *.3000                 *.*                    LISTEN
+tcp4       0      0  127.0.0.1.631          *.*                    LISTEN
+tcp4       0      0  10.77.0.1.80           *.*                    LISTEN
+tcp4       0      0  10.77.0.1.50001        192.0.2.9.443          ESTABLISHED`
+	if got := parseNetstat(windows, MeshIP(1)); !slices.Equal(got, []uint16{135, 8096}) {
+		t.Error("Windows", got)
+	}
+	if got := parseNetstat(mac, MeshIP(1)); !slices.Equal(got, []uint16{80, 3000, 8080}) {
+		t.Error("macOS", got)
+	}
+}
+
+func TestAMovingTitleBecomesQuiet(t *testing.T) {
+	p, now := newPages(), time.Now()
+	name := func(s string) string {
+		l := []Service{{Port: 80, Name: s}}
+		p.steady(l, now)
+		now = now.Add(time.Minute)
+		return l[0].Name
+	}
+	var got []string
+	for _, s := range []string{"Starting", "Mail", "Mail (1)", "Mail (2)", "Mail (3)", "Mail (4)"} {
+		got = append(got, name(s))
+	}
+	if !slices.Equal(got, []string{"Starting", "Mail", "Mail (1)", "Mail (2)", "Mail (2)", "Mail (2)"}) {
+		t.Fatal(got)
+	}
+	if now = now.Add(time.Hour); name("Other") != "Other" {
+		t.Fatal("it never changes again")
+	}
+}
+
+// The hub believes a computer only what it has seen itself, and nobody hears of
+// a page that is not for them.
+func TestPagesOfOtherComputers(t *testing.T) {
+	s, err := newStation(HubID, newPrivateKey(), System{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stop)
+	h := newHub(s)
+	h.addrs = func() []netip.AddrPort { return nil }
+	key := func(b byte) string { return publicKey(bytes.Repeat([]byte{b}, 32)) }
+	for id := byte(2); id < 6; id++ {
+		h.members[id] = &member{peerInfo: peerInfo{ID: id, Name: "d", Key: key(id)}, abilities: abilities}
+	}
+	h.members[4].limit = &limit{To: []grant{{ID: 2, Ports: []portRange{{80, 80}}}}}
+	list := []Service{{Port: 80, Name: "Pi\x1b[31m", Address: "192.0.2.1"}, {Port: 81, Name: "shut"}, {Port: 82, Name: "for me"}, {Port: 82, Name: "twice"}, {Port: 83, Icon: "../x", Name: "new"}}
+	r, err := h.sync(2, syncRequest{Can: abilities, PagesTag: "one", Pages: &list})
+	if err != nil || r.PagesTag != "one" || len(r.Shut) != 0 {
+		t.Fatal(r, err)
+	}
+	seen := func(id byte) (out []string) {
+		r, err := h.sync(id, syncRequest{Can: abilities})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range r.Peers {
+			for _, s := range p.Services {
+				out = append(out, s.Name+s.Address)
+			}
+		}
+		return
+	}
+	if got := seen(3); len(got) != 0 {
+		t.Fatal("told before anybody has looked", got)
+	}
+	now := time.Now()
+	m := &h.members[2].told
+	m.tried, m.open = map[uint16]time.Time{80: now, 81: now, 82: now}, map[uint16]bool{80: true, 82: true}
+	if got := seen(3); !slices.Equal(got, []string{"Pi[31m", "for me"}) {
+		t.Fatalf("%q", got)
+	}
+	if got := seen(4); !slices.Equal(got, []string{"Pi[31m"}) {
+		t.Fatalf("a guest sees %q", got)
+	}
+	if r, _ := h.sync(2, syncRequest{Can: abilities}); !slices.Equal(r.Shut, []uint16{81}) {
+		t.Fatal("not told what is shut", r.Shut)
+	}
+	if h.sync(2, syncRequest{Can: abilities, PagesTag: "two", Pages: &[]Service{}}); len(seen(3)) == 0 {
+		t.Fatal("a list may not change each second")
+	}
+	m.at = time.Time{}
+	if h.sync(2, syncRequest{Can: abilities, PagesTag: "two", Pages: &[]Service{}}); len(seen(3)) != 0 || len(m.open) != 0 {
+		t.Fatal("still there")
+	}
+	// Those of a guest are not shown to anybody.
+	_, _ = h.sync(4, syncRequest{Can: abilities, PagesTag: "x", Pages: &list})
+	h.members[4].told.tried, h.members[4].told.open = map[uint16]time.Time{80: now}, map[uint16]bool{80: true}
+	if got := seen(3); len(got) != 0 {
+		t.Fatal("a page of a guest", got)
 	}
 }
 
@@ -48,7 +158,7 @@ func TestMagic(t *testing.T) {
 }
 
 func TestServicesOnlyWhatIsAllowed(t *testing.T) {
-	h := &hub{services: []Service{{Port: 80, Name: "a"}, {Port: 8096, Name: "b"}}}
+	h := &hub{pages: &pages{found: []Service{{Port: 80, Name: "a"}, {Port: 8096, Name: "b"}}}}
 	if got := h.servicesFor(&limit{To: []grant{{ID: HubID, Ports: []portRange{{8000, 9000}}}}}); len(got) != 1 || got[0].Name != "b" {
 		t.Fatal(got)
 	}

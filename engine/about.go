@@ -17,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.13.0"
+const Version = "0.14.0"
 
 // About is what a device tells the others about itself.
 type About struct {
@@ -109,7 +109,8 @@ type Status struct {
 	MayPause  bool           `json:"may_pause,omitempty"`  // see setUse
 	Paused    int64          `json:"paused,omitempty"`     // until then the internet does not go through home
 	UseError  string         `json:"use_error,omitempty"`  // why that does not work
-	Services  []Service      `json:"services,omitempty"`   // web pages on the hub
+	Services  []Service      `json:"services,omitempty"`   // web pages on all computers
+	Shows     bool           `json:"shows,omitempty"`      // this computer tells the others about its pages
 	Newer     string         `json:"newer,omitempty"`      // a version that another device has already
 	FilesNr   uint64         `json:"files_nr"`             // changes with every change of the list of files
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
@@ -133,10 +134,11 @@ func (d *daemon) about() About {
 }
 
 func (d *daemon) status() Status {
+	shows := d.sys.Tun != nil && !d.sys.Saving && d.showsPages()
 	d.mu.Lock()
 	h, n, c, starting, problem := d.hub, d.node, d.conf, !d.starting.IsZero(), d.problem
 	d.mu.Unlock()
-	s := Status{Role: "none", FilesNr: d.files().nr.Load(), Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
+	s := Status{Role: "none", Shows: shows, FilesNr: d.files().nr.Load(), Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true
@@ -147,7 +149,12 @@ func (d *daemon) status() Status {
 		if h.st != nil {
 			s.Key = publicKey(h.st.key)
 		}
-		s.Services = h.services
+		s.Services = at(HubID, h.pages.list(), nil)
+		for id, m := range h.members {
+			if list, _ := m.told.reachable(); m.limit == nil {
+				s.Services = append(s.Services, at(id, list, nil)...)
+			}
+		}
 		s.Offers = Offers{c.ShareInternet, c.ShareHome}
 		made := h.st.handshakes()
 		for _, v := range c.Devices {
@@ -176,7 +183,10 @@ func (d *daemon) status() Status {
 		defer n.mu.Unlock()
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin, s.Key = n.st.Name, n.st.Admin, publicKey(n.key)
-		s.Services, s.Use, s.UseError = n.services, n.use, n.problem()
+		s.Services, s.Use, s.UseError = append(at(HubID, n.services, nil), at(n.id, n.pages.list(), n.shut)...), n.use, n.problem()
+		for id, p := range n.peers {
+			s.Services = append(s.Services, at(id, p.info.Services, nil)...)
+		}
 		s.MayPause = n.use.Internet && n.mayPause()
 		if time.Now().Before(n.pausedUntil) {
 			s.Paused = n.pausedUntil.Unix()
@@ -211,6 +221,7 @@ func (d *daemon) status() Status {
 			}
 		}
 	}
+	slices.SortFunc(s.Services, func(a, b Service) int { return cmp.Or(strings.Compare(a.Address, b.Address), int(a.Port)-int(b.Port)) })
 	if s.Role == "none" {
 		if b, err := os.ReadFile(d.file("node.json")); err == nil { // an app has its own switch
 			var st nodeState

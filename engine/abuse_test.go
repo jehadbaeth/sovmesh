@@ -280,7 +280,7 @@ func TestForeignKey(t *testing.T) {
 
 // Everything a device tells about itself is passed on to the others.
 func TestNoise(t *testing.T) {
-	h := &hub{members: map[byte]*member{2: {peerInfo: peerInfo{ID: 2, Name: "pc"}}, 3: {peerInfo: peerInfo{ID: 3, Name: "x"}}}, pairs: map[[2]byte]*pair{},
+	h := &hub{pages: newPages(), members: map[byte]*member{2: {peerInfo: peerInfo{ID: 2, Name: "pc"}}, 3: {peerInfo: peerInfo{ID: 3, Name: "x"}}}, pairs: map[[2]byte]*pair{},
 		st: &station{}, reshare: make(chan struct{}, 1), seenAt: func(byte) string { return "" }, reflector: func() (a netip.AddrPort) { return }, addrs: func() []netip.AddrPort { return nil }, keepCards: func(byte, []string) {}}
 	hk, _ := newKey(t)
 	s, err := newStation(HubID, hk, System{}, 0)

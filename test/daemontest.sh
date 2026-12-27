@@ -2,21 +2,7 @@
 # daemontest.sh MESH_BINARY: the service and its commands on three machines in
 # private namespaces. It needs no root and does not touch the system.
 [ -n "$INSIDE" ] || INSIDE=1 exec unshare -Urnm --pid --fork --kill-child --mount-proc "$0" "$(realpath "$1")" "$(mktemp -d)"
-M=$1; W=$2; cd "$W" || exit 1; fail=0; trap 'rm -rf "$W"' EXIT
-mount -t tmpfs tmpfs /run && mkdir -p /run/netns
-ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; fail=1; fi; }
-in_() { local n=$1; shift; ip netns exec "$n" "$@"; }
-mesh() { local n=$1 c=$2; shift 2; "$M" "$c" -socket "$W/$n.sock" "$@"; }
-start() { mkdir -p $1; in_ $1 setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" run -dir "$W/$1" -socket "$W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
-stop() { eval "kill \$P_$1; wait \$P_$1 2>/dev/null"; }
-state() { mesh $1 status -json | python3 -c 'import json,sys; print(*[d["state"] for d in json.load(sys.stdin)["devices"] if d["name"]==sys.argv[1]])' "$2"; }
-until_() { local i; for i in {1..200}; do [ "$(state $1 $2)" = "$3" ] && return 0; sleep 0.1; done; return 1; }
-reach() { in_ $1 ping -c 3 -i 0.2 -W 1 $2 >/dev/null; }
-ip link add sw type bridge; ip link set sw up
-for x in hub:1 a:2 b:3; do n=${x%:*}
-  ip netns add $n; in_ $n ip link set lo up; ip link add p$n type veth peer name eth0 netns $n
-  ip link set p$n master sw up; in_ $n ip link set eth0 address 00:00:5e:00:53:0${x#*:}; in_ $n ip addr add 10.1.0.${x#*:}/24 brd + dev eth0; in_ $n ip link set eth0 up; start $n
-done
+. "$(dirname "$0")/machines.sh"
 mesh a status | grep -q 'not in a mesh yet'; ok $? "a new computer has no role"
 mesh hub init >/dev/null; ok $? "init"
 code() { mesh hub add $1 | grep -o 'mesh1-.*'; }
@@ -85,13 +71,6 @@ mesh a send phone big.bin > send2.out 2>&1 & X=$!; sleep 2; stop b; start b; wai
 mesh b get -d got >/dev/null; cmp big.bin "got/big (1).bin" && grep -q 'going on' send2.out; ok $? "it goes on where it stopped, and replaces no file"
 in_ a tc qdisc del dev eth0 root
 mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status -json | grep -q '"limited":true' && break; sleep 0.1; done; sleep 1; mesh b send laptop "a b.txt" 2>&1 | grep -q 'no device\|does not answer'; ok $? "a limited device cannot send where it may not reach"
-mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
-mkdir page; echo '<html><title>My &amp; Page</title>' > page/index.html; python3 -c 'import struct,zlib; c=lambda t,d: struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)); open("page/favicon.ico","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">2I5B",16,16,8,2,0,0,0))+c(b"IDAT",zlib.compress((b"\0"+b"\xff\0\0"*16)*16))+c(b"IEND",b""))'; in_ hub python3 -m http.server 3010 -d page >/dev/null 2>&1 & sleep 0.5
-mesh hub services off; mesh hub services on; for _ in {1..80}; do mesh a status | grep -q 'My & Page' && break; sleep 0.1; done
-mesh a status | grep -q 'My & Page *http://10.77.0.1:3010'; ok $? "the hub finds its web page"
-icon() { in_ $1 curl -s --unix-socket $1.sock http://mesh/icon?port=$2 | base64 -d 2>/dev/null | file - | grep -q "PNG image data, 16 x 16"; }
-icon a 3010 && icon hub 3010 && ! icon a 7; ok $? "and its picture"
-mesh hub access phone hub:7 >/dev/null; for _ in {1..50}; do mesh b status | grep -q 'My & Page' || break; sleep 0.1; done; ! mesh b status | grep -q 'My & Page'; ! icon b 3010; ok $? "and shows it only to those who may open it"
 mesh hub access phone all >/dev/null; until_ a phone direct; until_ b laptop direct
 mesh a check > check.out; grep -q '^+ Connected to homelab' check.out && grep -q '^+ phone is connected directly' check.out; ok $? "mesh check on a device"
 mesh hub check | grep -q 'devices are here'; ok $? "mesh check on the hub"

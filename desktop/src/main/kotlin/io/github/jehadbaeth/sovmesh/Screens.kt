@@ -311,6 +311,13 @@ private fun Settings(app: AppState, s: Status) {
                 }
                 Switch(s.stun != "none", { on -> app.run { askServer(on) } }, enabled = s.mayChange && app.busy == null)
             }
+            if (s.running) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Show the web pages of this computer")
+                    Text("sovmesh looks for them by itself, and your other devices find them under Services. Guests see only what they may open.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(s.shows, { on -> app.run { showServices(on) } }, enabled = s.mayChange && app.busy == null)
+            }
             Fact("Version of the service", s.me.version)
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)
         }

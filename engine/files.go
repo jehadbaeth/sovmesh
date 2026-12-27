@@ -189,7 +189,7 @@ func fileID(from byte, name string, size, mtime int64) string {
 // --- the receiver
 
 // serveOwn answers other devices on the built-in stack.
-func (f *files) handler(name func(id byte) string) http.Handler {
+func (f *files) handler(name func(id byte) string) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/file", func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
@@ -624,7 +624,23 @@ func (d *daemon) serveOwn(s *station, name func(id byte) string) {
 		log.Print("files cannot be received: ", err)
 		return
 	}
-	srv := &http.Server{Handler: d.files().handler(name), ReadHeaderTimeout: 20 * time.Second}
+	mux := d.files().handler(name)
+	mux.HandleFunc("GET /icon", func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		a, err := netip.ParseAddr(host)
+		port, bad := strconv.ParseUint(r.URL.Query().Get("port"), 10, 16)
+		if err != nil || !a.Is4() || bad != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		b := d.ownIcon(a.As4()[3], uint16(port))
+		if b == nil {
+			http.Error(w, "there is no picture", http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(b)
+	})
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 20 * time.Second}
 	go func() { <-s.done; srv.Close() }()
 	go func() { _ = srv.Serve(l) }()
 }

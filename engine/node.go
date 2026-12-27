@@ -305,7 +305,10 @@ type node struct {
 	q            quantum
 	secretEvery  time.Duration
 	hubAbilities []string
-	services     []Service
+	services     []Service // on the hub
+	pages        *pages    // on this computer
+	pagesTag     string    // of the list that the hub has
+	shut         []uint16  // pages here that the hub cannot reach
 	use          Use
 	routes       Routes // that are set now
 	routeProblem string
@@ -358,7 +361,7 @@ func startNodeOn(sys System, key []byte, st nodeState, file, only string, locals
 	if err != nil {
 		return nil, err
 	}
-	n := &node{use: sys.use, routes: routes, setRoutes: sys.Routes, reopen: sys.Reopen, reuse: make(chan struct{}, 1),
+	n := &node{pages: newPages(), use: sys.use, routes: routes, setRoutes: sys.Routes, reopen: sys.Reopen, reuse: make(chan struct{}, 1),
 		station: s, file: file, iface: iface, only: only, st: st, peers: map[byte]*peerPath{}, ways: map[way]*wayStats{},
 		about: sys.about(), saver: sys.Saving, restAfter: cmp.Or(sys.restAfter, 2*time.Minute), secretEvery: cmp.Or(sys.secretEvery, secretEvery), start: time.Now(), looked: time.Now(), news: make(chan struct{}, 1), check: make(chan struct{}, 1)}
 	if locals == nil {
@@ -611,6 +614,11 @@ func (n *node) syncOnce(c *http.Client) error {
 		q.WaitMS, q.Tag = holdFor.Milliseconds(), n.tag
 	}
 	n.held = time.Duration(q.WaitMS) * time.Millisecond
+	if list := n.pages.list(); slices.Contains(n.hubAbilities, canPages) && (len(list) > 0 || n.pagesTag != "") {
+		if q.PagesTag = tagOf(list); q.PagesTag != n.pagesTag {
+			q.Pages = &list
+		}
+	}
 	n.mu.Unlock()
 	b, _ := json.Marshal(q)
 	sent := time.Now()
@@ -657,7 +665,8 @@ func (n *node) syncOnce(c *http.Client) error {
 	for i := range r.Peers {
 		r.Peers[i].Name = cmp.Or(cleanName(r.Peers[i].Name), fmt.Sprintf("device-%d", r.Peers[i].ID))
 	}
-	n.hubAbilities, n.limited, n.ends, n.services, n.invites = r.Can, r.Limited, r.Ends, r.Services, r.Invites
+	n.hubAbilities, n.limited, n.ends, n.services, n.invites = r.Can, r.Limited, r.Ends, cleanServices(r.Services), r.Invites
+	n.pagesTag, n.shut = r.PagesTag, r.Shut
 	n.reflector, n.seenAt, n.tag = r.Reflector, r.SeenAt, r.Tag
 	if r.Block[0] == 0 {
 		r.Block = [2]uint16{n.st.BlockFrom, n.st.BlockTo}
@@ -688,7 +697,7 @@ func (n *node) syncOnce(c *http.Client) error {
 			p = &peerPath{sent: map[uint64]time.Time{}}
 			n.peers[i.ID] = p
 		}
-		i.About = i.About.clean()
+		i.About, i.Services = i.About.clean(), cleanServices(i.Services)
 		n.route.guard.set(i.ID, i.Ports)
 		if old := p.info; old.Online != i.Online || old.Public != i.Public || old.Rest != i.Rest || !slices.Equal(old.Addrs, i.Addrs) || old.Name != i.Name {
 			detail("peer", "%s (%d): online %v, resting %v, public %s, addresses %v, %s %s", i.Name, i.ID, i.Online, i.Rest, i.Public, i.Addrs, i.About.OS, i.About.Version)

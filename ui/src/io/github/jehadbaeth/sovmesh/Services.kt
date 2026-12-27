@@ -36,7 +36,7 @@ import androidx.compose.ui.zIndex
 private val StarColour = Color(0xFFE09A1A)
 
 /**
- * All web pages on the devices. Favourites are large and on top, a star (if (calm) Modifier else Modifier.animateItem()) a
+ * All web pages on the devices. Favourites are large and on top, a star moves a
  * page there. [keyboard] names the key for shortcuts, or is empty on a phone.
  */
 @Composable
@@ -107,8 +107,14 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
             ) { Menu(i, now, change, copy) { renaming = i } }
         }
         if (others.isNotEmpty()) item("others", wide) { Heading(if (text.isBlank()) "All others" else "Found", (if (calm) Modifier else Modifier.animateItem())) }
-        items(others, { it.key }, { wide() }) { i ->
-            Line(i, pictures, s.devices.size > 1, (if (calm) Modifier else Modifier.animateItem()), { open(i) }, { change(now.star(i, true)) }) { Menu(i, now, change, copy) { renaming = i } }
+        val computers = others.groupBy { it.address }
+        for ((address, list) in if (text.isBlank()) computers else mapOf("" to others)) {
+            if (text.isBlank() && computers.size > 1) item("on $address", wide) {
+                Text(if (address == s.address) "This computer" else list[0].device.ifEmpty { address }, (if (calm) Modifier else Modifier.animateItem()).padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            items(list, { it.key }, { wide() }) { i ->
+                Line(i, pictures, text.isNotBlank() && s.devices.size > 1, (if (calm) Modifier else Modifier.animateItem()), { open(i) }, { change(now.star(i, true)) }) { Menu(i, now, change, copy) { renaming = i } }
+            }
         }
         if (shown.isEmpty() && text.isNotBlank()) item("nothing", wide) { Text("Nothing fits to “${text.trim()}”.") }
         val hidden = all.filter { it.hidden }
@@ -132,7 +138,7 @@ private fun sentence(s: Status, all: List<Item>): String = when {
     !s.running -> "sovmesh is off. Turn it on under Devices to open these."
     s.starting -> "The network is being set up."
     !s.isHub && !s.homeOk -> "Your home is not reachable now."
-    all.isEmpty() -> "The computer at home looks for its web pages once a minute. What it finds appears here."
+    all.isEmpty() -> "Your computers look for their web pages by themselves. What they find appears here."
     else -> all.count { it.favourite && it.up == false }.let { if (it == 0) "Web pages on your own devices" else if (it == 1) "One favourite does not answer" else "$it favourites do not answer" }
 }
 
@@ -168,7 +174,7 @@ private fun Line(i: Item, pictures: Pictures, device: Boolean, modifier: Modifie
     Picture(i, pictures, 34.dp)
     Column(Modifier.weight(1f)) {
         Text(i.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (i.up == false) "Does not answer" else (if (device && i.device.isNotEmpty()) i.device + ", port " else "Port ") + i.page.port, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(if (i.up == false) "Does not answer" else if (i.closed) "Port ${i.page.port}, only on this computer. Its firewall keeps your other devices out." else (if (device && i.device.isNotEmpty()) i.device + ", port " else "Port ") + i.page.port, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
     Row { menu(); Star(false, i.name, star) }
 }

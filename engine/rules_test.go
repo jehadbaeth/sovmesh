@@ -130,7 +130,7 @@ func TestLimitedDevice(t *testing.T) {
 
 func TestHubGuardsOldReceivers(t *testing.T) {
 	const syn = 2
-	h := &hub{members: map[byte]*member{}, st: &station{route: &router{}}}
+	h := &hub{pages: newPages(), members: map[byte]*member{}, st: &station{route: &router{}}}
 	old, now, guest := &member{}, &member{abilities: abilities}, &member{abilities: abilities, limit: &limit{To: []grant{{ID: 2, Ports: []portRange{{80, 80}}}, {ID: 3, Ports: []portRange{{80, 80}}}}}}
 	old.ID, now.ID, guest.ID = 2, 3, 4
 	h.members[2], h.members[3], h.members[4] = old, now, guest

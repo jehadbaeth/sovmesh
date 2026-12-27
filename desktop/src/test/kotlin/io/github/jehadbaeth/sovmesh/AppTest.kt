@@ -218,7 +218,7 @@ class AppTest {
     }
 
     private fun services() = show("a", place = Place.SERVICES) { app ->
-        until("looks for its web pages")
+        until("look for their web pages")
         onNodeWithText("Add a page").performClick()
         onNodeWithText("Name of the page").performTextInput("Films")
         onNodeWithText("Port, the number after the colon").performTextInput("8096")

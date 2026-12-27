@@ -296,9 +296,11 @@ fun AccessPicker(a: Access, s: Status, self: String, set: (Access) -> Unit) {
             val ports = a.to[key]
             Tick(ports != null, title) { set(a.copy(to = if (it) a.to + (key to "") else a.to - key)) }
             if (ports != null && (name to title) !in nets) Column(Modifier.padding(start = 48.dp)) {
-                if (name == hub) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val address = if (s.isHub && name == s.name) s.address else s.devices.find { it.name == name }?.address
+                val pages = s.services.filter { it.address == address && !it.closed }.map { it.page }
+                if (pages.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val chosen = ports.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    for (x in s.services) FilterChip("${x.port}" in chosen, {
+                    for (x in pages) FilterChip("${x.port}" in chosen, {
                         val p = "${x.port}"
                         set(a.copy(to = a.to + (key to (if (p in chosen) chosen - p else chosen + p).joinToString(","))))
                     }, { Text(x.name) })

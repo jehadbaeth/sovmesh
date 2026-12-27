@@ -60,7 +60,9 @@ data class Status(
     val mayPause: Boolean = false,
     /** Until then, in seconds since 1970, the internet does not go through home. */
     val paused: Long = 0,
-    val services: List<Shortcut> = listOf(),
+    val services: List<Found> = listOf(),
+    /** This computer tells the others about its pages. */
+    val shows: Boolean = false,
     val newer: String = "",
     val filesNr: Long = 0,
     val key: String = "",
@@ -68,6 +70,9 @@ data class Status(
     val running get() = role != "none"
     val isHub get() = role == "hub"
 }
+
+/** A web page that a computer has found on itself. [closed]: the others do not get through to it. */
+data class Found(val address: String, val page: Shortcut, val closed: Boolean = false)
 
 data class Pong(val ms: Float?, val direct: Boolean)
 
@@ -108,7 +113,8 @@ fun parseStatus(json: String): Status {
         useError = j.optString("use_error"),
         mayPause = j.optBoolean("may_pause"),
         paused = j.optLong("paused"),
-        services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls"), it.optString("icon")) } } ?: listOf(),
+        services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Found(it.optString("address"), Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls"), it.optString("icon")), it.optBoolean("closed")) } } ?: listOf(),
+        shows = j.optBoolean("shows"),
         newer = j.optString("newer"),
         filesNr = j.optLong("files_nr"),
         key = j.optString("key"),

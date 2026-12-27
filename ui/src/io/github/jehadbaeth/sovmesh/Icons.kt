@@ -48,16 +48,16 @@ object Signs {
     val settings = sign("settings", "M4 8h9M19 8h1M4 16h1M11 16h9M16 5.400a2.600 2.600 0 1 0 0 5.200a2.600 2.600 0 1 0 0-5.200zM8 13.400a2.600 2.600 0 1 0 0 5.200a2.600 2.600 0 1 0 0-5.200z")
 }
 
-/** The pictures of the services. The hub has drawn them, see icon.go. */
+/** The pictures of the services. The computers have drawn them, see icon.go. */
 class Pictures(private val api: Api, private val decode: (ByteArray) -> ImageBitmap) {
     private val known = ConcurrentHashMap<String, ImageBitmap>()
 
     operator fun get(hash: String): ImageBitmap? = known[hash]
 
     /** Null if there is none now, which is no reason to complain. */
-    suspend fun load(page: Shortcut): ImageBitmap? = known[page.icon] ?: withContext(Dispatchers.IO) {
+    suspend fun load(address: String, page: Shortcut): ImageBitmap? = known[page.icon] ?: withContext(Dispatchers.IO) {
         try {
-            decode(java.util.Base64.getDecoder().decode(api.ask("GET", "/icon?port=${page.port}").trim())).also { known[page.icon] = it }
+            decode(java.util.Base64.getDecoder().decode(api.ask("GET", "/icon?port=${page.port}&on=" + enc(address)).trim())).also { known[page.icon] = it }
         } catch (e: Exception) { null }
     }
 }
@@ -68,7 +68,7 @@ private val COLOURS = listOf(0xFF0C7A5F, 0xFF6D4FD0, 0xFF2B62D9, 0xFFB9532A, 0xF
 /** A service's own picture, or its first letter in a colour that stays the same. */
 @Composable
 fun Picture(i: Item, pictures: Pictures, side: Dp) {
-    val got by produceState(pictures[i.page.icon], i.page.icon) { if (i.page.icon.isNotEmpty()) value = pictures.load(i.page) }
+    val got by produceState(pictures[i.page.icon], i.page.icon) { if (i.page.icon.isNotEmpty()) value = pictures.load(i.address, i.page) }
     val shape = RoundedCornerShape(side * 0.27f)
     val image = got.takeIf { i.page.icon.isNotEmpty() }
     // Many pictures are dark and see-through, so they get a light ground.
