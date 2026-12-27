@@ -19,7 +19,7 @@ TECHNICAL = re.compile(
     r"|too many offers|new offer|for us|another result|newer question|news for the hub|key is in use|store the secret|use the secret|an icon|kind of picture|not a port$|address of the mesh$"
     r"|list of names|beginning of our part|CAP_NET|^the (filters|packet filter|firewall of the kernel|name of our|interface)|other server|asked for version|has no file|list of the update|answer is too long"
     r"|please say|please give|^stopped$|only the hub asks|key file|this (right|works only|can only)|only on the hub|be set on the hub|cannot be limited|there twice|too many rules|port or a range|-remove|past$"
-    r"|only the hub can|bring|place where it stopped|ask first|hub is in no|another program has replaced|there is no interface|^network interface|is not a normal folder|belongs to another user|IPv6 cannot be stopped")
+    r"|only the hub can|bring|place where it stopped|ask first|hub is in no|another program has replaced|there is no interface|^network interface|is not a normal folder|belongs to another user|IPv6 cannot be stopped|^it is being replaced$")
 
 def literals(s):
     """Every text of a Kotlin file: where it begins and ends, and its pieces. A piece in a tuple is code."""
