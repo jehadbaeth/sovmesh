@@ -7,7 +7,7 @@ mount -t tmpfs tmpfs /run && mkdir -p /run/netns
 ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; fail=1; fi; }
 in_() { local n=$1; shift; ip netns exec "$n" "$@"; }
 mesh() { local n=$1 c=$2; shift 2; "$M" "$c" -socket "$W/$n.sock" "$@"; }
-start() { mkdir -p $1; in_ $1 sh -c "mount --bind $W/resolv.$1 /etc/resolv.conf; exec setpriv --bounding-set=-all,+net_admin --inh-caps=-all $M run -dir $W/$1 -socket $W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
+start() { mkdir -p $1; ip netns exec $1 sh -c "mount --bind $W/resolv.$1 /etc/resolv.conf; exec setpriv --bounding-set=-all,+net_admin --inh-caps=-all $M run -dir $W/$1 -socket $W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
 soon() { local end=$((SECONDS + 12)); while [ $SECONDS -lt $end ]; do "$@" && return 0; sleep 0.1; done; return 1; }
 # router: home 192.168.5.0/24, hotel 192.168.7.0/24, internet 203.0.113.0/24
 for n in router hub printer pc net; do ip netns add $n; in_ $n ip link set lo up; done

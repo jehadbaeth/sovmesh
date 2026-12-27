@@ -29,7 +29,7 @@ for x in a:2 b:3; do n=${x%:*}
 done
 plain a timeout 3 "$M" node -key a.key -state a.json -tun mesh0 2>&1 | grep -q 'needs CAP_NET_ADMIN'; ok $? "without the right to create the interface: clear message"
 [ -z "$(in_ a ip -br link show mesh0 2>/dev/null)" ]; ok $? "and nothing left behind"
-in_ a setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" node -key a.key -state a.json -tun mesh0 -status 127.0.0.1:7701 > a.log 2>&1 & NA=$!
+ip netns exec a setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" node -key a.key -state a.json -tun mesh0 -status 127.0.0.1:7701 > a.log 2>&1 & NA=$!
 plain b "$M" node -key b.key -state b.json -tun mesh0 -status 127.0.0.1:7701 > b.log 2>&1 &
 path() { in_ a curl -s -m 2 http://127.0.0.1:7701/status | python3 -c 'import json,sys; print([p["path"] for p in json.load(sys.stdin)["peers"] if p["id"]==3][0])' 2>/dev/null; }
 until_() { local want=$1 i; for i in $(seq "$2"); do [ "$(path)" = "$want" ] && return 0; sleep 0.1; done; return 1; }
@@ -74,7 +74,7 @@ if in_ a tc qdisc add dev eth0 root netem loss 15% 2>/dev/null && in_ hub tc qdi
   sleep 12; until_way eth1 200; ok $? "15 % loss on network 1, a goes to network 2: $(grep -ao 'eth0 loses.*' a.log | tail -1)"
   in_ a ping -c 100 -i 0.02 -W 1 10.77.0.1 | grep -q ' 0% packet loss'; ok $? "no loss to the hub after that"
   in_ a tc qdisc del dev eth0 root; in_ hub tc qdisc del dev eth0 root; : > a.log
-  in_ a ping -i 0.05 -W 1 10.77.0.1 > cut.out & P=$!
+  ip netns exec a ping -i 0.05 -W 1 10.77.0.1 > cut.out & P=$!
   sleep 0.5; in_ hub ip link set eth1 down; until_way eth0 80; ok $? "network 2 goes silent: $(grep -ao 'eth1 loses.*' a.log | tail -1)"
   sleep 1; kill -INT $P; wait $P; echo "      pings during that: $(grep transmitted cut.out)"
   in_ hub ip link set eth1 up

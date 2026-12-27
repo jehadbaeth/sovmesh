@@ -22,7 +22,7 @@ while True:
         if s is out: a = f; home.sendto(d, ("192.168.5.14", 51900))
         elif a: out.sendto(d, a)
 P
-in_ router python3 relay.py & R=$!
+ip netns exec router python3 relay.py & R=$!
 echo "{\"id\":2,\"hub_key\":\"$(cat hub.pub)\",\"hub_addrs\":[\"192.168.5.14:51900\",\"203.0.113.7:51900\"]}" > a.json
 in_ hub tc qdisc add dev eth0 clsact; in_ hub tc filter add dev eth0 ingress pref 1 protocol ip u32 match ip src 192.168.5.2/32 match ip protocol 17 0xff action drop
 in_ hub setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" hub -key hub.key -devices "2=a=$(cat a.pub)" -tun mesh0 > hub.log 2>&1 &

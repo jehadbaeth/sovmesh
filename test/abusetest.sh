@@ -72,7 +72,7 @@ while time.time() - s < 45:
     time.sleep(max(0, s + n / 3000 - time.time()))
 P
 soon 15 in_ guest ping -c 1 -W 1 10.77.0.2 >/dev/null; ok $? "the guest is still connected"
-in_ guest python3 flood.py & F=$!
+ip netns exec guest python3 flood.py & F=$!
 sleep 38; lost=$(in_ pc ping -c 50 -i 0.1 -W 1 10.77.0.1 | grep -o '[0-9.]*% packet loss'); [ "$lost" = "0% packet loss" ]; ok $? "3000 refused packets a second do not disturb the others: $lost"
 kill $F 2>/dev/null
 exit $fail

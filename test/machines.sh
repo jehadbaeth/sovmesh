@@ -5,7 +5,8 @@ mount -t tmpfs tmpfs /run && mkdir -p /run/netns
 ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; fail=1; fi; }
 in_() { local n=$1; shift; ip netns exec "$n" "$@"; }
 mesh() { local n=$1 c=$2; shift 2; "$M" "$c" -socket "$W/$n.sock" "$@"; }
-start() { mkdir -p $1; in_ $1 setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" run -dir "$W/$1" -socket "$W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
+# Not in_ here: an older bash keeps a shell around it, and "stop" would only end that.
+start() { mkdir -p $1; ip netns exec $1 setpriv --bounding-set=-all,+net_admin --inh-caps=-all "$M" run -dir "$W/$1" -socket "$W/$1.sock" >> $1.log 2>&1 & eval "P_$1=$!"; for _ in {1..50}; do mesh $1 status >/dev/null 2>&1 && return; sleep 0.1; done; }
 stop() { eval "kill \$P_$1; wait \$P_$1 2>/dev/null"; }
 state() { mesh $1 status -json | python3 -c 'import json,sys; print(*[d["state"] for d in json.load(sys.stdin)["devices"] if d["name"]==sys.argv[1]])' "$2"; }
 until_() { local i; for i in {1..200}; do [ "$(state $1 $2)" = "$3" ] && return 0; sleep 0.1; done; return 1; }
