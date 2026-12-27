@@ -51,10 +51,20 @@ echo hello > $H/file; $mesh send hub $H/file
 check "a file arrives" 20 has 'file.*done' sudo $H/mesh files -socket $H/s
 
 # A page on a port that nobody would guess.
-mkdir -p $H/web; echo '<html><title>Shelf of books</title></html>' > $H/web/index.html
-python3 -m http.server 34567 -d $H/web > /dev/null 2>&1 & web=$!
-check "the page is there" 60 curl -s -m 2 -o /dev/null http://127.0.0.1:34567/ # it first looks for the name of this computer
-curl -s -m 2 -o /dev/null http://10.77.0.2:34567/ && echo "also over the mesh address" || echo "not over our own mesh address"
+# Not the web server of Python, which hangs on some Macs.
+cat > $H/page.py <<'P'
+import socket
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("0.0.0.0", 34567)); s.listen(20)
+page = b"<html><title>Shelf of books</title></html>"
+while True:
+    c, _ = s.accept(); c.settimeout(5)
+    try: c.recv(9000); c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(page) + page)
+    except OSError: pass
+    c.close()
+P
+python3 $H/page.py & web=$!
+check "the page is there" 20 curl -sS -m 2 -o /dev/null http://127.0.0.1:34567/
+curl -sS -m 3 -o /dev/null http://10.77.0.2:34567/ && echo "also over the mesh address"
 $mesh services off; $mesh services on
 check "it finds a web page on this computer" 40 has 'Shelf of books.*10\.77\.0\.2:34567' $mesh status
 netstat -an -p tcp | grep -E "34567|LISTEN" | head -20; sudo $mesh log -all | grep services | tail -5
