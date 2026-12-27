@@ -12,8 +12,9 @@ const needsRoot = "this needs administrator rights. Please open the terminal wit
 
 const getPeerPID = 0x58000100 // SIO_AF_UNIX_GETPEERPID
 
-// callerID is the user of the program at the other end of the local socket.
-// Root means that it runs with administrator rights, which an administrator's
+// callerID is the user of the program at the other end of the local socket. It
+// goes by a number that Windows gives out again, so it only counts connections.
+// What somebody may do is decided by a ticket, see ticket_windows.go. Root means that it runs with administrator rights, which an administrator's
 // programs normally do not, or as the user of the service itself.
 func callerID(c net.Conn) (caller, bool) {
 	now := time.Now()
@@ -47,15 +48,20 @@ func callerID(c net.Conn) (caller, bool) {
 		return caller{}, false
 	}
 	defer t.Close()
+	who, err := tokenCaller(t)
+	return who, err == nil
+}
+
+func tokenCaller(t windows.Token) (caller, error) {
 	who, err := t.GetTokenUser()
 	if err != nil {
-		return caller{}, false
+		return caller{}, err
 	}
 	own, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
-		return caller{}, false
+		return caller{}, err
 	}
-	return caller{id: who.User.Sid.String(), root: who.User.Sid.Equals(own.User.Sid) || isAdmin(t)}, true
+	return caller{id: who.User.Sid.String(), root: who.User.Sid.Equals(own.User.Sid) || isAdmin(t)}, nil
 }
 
 // isAdmin: the group of administrators is in the token and not only as a promise.

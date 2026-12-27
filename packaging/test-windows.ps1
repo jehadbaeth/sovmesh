@@ -87,6 +87,8 @@ $r = AsGuest 'add tablet'; $r.Substring(0, [Math]::Min(80, $r.Length))
 Check "after being allowed they may" { $r -match 'mesh1-' } 1
 $p = Start-Process powershell "-NoProfile -Command `"try { Get-ChildItem $data\state -ErrorAction Stop; 'OPEN' } catch { 'CLOSED' }; try { Remove-Item $data\run\mesh.sock -Force -ErrorAction Stop; 'GONE' } catch { 'KEPT' }`"" -Credential $cred -WorkingDirectory $pub -Wait -PassThru -RedirectStandardOutput "$pub\o"
 $r = Get-Content "$pub\o"; "$r"
+$p = Start-Process powershell "-NoProfile -Command `"try { Set-Content $data\run\mesh.sock.who x -ErrorAction Stop; 'CHANGED' } catch { 'KEPT' }`"" -Credential $cred -WorkingDirectory $pub -Wait -PassThru -RedirectStandardOutput "$pub\o2"
+Check "nor lead others to a pipe of their own" { (Get-Content "$pub\o2") -contains 'KEPT' } 1
 Check "they cannot read the keys or replace the socket" { ($r -contains 'CLOSED') -and ($r -contains 'KEPT') } 1
 
 # The window starts and stays.

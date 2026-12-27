@@ -28,9 +28,10 @@ import (
 // hub or a device on request. A command line, and later a GUI, talks to it over
 // a local socket. Everybody may ask for the status, only root may change things.
 type daemon struct {
-	dir  string
-	sys  System
-	quit func() // ends the program, the service manager starts it again
+	tickets *tickets // only on Windows
+	dir     string
+	sys     System
+	quit    func() // ends the program, the service manager starts it again
 
 	managing sync.Mutex // one change to the list of devices at a time, taken before all others
 	pinning  sync.Mutex // one PIN at a time, taken before mu
@@ -547,6 +548,20 @@ func (d *daemon) leave() error {
 
 type callerKey struct{} // holds a caller
 
+// TicketHeader tells on Windows who gives the command, see ticket_windows.go.
+const TicketHeader = "Mesh-Ticket"
+
+// known puts the caller of a ticket in the place of the one that the socket has told.
+func (d *daemon) known(h http.Handler) http.Handler {
+	if d.tickets == nil {
+		return h
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		who, _ := d.tickets.take(r.Header.Get(TicketHeader))
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, who)))
+	})
+}
+
 func (d *daemon) permitted(r *http.Request) bool {
 	c, ok := r.Context().Value(callerKey{}).(caller)
 	return ok && d.mayManage(c)
@@ -655,7 +670,7 @@ const maxCalls = 200 // open connections of one user
 func (d *daemon) serve(l net.Listener) error {
 	var mu sync.Mutex
 	open, whose := map[any]int{}, map[net.Conn]any{}
-	srv := &http.Server{Handler: d.commands(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
+	srv := &http.Server{Handler: measured(d.known(d.commands())), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
 		ConnContext: func(c context.Context, n net.Conn) context.Context {
 			uid, ok := callerID(n)
 			var who any
@@ -704,6 +719,9 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	_ = os.Remove(socket)
 	l, err := net.Listen("unix", socket)
 	if err != nil {
+		return err
+	}
+	if d.tickets, err = openTickets(socket); err != nil {
 		return err
 	}
 	if err := openToAll(socket); err != nil { // every change checks the caller

@@ -9,7 +9,7 @@
 - Nobody can join without a code from your hub. A code works once, for 15 minutes.
 - Private keys stay on the device that made them.
 - The service on Linux runs as its own user with a single right, managing network interfaces. Only root and users that you allowed can change its settings. Every program of such a user can do it too: leave the mesh, join another one, send the traffic of this computer through home, and on the hub let new devices in.
-- On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys. Windows answers with the number of a program, and gives such numbers out again. sovmesh therefore refuses a program that is younger than the connection.
+- On Windows the service runs with full system rights, because the network driver needs them. Its program and its keys lie where only administrators can write, and it asks Windows who is at the other end before it obeys. Windows answers with the number of a program, and gives such numbers out again. sovmesh therefore does not rely on it: each command needs a ticket from a named pipe, where Windows tells for certain which user is at the other end. A ticket is good for one command.
 
 ## What you should know
 

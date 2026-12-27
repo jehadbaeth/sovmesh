@@ -148,6 +148,7 @@ The project was called homemesh before 0.6. That name stays in three places on p
 - A device that goes back to a version below 0.8 has to join again, because the hub expects its secret.
 - macOS: a socket that names its card finds no way once there are more exact routes elsewhere, so `outerCard` adds a default route of the card (RTF_IFSCOPE). Tests run only on GitHub: `packaging/test-macos.sh`.
 - Windows: the block does not look at packets of virtual machines and WSL 2, which are forwarded and not sent by a program.
+- On Windows, never wait for the end of a local (AF_UNIX) connection. The news of the close is sometimes lost. Answers of the service tell their length, see `engine/measured.go`. Who gives a command is decided by a ticket, see `engine/ticket_windows.go`.
 - Internet through home knows only IPv4.
 
 - The hub cannot learn its external address if its router does not let it reach itself from inside.

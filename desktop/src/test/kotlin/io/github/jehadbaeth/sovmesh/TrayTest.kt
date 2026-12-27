@@ -23,6 +23,7 @@ class TrayTest {
 
     @Test
     fun iconAndSingleStart() {
+        if (WINDOWS || MAC) return // this is about the desktop bus of Linux
         val panel = DBusConnectionBuilder.forSessionBus().withShared(false).build()
         val opened = AtomicInteger()
         val app = assertNotNull(Desktop.connect(false, { fail("nothing runs yet") }) { opened.incrementAndGet() })

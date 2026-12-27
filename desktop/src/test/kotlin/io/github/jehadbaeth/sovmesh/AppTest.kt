@@ -1,5 +1,6 @@
 package io.github.jehadbaeth.sovmesh
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import java.io.File
 import javax.imageio.ImageIO
@@ -32,8 +33,11 @@ class AppTest {
     private fun ComposeUiTest.shot(name: String, node: SemanticsNodeInteraction = onAllNodes(isRoot()).onLast()) =
         node.captureToImage().toAwtImage().also { ImageIO.write(it, "png", File(shots, "$name.png")) }
 
-    private fun ComposeUiTest.until(text: String, seconds: Long = 15) = waitUntil("shows $text", seconds * 1000) {
-        onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.until(text: String, seconds: Long = 15) = try {
+        waitUntil("shows $text", seconds * 1000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        val there = onAllNodes(SemanticsMatcher("has text") { SemanticsProperties.Text in it.config }).fetchSemanticsNodes().flatMap { it.config[SemanticsProperties.Text] }
+        throw AssertionError("\"$text\" did not come. There is: $there", e)
     }
 
     @Test

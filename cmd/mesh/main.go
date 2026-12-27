@@ -88,6 +88,7 @@ func askPin(socket, method, path, body, pin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	r.Header.Set(engine.TicketHeader, engine.Ticket(socket))
 	if pin != "" {
 		r.Header.Set("Mesh-Pin", pin)
 	}

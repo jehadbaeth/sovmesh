@@ -29,6 +29,7 @@ func stream(ctx context.Context, socket, method, path string, body io.Reader) (*
 	if err != nil {
 		return nil, err
 	}
+	r.Header.Set(engine.TicketHeader, engine.Ticket(socket))
 	res, err := c.Do(r)
 	if err != nil {
 		return nil, fmt.Errorf("the mesh service does not answer, is it installed? (%w)", err)

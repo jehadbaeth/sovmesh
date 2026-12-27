@@ -11,7 +11,7 @@ import java.nio.channels.SocketChannel
 import java.util.Base64
 
 /** The service that belongs to this app. The same as Version in engine/about.go, test.sh compares them. */
-const val VERSION = "0.11.1"
+const val VERSION = "0.11.2"
 
 val WINDOWS = System.getProperty("os.name").startsWith("Windows")
 val MAC = System.getProperty("os.name").startsWith("Mac")
@@ -36,7 +36,22 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
     }
 
     private fun SocketChannel.head(method: String, path: String, length: Long, pin: String = "") =
-        all(ByteBuffer.wrap("$method $path HTTP/1.0\r\nHost: mesh\r\nContent-Length: $length\r\n${if (pin.isEmpty()) "" else "Mesh-Pin: $pin\r\n"}\r\n".toByteArray()))
+        all(ByteBuffer.wrap("$method $path HTTP/1.0\r\nHost: mesh\r\nContent-Length: $length\r\n${if (pin.isEmpty()) "" else "Mesh-Pin: $pin\r\n"}${ticket()}\r\n".toByteArray()))
+
+    /** On Windows the service gives a ticket to know for certain who we are, see ticket_windows.go. */
+    private fun ticket(): String {
+        val pipe = File("$socket.who")
+        if (!WINDOWS || !pipe.exists()) return ""
+        repeat(40) {
+            try {
+                java.io.RandomAccessFile(pipe.readText(), "rw").use { p ->
+                    p.write('?'.code)
+                    return "Mesh-Ticket: " + ByteArray(32).also(p::readFully).decodeToString() + "\r\n"
+                }
+            } catch (_: IOException) { Thread.sleep(25) } // all are busy, or the service starts again
+        }
+        return ""
+    }
 
     private fun SocketChannel.all(b: ByteBuffer) { while (b.hasRemaining()) write(b) }
 
@@ -45,8 +60,12 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
         val start = java.io.ByteArrayOutputStream()
         val buf = ByteBuffer.allocate(64 shl 10)
         var good: Boolean? = null
-        while (read(buf) >= 0) {
+        // The service tells the length. Waiting for the end of the connection is not
+        // enough: Windows sometimes swallows it, and we would wait for ever.
+        var left = Long.MAX_VALUE
+        while (left > 0 && read(buf) >= 0) {
             buf.flip()
+            if (good != null) left -= buf.limit()
             if (good == true) to(buf) else start.write(buf.array(), 0, buf.limit())
             buf.clear()
             if (good != null) continue
@@ -54,9 +73,11 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
             if (end < 0) continue
             good = start.toString(Charsets.ISO_8859_1).split(" ").getOrNull(1) == "200"
             val rest = start.toByteArray().copyOfRange(end + 4, start.size())
+            Regex("(?i)\\r\\ncontent-length: *(\\d+)").find(start.toString(Charsets.ISO_8859_1).take(end))?.let { left = it.groupValues[1].toLong() - rest.size }
             start.reset()
             if (good == true) to(ByteBuffer.wrap(rest)) else start.write(rest)
         }
+        if (good == true && left > 0 && left < Long.MAX_VALUE / 2) throw ServiceError("The connection to the service broke off")
         if (good != true) throw ServiceError(start.toString(Charsets.UTF_8).trim().ifEmpty { "The service gave no answer" })
     }
 
