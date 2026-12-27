@@ -162,7 +162,6 @@ Your internet provider, yes. Apart from that there is one exception, and you can
 ## Limits
 
 - The hub has to be on. While it is off, devices cannot find each other.
-- On macOS the hub cannot be asked to wake other computers.
 - Waking a computer works only over a cable, and only if its BIOS and system are set up for it.
 - After an update to 0.8 a device cannot go back to an older version without joining again, because of the additional keys.
 - Up to 253 devices, one hub.
