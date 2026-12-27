@@ -13,7 +13,7 @@ for s in 16 32 128 256; do
   [ $s = 256 ] || sips -z $((s * 2)) $((s * 2)) desktop/src/main/resources/icon.png --out desktop/build/icon.iconset/icon_${s}x$s@2x.png > /dev/null
 done
 iconutil -c icns -o desktop/build/icon.icns desktop/build/icon.iconset
-(cd desktop && ./gradlew --console=plain -q createDistributable)
+(cd desktop && ../packaging/again.sh ./gradlew --console=plain -q createDistributable)
 app=dist/image/sovmesh.app; cp -R desktop/build/compose/binaries/main/app/sovmesh.app "$app"
 inside=$(find "$app" -name mesh -type f); chmod 755 "$inside" # the packager drops this right
 packaging/licences.sh > "$app/Contents/Resources/THIRD-PARTY-LICENCES.txt"; cp LICENSE "$app/Contents/Resources/LICENSE.txt"

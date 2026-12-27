@@ -49,7 +49,7 @@ jobs:
           else
             keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -alias sovmesh -keyalg RSA -keysize 2048 -validity 2 -dname CN=rehearsal
           fi
-          (cd android && ./gradlew --console=plain -q assembleRelease)
+          (cd android && ../packaging/again.sh ./gradlew --console=plain -q assembleRelease)
           rm "$ANDROID_KEYSTORE_FILE"
           mkdir dist; cp android/app/build/outputs/apk/release/app-release.apk "dist/sovmesh-$(packaging/check-version.sh)-android.apk"
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs dist/*.apk

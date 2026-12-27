@@ -15,7 +15,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$to/mesh.exe" ./cmd/mesh
   printf '\n%s\n%s\n' "================================================================" "wintun.dll (WireGuard LLC)"
   cat dist/wintun/LICENSE.txt; } > dist/THIRD-PARTY-LICENCES.txt
 rm -rf dist/wintun dist/wintun.zip
-(cd desktop && ./gradlew --console=plain -q createDistributable)
+(cd desktop && ../packaging/again.sh ./gradlew --console=plain -q createDistributable)
 v=$("$to/mesh.exe" version)
 iscc=$(command -v iscc || ls "/c/Program Files (x86)/Inno Setup 6/ISCC.exe")
 MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersion=$v" "packaging\\sovmesh.iss"
