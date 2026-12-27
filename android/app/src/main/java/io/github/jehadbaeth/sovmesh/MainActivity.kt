@@ -54,14 +54,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 internal fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     val context = LocalContext.current
-    val colors = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme(primary = Color(0xFF7FD1B9))
-        else -> lightColorScheme(primary = Color(0xFF1F6F5C))
-    }
-    MaterialTheme(colors, content = content)
+    val calm = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    Look(calm = calm, content = content)
 }
 
 @Composable
@@ -229,34 +224,18 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, open: (String)
         r.contents?.let { shown -> scope.launch { tvSays = attempt { Engine.get(context).handOver(shown, forTv) } ?: tvHasIt } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Dot(color)
-                        Text(stringResource(title), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    }
-                    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-                }
-                Switch(s.running || s.starting, { if (it) turnOn() else MeshService.stop(context) })
-            }
-        }
+        MeshTop(stringResource(title), stringResource(text), color) { Switch(s.running || s.starting, { if (it) turnOn() else MeshService.stop(context) }) }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         NewerCard(s.newer, stringResource(R.string.newer_text)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASES))) } }
         if (s.limited) Text(stringResource(R.string.limited) + if (s.ends > 0) " " + stringResource(R.string.until, day(s.ends)) else "", style = MaterialTheme.typography.bodySmall)
+        MeshMap(s, s.name, Modifier.fillMaxWidth().height(420.dp), open = open)
+        if (s.running) Button({ adding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add)) }
+        if (s.devices.count { !it.hub } > ON_NARROW_MAP) {
+            SearchField(s.devices, search) { search = it }
+            Card(Modifier.fillMaxWidth()) { for (d in found(s.devices, search)) DeviceRow(d, s.running) { open(d.address) } }
+        }
         ThroughHomeCard(s, true) { what, on -> Engine.api(context).use(what, on) }
         FilesCard(Files.all, Files.saved, null, false, stringResource(R.string.downloads), Files::stop, { scope.launch(Dispatchers.IO) { runCatching { Engine.api(context).forget(it.id) } } })
-        Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleMedium)
-        SearchField(s.devices, search) { search = it }
-        Card(Modifier.fillMaxWidth()) {
-            for (d in found(s.devices, search)) {
-                DeviceRow(d, s.running) { open(d.address) }
-                HorizontalDivider()
-            }
-            DeviceRow(s.me.copy(address = s.address), s.running, role = stringResource(R.string.my_address), onClick = null)
-        }
-        if (s.running) Button({ adding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add)) }
-        Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
     if (adding) {
         if (s.admin) AddDialog(s, true, { copy(context, "sovmesh", it) }, { adding = false; tvSays = "" }, {

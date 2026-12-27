@@ -1,10 +1,8 @@
 package io.github.jehadbaeth.sovmesh
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.*
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
@@ -22,18 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (dark) darkColorScheme(
-        primary = Color(0xFF7FD1B9), onPrimary = Color(0xFF00382C), secondaryContainer = Color(0xFF23443B), onSecondaryContainer = Color(0xFFCDE8DF),
-        background = Color(0xFF111413), surface = Color(0xFF111413), surfaceVariant = Color(0xFF232827),
-        surfaceContainerHighest = Color(0xFF232827), surfaceContainerHigh = Color(0xFF232827), surfaceContainer = Color(0xFF1B1F1E),
-    ) else lightColorScheme(
-        primary = Color(0xFF1F6F5C), secondaryContainer = Color(0xFFCDE8DF), onSecondaryContainer = Color(0xFF07201A),
-        background = Color(0xFFF8FAF9), surface = Color(0xFFF8FAF9), surfaceVariant = Color(0xFFE9EEEC),
-        surfaceContainerHighest = Color(0xFFE9EEEC), surfaceContainerHigh = Color(0xFFF1F5F3), surfaceContainer = Color(0xFFF1F5F3),
-    )
-    MaterialTheme(colors) { Surface(content = content) }
-}
+fun Theme(dark: Boolean = isSystemInDarkTheme(), calm: Boolean = Local.calm, content: @Composable () -> Unit) = Look(dark, calm) { Surface(content = content) }
 
 fun main(args: Array<String>) {
     val wanted = MutableStateFlow(0) // counts the wishes to see the window

@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,7 +36,7 @@ import androidx.compose.ui.zIndex
 private val StarColour = Color(0xFFE09A1A)
 
 /**
- * All web pages on the devices. Favourites are large and on top, a star moves a
+ * All web pages on the devices. Favourites are large and on top, a star (if (calm) Modifier else Modifier.animateItem()) a
  * page there. [keyboard] names the key for shortcuts, or is empty on a phone.
  */
 @Composable
@@ -51,6 +50,7 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
     val favourites = shown.filter { it.favourite }
     val others = shown.filter { !it.favourite }
     val now by rememberUpdatedState(shelf)
+    val calm = LocalCalm.current
     val grid = rememberLazyGridState()
     val drag = remember { Dragging(grid) }
     val field = remember { FocusRequester() }
@@ -70,7 +70,7 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
         item("title", wide) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Services", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Services", style = MaterialTheme.typography.headlineMedium)
                     Text(sentence(s, all), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton({ adding = true }, enabled = s.devices.isNotEmpty() || s.isHub) { Text("Add a page") }
@@ -85,16 +85,16 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
             )
         }
         if (favourites.isEmpty() && others.isNotEmpty() && text.isBlank()) item("hint", wide) {
-            Text("Tap the star of a page to keep it up here.", Modifier.animateItem(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tap the star of a page to keep it up here.", (if (calm) Modifier else Modifier.animateItem()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (favourites.isNotEmpty()) item("favourites", wide) { Heading("Favourites", Modifier.animateItem()) }
+        if (favourites.isNotEmpty()) item("favourites", wide) { Heading("Favourites", (if (calm) Modifier else Modifier.animateItem())) }
         items(favourites, { it.key }) { i ->
             val held = drag.key == i.key
             val nr = favourites.indexOf(i)
             Tile(
                 i, pictures, if (keyboard.isNotEmpty() && nr < 9) "$keyboard ${nr + 1}" else "Port ${i.page.port}",
                 // The one in the hand follows the hand, the others make room.
-                (if (held) Modifier.zIndex(1f).graphicsLayer { translationX = drag.by.x; translationY = drag.by.y; scaleX = 1.05f; scaleY = 1.05f } else Modifier.animateItem()),
+                (if (held) Modifier.zIndex(1f).graphicsLayer { translationX = drag.by.x; translationY = drag.by.y; scaleX = 1.05f; scaleY = 1.05f } else (if (calm) Modifier else Modifier.animateItem())),
                 if (text.isNotBlank()) Modifier else Modifier.pointerInput(i.key) {
                     val move = { p: PointerInputChange, by: Offset ->
                         p.consume()
@@ -106,16 +106,16 @@ fun ServicesPage(s: Status, shelf: Shelf, pictures: Pictures, keyboard: String, 
                 { open(i) }, { change(now.star(i, false)) },
             ) { Menu(i, now, change, copy) { renaming = i } }
         }
-        if (others.isNotEmpty()) item("others", wide) { Heading(if (text.isBlank()) "All others" else "Found", Modifier.animateItem()) }
+        if (others.isNotEmpty()) item("others", wide) { Heading(if (text.isBlank()) "All others" else "Found", (if (calm) Modifier else Modifier.animateItem())) }
         items(others, { it.key }, { wide() }) { i ->
-            Line(i, pictures, s.devices.size > 1, Modifier.animateItem(), { open(i) }, { change(now.star(i, true)) }) { Menu(i, now, change, copy) { renaming = i } }
+            Line(i, pictures, s.devices.size > 1, (if (calm) Modifier else Modifier.animateItem()), { open(i) }, { change(now.star(i, true)) }) { Menu(i, now, change, copy) { renaming = i } }
         }
         if (shown.isEmpty() && text.isNotBlank()) item("nothing", wide) { Text("Nothing fits to “${text.trim()}”.") }
         val hidden = all.filter { it.hidden }
         if (hidden.isNotEmpty() && text.isBlank()) {
-            item("hidden", wide) { Row(Modifier.animateItem()) { TextButton({ showHidden = !showHidden }) { Text(if (showHidden) "Close the hidden ones" else "${hidden.size} hidden") } } }
+            item("hidden", wide) { Row((if (calm) Modifier else Modifier.animateItem())) { TextButton({ showHidden = !showHidden }) { Text(if (showHidden) "Close the hidden ones" else "${hidden.size} hidden") } } }
             if (showHidden) items(hidden, { "hidden " + it.key }, { wide() }) { i ->
-                Row(Modifier.animateItem().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row((if (calm) Modifier else Modifier.animateItem()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(i.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TextButton({ change(now.hide(i.key, false)) }) { Text("Show again") }
                 }

@@ -46,13 +46,7 @@ internal fun DeviceScreen(d: Device, s: Status, back: () -> Unit) {
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(back) { Text("‹  " + stringResource(R.string.devices)) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Dot(if (running && d.reachable) Green else MaterialTheme.colorScheme.outline)
-            Column(Modifier.padding(start = 14.dp)) {
-                Text(d.title.ifEmpty { T.HOME }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(if (running) stateText(d) else stringResource(R.string.off), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        DeviceHead(d, if (running) stateText(d) else stringResource(R.string.off), running && d.reachable)
         if (d.waiting > 0) {
             InviteCard(d, s, running) { removing = true }
             AccessCard(d, s, true, running) { rules, pin -> Engine.api(context).access(d.name, rules, pin) }

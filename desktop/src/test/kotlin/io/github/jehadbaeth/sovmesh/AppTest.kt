@@ -41,6 +41,11 @@ class AppTest {
         throw AssertionError("\"$text\" did not come. There is: $there", e)
     }
 
+    /** Devices are pictures on a map. Their description has the name, the address and the state. */
+    private fun ComposeUiTest.device(says: String) = onNodeWithContentDescription(says, substring = true)
+    private fun ComposeUiTest.there(says: String, seconds: Long = 15) =
+        waitUntil("the map shows $says", seconds * 1000) { onAllNodesWithContentDescription(says, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
     @Test
     fun wholeStory() {
         val hub = Service("$dir/hub.sock")
@@ -71,8 +76,8 @@ class AppTest {
             onNodeWithText("Code, begins with mesh1-").performTextReplacement(code)
             onNodeWithText("Join").performClick()
             until("You can reach your devices.", 25)
-            until("Connected directly", 25)
-            onNodeWithText("Connected directly", substring = true).performClick()
+            there("Direct", 25)
+            device("Direct").performClick()
             onNodeWithText("Measure").performClick()
             until("of 4", 10); shot("device")
             onNodeWithText("Stop").performClick()
@@ -95,8 +100,8 @@ class AppTest {
             onNodeWithText("Close").performClick()
         }
         show("hub") {
-            until("10.77.0.2")
-            onNodeWithText("10.77.0.2", substring = true).performClick()
+            there("10.77.0.2")
+            device("10.77.0.2").performClick()
             onNodeWithText("May add and remove devices").performScrollTo(); shot("right")
             onAllNodes(isToggleable())[1].performClick()
             onNodeWithText("Settings").performClick()
@@ -134,17 +139,17 @@ class AppTest {
         assertEquals(listOf("laptop", "tablet", "tv"), hub.status().devices.map { it.name })
         assertFails { laptop.remove("tv") }
         show("a") {
-            until("tv.mesh")
-            onNodeWithText("tv.mesh", substring = true).performClick()
+            there("tv")
+            device("tv").performClick()
             until("Nobody has used this code yet"); shot("invitation")
             onNodeWithText("Withdraw this invitation").performScrollTo().performClick()
             onNodeWithText("PIN of your mesh").performTextInput("408216"); shot("withdraw")
             onNodeWithText("Withdraw").performClick()
-            waitUntil("tv gone", 8000) { onAllNodesWithText("tv.mesh", substring = true).fetchSemanticsNodes().isEmpty() }
+            waitUntil("tv gone", 8000) { onAllNodesWithContentDescription("Waiting for its code", substring = true).fetchSemanticsNodes().isEmpty() }
         }
         show("hub", dark = true) {
-            until("tablet".let { "10.77.0.3" })
-            onNodeWithText("10.77.0.3", substring = true).performClick()
+            there("10.77.0.3")
+            device("10.77.0.3").performClick()
             onNodeWithText("Rename").performScrollTo().performClick()
             onNodeWithText("New name").performTextReplacement("my-tablet")
             onNodeWithText("Save").performClick()
@@ -153,7 +158,7 @@ class AppTest {
             until("of 3", 10); shot("hub-dark")
             onNodeWithText("Remove this device").performScrollTo().performClick()
             onNodeWithText("Remove").performClick()
-            waitUntil("tablet gone", 5000) { onAllNodesWithText("10.77.0.3", substring = true).fetchSemanticsNodes().isEmpty() }
+            waitUntil("tablet gone", 5000) { onAllNodesWithContentDescription("10.77.0.3", substring = true).fetchSemanticsNodes().isEmpty() }
         }
         assertEquals(listOf("laptop"), hub.status().devices.map { it.name })
     }
@@ -165,8 +170,8 @@ class AppTest {
         val other = app("a")
         fun taken(name: String) = File(dir, "down-a/$name").let { it.exists() && it.readBytes().contentEquals(bytes) }
         show("hub") { app ->
-            until("10.77.0.2")
-            onNodeWithText("10.77.0.2", substring = true).performClick()
+            there("10.77.0.2")
+            device("10.77.0.2").performClick()
             waitUntil("files are possible", 15_000) { app.status!!.devices.first { it.name == "laptop" }.files }
             onNodeWithText("Send files").performScrollTo().assertIsEnabled()
             val to = app.status!!.devices.first { it.name == "laptop" }
@@ -200,8 +205,8 @@ class AppTest {
         val d = hub.status().devices.first { it.name == "guest" }
         assertTrue(d.access.endsWith(":8096,80-90"), d.access)
         assertTrue(d.ends > System.currentTimeMillis() / 1000 + 6 * 86400)
-        until(d.address)
-        onNodeWithText(d.address, substring = true).performClick()
+        there(d.address)
+        device(d.address).performClick()
         until("(port 8096,80-90)")
         onNodeWithText("Change").performScrollTo(); shot("access")
         onNodeWithText("Change").performClick()

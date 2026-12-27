@@ -47,6 +47,21 @@ object Local {
 
     fun open(url: String) { if (WINDOWS) java.awt.Desktop.getDesktop().browse(java.net.URI(url)) else ProcessBuilder(if (MAC) "/usr/bin/open" else "xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
 
+    /** Whether the person told the system that windows should not move. Asked once. */
+    val calm: Boolean by lazy {
+        fun says(vararg command: String): String = try {
+            val p = ProcessBuilder(*command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            if (p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) p.inputStream.bufferedReader().readText().trim() else { p.destroy(); "" }
+        } catch (e: java.io.IOException) { "" }
+        when {
+            WINDOWS -> says(Service.system("reg.exe"), "query", "HKCU\\Control Panel\\Desktop\\WindowMetrics", "/v", "MinAnimate").endsWith("    0")
+            MAC -> says("/usr/bin/defaults", "read", "com.apple.universalaccess", "reduceMotion") == "1"
+            System.getenv("XDG_CURRENT_DESKTOP").orEmpty().contains("KDE") ->
+                Regex("(?m)^AnimationDurationFactor=(.*)$").find(try { File(config, "kdeglobals").readText() } catch (e: java.io.IOException) { "" })?.groupValues?.get(1)?.trim()?.toDoubleOrNull() == 0.0
+            else -> says("gsettings", "get", "org.gnome.desktop.interface", "enable-animations") == "false"
+        }
+    }
+
     fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 
     /** The list of programs that Windows starts when this user signs in. */

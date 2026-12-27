@@ -23,8 +23,10 @@ enum class Place(val title: String, val sign: ImageVector) {
 /** On a computer the places are at the side, on a phone at the bottom. */
 @Composable
 fun Frame(place: Place, side: Boolean, go: (Place) -> Unit, content: @Composable (Place) -> Unit) {
+    val calm = LocalCalm.current
     val page = @Composable {
         AnimatedContent(place, Modifier.fillMaxSize(), {
+            if (calm) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
             val way = if (targetState > initialState) 1 else -1
             val enter = if (side) slideInVertically(tween(260)) { way * it / 24 } else slideInHorizontally(tween(260)) { way * it / 12 }
             enter + fadeIn(tween(200)) togetherWith fadeOut(tween(90))
@@ -38,7 +40,7 @@ fun Frame(place: Place, side: Boolean, go: (Place) -> Unit, content: @Composable
         Box(Modifier.weight(1f)) { page() }
     } else Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { page() }
-        NavigationBar(windowInsets = WindowInsets(0)) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets(0)) {
             for (p in Place.entries) NavigationBarItem(place == p, { go(p) }, { Icon(p.sign, null) }, label = { Text(p.title) })
         }
     }

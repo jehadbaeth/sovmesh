@@ -1,5 +1,7 @@
 package io.github.jehadbaeth.sovmesh
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -161,44 +163,43 @@ private fun Setup(app: AppState, s: Status) = Page {
 private fun Mesh(app: AppState, s: Status) {
     var chosen by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
+    val calm = LocalCalm.current
     val (title, text, color) = headline(app)
+    val d = s.devices.find { it.address == chosen }
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Dot(color)
-                            Text(title, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text(text, style = MaterialTheme.typography.bodyMedium)
-                    }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val map = (maxHeight - 170.dp).coerceIn(320.dp, 620.dp)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                MeshTop(title, text, color) {
                     if (!s.isHub) Switch(s.running || s.starting, { on -> app.run { turn(on) } }, enabled = s.mayChange && app.busy == null)
                 }
-            }
-            if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
-            if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
-            ThroughHomeCard(s, s.mayChange) { what, on -> app.service.use(what, on) }
-            var search by remember { mutableStateOf("") }
-            SearchField(s.devices, search) { search = it }
-            Card(Modifier.fillMaxWidth()) {
-                for (d in found(s.devices, search)) {
-                    DeviceRow(d, s.running, selected = chosen == d.address) { chosen = d.address }
-                    HorizontalDivider()
+                if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
+                if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
+                Box {
+                    MeshMap(s, s.name, Modifier.fillMaxWidth().height(map), chosen) { chosen = if (chosen == it) null else it }
+                    if (s.running) Button({ adding = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), enabled = s.mayChange, colors = ButtonDefaults.buttonColors(Color(0xFFDFF5EC), Color(0xFF0A2721))) { Text("Add a device") }
+                    if (s.devices.isEmpty() && s.isHub) Text("Next, add your phone or your laptop.", Modifier.align(Alignment.BottomStart).padding(24.dp), color = Color(0xFFDFF5EC))
                 }
-                DeviceRow(s.me.copy(address = s.address), s.running, role = "This computer", onClick = null)
+                if (s.devices.count { !it.hub } > ON_WIDE_MAP) {
+                    var search by remember { mutableStateOf("") }
+                    SearchField(s.devices, search) { search = it }
+                    Card(Modifier.fillMaxWidth()) { for (x in found(s.devices, search)) DeviceRow(x, s.running, selected = chosen == x.address) { chosen = x.address } }
+                }
+                ThroughHomeCard(s, s.mayChange) { what, on -> app.service.use(what, on) }
+                if (d == null) FilesCard(app.files, app.saved, null, false, Local.downloads.name, app::stop, { app.run { forget(it.id) } })
             }
-            if (s.running) Button({ adding = true }, Modifier.fillMaxWidth(), enabled = s.mayChange) { Text("Add a device") }
         }
-        VerticalDivider()
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            val d = s.devices.find { it.address == chosen }
-            when {
-                d != null -> key(d.address) { Details(app, s, d) { chosen = null } }
-                s.devices.isEmpty() && s.isHub -> Text("Next, add your phone or your laptop.")
-                else -> {
-                    Text("Choose a device to see its latency and details, or to send files.")
-                    FilesCard(app.files, app.saved, null, false, Local.downloads.name, app::stop, { app.run { forget(it.id) } })
+        // The last device stays in the closing pane until it is gone.
+        var last by remember { mutableStateOf(d) }
+        if (d != null) SideEffect { last = d }
+        AnimatedVisibility(d != null, enter = if (calm) EnterTransition.None else expandHorizontally(tween(280)) + fadeIn(tween(280)), exit = if (calm) ExitTransition.None else shrinkHorizontally(tween(220)) + fadeOut(tween(160))) {
+            Row(Modifier.width(430.dp)) {
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        (d ?: last)?.let { x -> key(x.address) { Details(app, s, x) { chosen = null } } }
+                    }
+                    IconButton({ chosen = null }, Modifier.align(Alignment.TopEnd).padding(12.dp)) { Icon(Signs.close, "Close the details", Modifier.size(20.dp)) }
                 }
             }
         }
@@ -213,13 +214,7 @@ private fun Mesh(app: AppState, s: Status) {
 private fun Details(app: AppState, s: Status, d: Device, gone: () -> Unit) {
     var removing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Dot(if (s.running && d.reachable) Green else MaterialTheme.colorScheme.outline)
-        Column(Modifier.padding(start = 14.dp)) {
-            Text(d.title.ifEmpty { T.HOME }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text(if (s.running) stateText(d) else "Off", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+    DeviceHead(d, if (s.running) stateText(d) else "Off", s.running && d.reachable)
     if (d.waiting > 0) {
         InviteCard(d, s, s.mayChange) { removing = true }
         AccessCard(d, s, !s.isHub, s.mayChange) { rules, pin -> app.service.access(d.name, rules, pin) }
