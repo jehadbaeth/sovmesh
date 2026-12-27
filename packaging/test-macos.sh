@@ -73,8 +73,12 @@ check "without the hub there is no internet" 1 no way
 hub
 was=$bad; check "it comes back with the hub" 45 home
 if [ $was != $bad ]; then
-  sudo tcpdump -c 20 -ni lo0 udp port 41945 > $H/t2 2>&1 & sleep 5; sudo killall tcpdump; cat $H/t2
-  $mesh status; $mesh log -all | tail -60; echo "-- hub"; tail -20 $H/log; curl -4 -v -m 5 $site 2>&1 | tail -3; netstat -rn -f inet | grep -E 'default|^0/1|^128'; sudo lsof -nP -iUDP | grep mesh
+  sudo tcpdump -c 40 -ni any udp port 53 > $H/t2 2>&1 & sleep 1
+  for q in "@1.1.1.1 example.com" "@1.1.1.1 hub.mesh" "example.net"; do echo "dig $q: $(dig +short +time=6 +tries=1 $q A | tr '\n' ' ')"; done
+  echo "without a name: $(curl -4 -s -o /dev/null -m 5 -w '%{http_code} %{local_ip}' --resolve www.apple.com:443:$(dig +short @1.1.1.1 www.apple.com A | tail -1) $site)"
+  time fresh example.org; way; sudo killall tcpdump; cat $H/t2; scutil --dns | head -20
+  sudo $H/mesh log -socket $H/s -all | tail -15; $mesh log -all | tail -8; sudo pfctl -ss | grep ':53 ' | head -20
+  echo "after telling mDNSResponder"; sudo killall -HUP mDNSResponder; sleep 1; way; sudo killall mDNSResponder; sleep 3; way
 fi
 sudo launchctl kill SIGSTOP $label; sleep 1
 check "a service that hangs lets nothing past" 1 no way
