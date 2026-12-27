@@ -219,6 +219,9 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 		return err
 	}
 	steps = append(steps, []string{"systemctl", "enable", "mesh.service"}, []string{"systemctl", "restart", "mesh.service"})
+	// The running service, if it knows this, keeps the block until the new one is
+	// there. Older ones simply end from it, and start again below.
+	_ = exec.Command("systemctl", "kill", "--kill-whom=main", "-s", "HUP", "mesh.service").Run()
 	for _, a := range steps {
 		if err := run(a...); err != nil {
 			return err

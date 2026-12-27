@@ -25,6 +25,7 @@ type Use struct {
 type Routes struct {
 	Internet bool // all other traffic. IPv6 has to be stopped then, or it would go past home
 	Home     []netip.Prefix
+	names    uint16 // port of localNames
 }
 
 func (r Routes) equal(o Routes) bool {
@@ -94,6 +95,7 @@ func (n *node) routesLoop() {
 			_ = n.setRoutes(Routes{})
 		}
 	}
+	var tried time.Time
 	for {
 		locals := n.locals()
 		k, _ := keyHex(n.st.HubKey) // never changes
@@ -103,8 +105,22 @@ func (n *node) routesLoop() {
 		if !n.hubOK() && n.use.Home { // we cannot know whether we are at home, so nothing changes
 			want.Home = n.routes.Home
 		}
-		same := want.equal(n.routes)
+		if time.Now().Before(n.pausedUntil) {
+			want.Internet = false
+		}
+		same, failed := want.equal(n.routes), n.routeProblem != ""
 		n.mu.Unlock()
+		if same && want.Internet && n.setRoutes != nil {
+			if failed {
+				same = time.Since(tried) < 30*time.Second
+			} else if !stillBlocked() {
+				log.Print("another program has removed the block, setting it again")
+				same = false
+			}
+		}
+		if !same {
+			tried = time.Now()
+		}
 		if !same {
 			n.reroute(want)
 		}
@@ -119,6 +135,7 @@ func (n *node) routesLoop() {
 			t.Stop()
 			if n.setRoutes != nil {
 				_ = n.setRoutes(Routes{})
+				_ = n.serveNames(&Routes{})
 			}
 			return
 		}
@@ -138,7 +155,9 @@ func (n *node) reroute(want Routes) {
 	n.allow(want)
 	err := errors.New("this system cannot do that yet")
 	if n.setRoutes != nil {
-		err = n.setRoutes(want)
+		if err = n.serveNames(&want); err == nil || want.Internet {
+			err = errors.Join(err, n.setRoutes(want))
+		}
 	}
 	if err != nil {
 		log.Print("the routes could not be set: ", err)
@@ -157,6 +176,29 @@ func (n *node) reroute(want Routes) {
 	}
 	n.mu.Unlock()
 }
+
+// serveNames keeps the local name server running while it is needed. Only
+// routesLoop calls it.
+func (n *node) serveNames(r *Routes) (err error) {
+	if !r.Internet {
+		if n.stopNames != nil {
+			n.stopNames()
+			n.stopNames = nil
+		}
+		return nil
+	}
+	if n.stopNames == nil {
+		if n.namesPort, n.stopNames, err = localNames(n.names, n.own.DialContext); err != nil {
+			return err
+		}
+	}
+	r.names = n.namesPort
+	return nil
+}
+
+const pauseFor = 5 * time.Minute
+
+func (n *node) mayPause() bool { return n.reopen == nil && n.setRoutes != nil }
 
 func (n *node) setRoutesAny(r Routes) error {
 	if n.setRoutes == nil {
@@ -196,11 +238,26 @@ func (n *node) allowedIPs(r Routes) string {
 // setUse is "internet on" and so on, on this device.
 func (d *daemon) setUse(text string) error {
 	f := strings.Fields(text)
-	if len(f) != 2 || f[0] != netInternet && f[0] != netHome || f[1] != "on" && f[1] != "off" {
-		return errors.New("please say internet or home, and on or off")
+	if len(f) != 2 || f[0] != netInternet && f[0] != netHome || f[1] != "on" && f[1] != "off" && !(f[0] == netInternet && f[1] == "pause") {
+		return errors.New("please say internet or home, and on or off. For the internet also pause")
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if f[1] == "pause" {
+		n := d.node
+		if n == nil || !d.set.Use.Internet {
+			return errors.New("the internet does not go through home, so there is nothing to pause")
+		}
+		if !n.mayPause() {
+			return errors.New("this device needs no pause, it shows login pages by itself")
+		}
+		n.mu.Lock()
+		n.pausedUntil = time.Now().Add(pauseFor)
+		n.mu.Unlock()
+		log.Printf("internet through home pauses for %s", pauseFor)
+		poke(n.reuse)
+		return nil
+	}
 	if d.hub != nil {
 		return errors.New("this computer is at home already")
 	}
@@ -221,7 +278,7 @@ func (d *daemon) setUse(text string) error {
 			n.mu.Unlock()
 			return fmt.Errorf("the hub does not offer this. Allow it there once: sudo mesh share %s on", f[0])
 		}
-		n.use = s.Use
+		n.use, n.pausedUntil = s.Use, time.Time{}
 		n.mu.Unlock()
 		defer poke(n.reuse)
 	}

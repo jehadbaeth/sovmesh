@@ -85,11 +85,28 @@ mesh hub access pc all >/dev/null; soon sh -c "ip netns exec pc curl -s -m 1 htt
 kill $P_pc; wait $P_pc 2>/dev/null; start pc; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"; ok $? "still so after a restart"
 # a Wi-Fi that hands out routes: to the hub itself, and more exact ones than ours to everything
 hostile() { in_ pc ip route $1 10.77.0.1/32 via 192.168.7.1; in_ pc ip route $1 0.0.0.0/1 via 192.168.7.1; in_ pc ip route $1 128.0.0.0/1 via 192.168.7.1; in_ pc ip -6 route $1 2000::/3 via 2001:db8:7::1; }
+# Programs that insist on the network card, in two ways.
+cat > bound.py <<'P'
+import socket, struct, sys
+kind = socket.SOCK_STREAM if sys.argv[1] == "web" else socket.SOCK_DGRAM
+s = socket.socket(socket.AF_INET, kind); s.settimeout(3)
+if sys.argv[1] == "dns": s.setsockopt(0, 50, struct.pack("!I", socket.if_nametoindex("eth0"))) # IP_UNICAST_IF, as systemd-resolved
+else: s.setsockopt(socket.SOL_SOCKET, 25, b"eth0") # SO_BINDTODEVICE
+if sys.argv[1] != "web": s.sendto(b"\1\2\1\0\0\1\0\0\0\0\0\0\7example\3org\0\0\1\0\1", ("192.168.7.1", 53)); print(socket.inet_ntoa(s.recv(500)[-4:]))
+else: s.connect(("203.0.113.80", 80)); print("CONNECTED")
+P
+: > dns.hotel; [ "$(in_ pc python3 bound.py dns)" = 203.0.113.80 ] && [ ! -s dns.hotel ]; ok $? "names that systemd-resolved wants from the hotel are looked up at home"
+in_ pc python3 bound.py dns2 >/dev/null 2>&1; [ ! -s dns.hotel ]; ok $? "a program bound to the card asks nobody in the hotel"
+! in_ pc python3 bound.py web 2>/dev/null | grep -q CONNECTED; ok $? "and it cannot go past home"
+in_ pc nft delete table inet sovmesh 2>/dev/null; sleep 5; in_ pc nft list tables 2>/dev/null | grep -q sovmesh; ok $? "the block comes back when another program removes it"
+mesh pc use internet pause; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.7.2" && mesh pc status -json | grep -q '"paused"'; ok $? "a pause for the login page of the hotel"
+mesh pc use internet on; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"; ok $? "and back"
 hostile add
 in_ pc ip route get 10.77.0.1 | grep -q 'dev mesh0'; ok $? "the Wi-Fi cannot take over the address of the hub"
 get http://203.0.113.80/ | grep -q 192.168.5.14; ok $? "nor lead traffic past home"
 ! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "nor IPv6"
 kill -9 $P_pc; wait $P_pc 2>/dev/null; ! get http://203.0.113.80/ 1 2 >/dev/null && ! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "after a crash nothing goes past home"
+: > dns.hotel; ! in_ pc python3 bound.py dns 2>/dev/null | grep -q . && ! in_ pc python3 bound.py web 2>/dev/null | grep -q CONNECTED && [ ! -s dns.hotel ]; ok $? "not even names, or programs bound to the card"
 ! in_ pc ping -c 1 -W 1 10.77.0.1 >/dev/null && in_ pc ip route get 10.77.0.1 2>&1 | grep -q unreachable; ok $? "and nobody else gets what is for the hub"
 in_ pc ping -c 1 -W 1 192.168.7.1 >/dev/null; ok $? "the hotel's own network is still there"
 hostile del
@@ -97,12 +114,14 @@ in_ pc sysctl -qw net.ipv6.conf.default.disable_ipv6=1
 start pc; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"
 ! in_ pc curl -s -m 2 'http://[2001:db8:9::80]/' >/dev/null; ok $? "IPv6 stays closed where new interfaces have none"
 in_ pc sysctl -qw net.ipv6.conf.default.disable_ipv6=0
-kill $P_pc; wait $P_pc 2>/dev/null; [ -z "$(in_ pc ip rule | grep 52[67])$(in_ pc ip -6 rule | grep 52[67])" ] && [ "$(get http://203.0.113.80/)" = ::ffff:192.168.7.2 ]; ok $? "a normal stop leaves no rule and the internet works"
+kill -HUP $P_pc; sleep 0.3; kill $P_pc; wait $P_pc 2>/dev/null; ! get http://203.0.113.80/ 1 2 >/dev/null; ok $? "an update leaves no gap"
+start pc; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.5.14"; ok $? "and the new one takes over"
+kill $P_pc; wait $P_pc 2>/dev/null; [ -z "$(in_ pc ip rule | grep 52[67])$(in_ pc ip -6 rule | grep 52[67])$(in_ pc nft list tables)" ] && [ "$(get http://203.0.113.80/)" = ::ffff:192.168.7.2 ]; ok $? "a normal stop leaves no rule and the internet works"
 in_ pc sysctl -qw net.ipv4.conf.all.rp_filter=1 net.ipv4.conf.eth0.rp_filter=1; start pc
 soon sh -c "$M status -socket $W/pc.sock -json | grep -q 'until you switch this off'" && ! get http://203.0.113.80/ 1 2 >/dev/null; ok $? "routes that cannot be set close the internet, with a reason"
 in_ pc sysctl -qw net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.eth0.rp_filter=0
 mesh pc use internet off; mesh pc use home off; soon sh -c "ip netns exec pc curl -s -m 1 http://203.0.113.80/ | grep -q 192.168.7.2"; ok $? "switched off"
-[ -z "$(in_ pc ip rule | grep 527)$(in_ pc ip -6 rule | grep 527)" ]; ok $? "no rule is left"
+clean() { [ -z "$(in_ pc ip rule | grep 527)$(in_ pc ip -6 rule | grep 527)$(in_ pc nft list tables)" ]; }; soon clean; ok $? "no rule is left"
 # the pc comes home: the same network, so nothing takes the way round
 mesh pc use home on; soon sh -c "ip netns exec pc curl -s -m 1 http://192.168.5.9/ | grep -q 192.168.5.14"
 ip link set ppc nomaster; ip link set ppc master br-home; in_ pc ip addr flush dev eth0; in_ pc ip route flush dev eth0; in_ pc ip addr add 192.168.5.2/24 dev eth0; in_ pc ip route add default via 192.168.5.1 dev eth0

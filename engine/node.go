@@ -305,6 +305,9 @@ type node struct {
 	use          Use
 	routes       Routes // that are set now
 	routeProblem string
+	pausedUntil  time.Time // internet through home, see setUse
+	namesPort    uint16    // of localNames
+	stopNames    func()
 	reopening    bool // the app starts us again for other routes
 	setRoutes    func(Routes) error
 	reopen       func()

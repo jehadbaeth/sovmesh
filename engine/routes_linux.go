@@ -42,6 +42,8 @@ var nearby = map[byte][]string{
 	unix.AF_INET6: {"fe80::/10", "fc00::/7", "ff00::/8"},
 }
 
+func stillBlocked() bool { return blocked() }
+
 func markSocket(fd uintptr) error {
 	_ = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_MARK, ourMark) // without the right we set no routes either
 	return nil
@@ -127,6 +129,9 @@ func holdMesh(name string, id byte, bbr bool) error {
 func ReleaseMesh() {
 	releaseHold()
 	clearRules()
+	if err := unblock(); err != nil {
+		detail("routes", "removing the block: %v", err)
+	}
 }
 
 func releaseHold() {
@@ -216,7 +221,15 @@ func strictFilter() bool {
 func routesFor(name string) func(Routes) error {
 	set := setRoutes(name)
 	return func(r Routes) error {
-		err := set(r)
+		// First the block, so that nothing leaves while the rules change.
+		var err error
+		if r.Internet {
+			err = block(name, r.names)
+		}
+		err = errors.Join(err, set(r))
+		if !r.Internet {
+			err = errors.Join(err, unblock())
+		}
 		if err != nil && r.Internet { // going past home would be worse than no internet
 			closeOff()
 		}

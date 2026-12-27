@@ -106,6 +106,8 @@ type Status struct {
 	Can       []string       `json:"can,omitempty"`        // what the hub can do
 	Offers    Offers         `json:"offers,omitzero"`      // what the hub offers this device, or on the hub all
 	Use       Use            `json:"use,omitzero"`         // what this device sends through home
+	MayPause  bool           `json:"may_pause,omitempty"`  // see setUse
+	Paused    int64          `json:"paused,omitempty"`     // until then the internet does not go through home
 	UseError  string         `json:"use_error,omitempty"`  // why that does not work
 	Services  []Service      `json:"services,omitempty"`   // web pages on the hub
 	Newer     string         `json:"newer,omitempty"`      // a version that another device has already
@@ -175,6 +177,10 @@ func (d *daemon) status() Status {
 		s.Role, s.Address, s.HubOK = "device", MeshIP(n.id).String(), n.hubOK()
 		s.Name, s.Admin, s.Key = n.st.Name, n.st.Admin, publicKey(n.key)
 		s.Services, s.Use, s.UseError = n.services, n.use, n.problem()
+		s.MayPause = n.use.Internet && n.mayPause()
+		if time.Now().Before(n.pausedUntil) {
+			s.Paused = n.pausedUntil.Unix()
+		}
 		s.Offers = Offers{n.st.Share.Internet, len(n.st.Share.Home) > 0}
 		s.Limited, s.Ends, s.Can = n.limited, n.ends, n.hubAbilities
 		hub := cmp.Or(n.st.HubName, "hub")

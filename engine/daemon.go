@@ -709,10 +709,20 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	go func() { ended <- d.serve(l) }()
 	if tunName != "" && runtime.GOOS != "windows" {
 		stop := make(chan os.Signal, 1)
-		signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+		signal.Notify(stop, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		go func() {
-			log.Printf("stopping: %v", <-stop)
-			ReleaseMesh()
+			// A newer version is about to take over and asks to keep everything
+			// closed until then. An older one would not know the block.
+			var asked time.Time
+			s := <-stop
+			for ; s == syscall.SIGHUP; s = <-stop {
+				asked = time.Now()
+			}
+			keep := time.Since(asked) < time.Minute
+			log.Printf("stopping: %v, keep the block: %v", s, keep)
+			if !keep {
+				ReleaseMesh()
+			}
 			os.Exit(0)
 		}()
 	}
