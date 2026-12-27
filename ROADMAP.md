@@ -28,6 +28,7 @@ What people expect from an app like this, sorted by how much it helps. "Done" me
 | Names instead of addresses, such as `http://homelab.mesh:3010` | done on Android and Linux |
 | Shortcuts found automatically: the hub looks for web pages on itself | done |
 | Sending files between devices, also from the share menu | done |
+| App for televisions (Android TV, Google TV), joined by scanning its code with the phone | done, tested on an emulator only |
 | Rename a device or the hub | done |
 | Home screen widget, and turning on by itself away from home | planned |
 | Wake a sleeping computer (Wake on LAN) through the hub | done, only over a cable |

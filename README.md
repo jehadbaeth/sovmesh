@@ -16,6 +16,7 @@ Other tools for this come with a company in the middle, where you have an accoun
 > **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
+<p><img src="docs/images/tv.png" height="270" alt="The app on a television"></p>
 
 ## What it does
 
@@ -77,15 +78,19 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 | Arch, EndeavourOS, Manjaro | `.pkg.tar.zst`, with `sudo pacman -U FILE` |
 | A server without a screen, also ARM | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` |
 | Windows 10 (1809) or newer, 64 bit | `windows-setup.exe` |
-| Android 8 or newer | `.apk` |
+| Android 8 or newer, phones and televisions | `.apk` |
 
 1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
 2. **There**, choose “Add a device”. It shows a QR code.
 3. **On your phone**, open sovmesh and scan it. On another computer, paste the code.
 
+4. **On a television** with Android TV or Google TV, open sovmesh. It shows a code of its own. On your phone choose “Add a device”, then “It is a television”, and scan it. No typing with the remote control.
+
 `SHA256SUMS` lists the checksums of all files.
 
 **Windows shows a blue warning** that it does not know the publisher, because the setup program is not signed. Compare the checksum, for example with `certutil -hashfile FILE SHA256`, then choose “More info” and “Run anyway”.
+
+**A television** has no simple way to open a file from the web. Allow “unknown apps” in its settings, and bring the `.apk` there with a file app and a USB stick, a download app, or `adb install FILE` from a computer. The app is new there and has been tested on an emulator of Android TV 16 only. Please [tell us](https://github.com/jehadbaeth/sovmesh/issues) how it goes on yours.
 
 ### Without a window
 

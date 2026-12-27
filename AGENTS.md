@@ -37,6 +37,7 @@ Decided:
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
 | `cmd/mesh/` | Command line, `setup_linux.go` and `setup_windows.go` install the service |
 | `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
+| `engine/reception.go` | How a television gets its invitation from a phone. `Tv.kt` and `Boot.kt` in the app are for televisions |
 | `engine/logbook.go` | `detail(area, ...)` writes to the log that people can read. Never codes, PINs, keys or visited websites |
 | `engine/quantum.go` | Secrets from ML-KEM-768 for the handshakes |
 | `engine/rules.go` | What a limited device may reach, enforced by the receiver |

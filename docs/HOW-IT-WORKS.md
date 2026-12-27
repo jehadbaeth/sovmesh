@@ -25,6 +25,8 @@ sequenceDiagram
 
 The code holds the addresses of the hub, its public key and a secret. So the new device knows that it talks to the right hub, and the hub knows that the device was invited. The private key of the device is made on the device and is never sent.
 
+**A television** has no camera and no good keyboard, so it is the other way round. It shows a code with a fresh public key and its address in the home network. The phone scans it, encrypts the invitation for that key (HPKE with X25519 and ChaCha20-Poly1305), and sends it there through the home network. Who listens in the Wi-Fi or has photographed the screen cannot read it. The television proves with its answer that it has the right key. After one invitation it stops listening.
+
 ## How devices find each other
 
 At home this is easy: devices in the same network can just call each other. Outside there are two obstacles.
