@@ -47,8 +47,15 @@ fresh() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; dscache
 echo "before: $(way), our card is $card"
 check "past home first" 10 past
 sudo $H/mesh share -socket $H/s internet on
-$mesh use internet on
-check "the internet goes through home" 60 home
+check "the device may use it" 10 $mesh use internet on
+check "the internet goes through home" 30 home
+if [ $bad != 0 ]; then # what it looks like from inside
+  (sudo tcpdump -c 12 -ni "$card" udp port 41945 > $H/t1 2>&1 & sudo tcpdump -c 12 -ni lo0 udp port 41945 > $H/t2 2>&1 & sleep 6; sudo killall tcpdump); echo "-- card"; cat $H/t1; echo "-- lo0"; cat $H/t2
+  curl -4 -v -m 5 $site 2>&1 | tail -5; dig +time=2 +tries=1 example.com | tail -5; $mesh ping -c 2 hub; ping -c 2 -t 3 10.77.0.1
+  route -n get "$own"; route -n get -ifscope "$card" "$own"; $mesh log -all | tail -30; tail -20 $H/log; sudo pfctl -a com.apple/sovmesh -vsr; sudo pfctl -a com.apple/sovmesh -vsn; sudo pfctl -s info | head -5
+  echo "-- with a route for the card"; sudo route -n add -host "$own" -ifscope "$card" -interface lo0; route -n get -ifscope "$card" "$own"; sleep 8; way; $mesh ping -c 2 hub
+  exit 1
+fi
 $mesh status; netstat -rn -f inet | head -12; sudo pfctl -a com.apple/sovmesh -s nat; sudo pfctl -a com.apple/sovmesh -sr
 check "names work" 10 fresh example.com
 check "names of a program that insists on a server" 5 name @1.1.1.1
