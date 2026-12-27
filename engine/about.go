@@ -17,7 +17,7 @@ import (
 
 // Version of this program. Devices tell each other, so a UI can show which one
 // needs an update.
-const Version = "0.14.0"
+var Version = "0.14.0" // not const: tests of the updates build others
 
 // About is what a device tells the others about itself.
 type About struct {
@@ -112,6 +112,7 @@ type Status struct {
 	Services  []Service      `json:"services,omitempty"`   // web pages on all computers
 	Shows     bool           `json:"shows,omitempty"`      // this computer tells the others about its pages
 	Newer     string         `json:"newer,omitempty"`      // a version that another device has already
+	Updates   *Updates       `json:"updates,omitempty"`    // see update.go
 	FilesNr   uint64         `json:"files_nr"`             // changes with every change of the list of files
 	PinSet    bool           `json:"pin_set,omitempty"`    // on the hub: whether other devices can manage the mesh at all
 	Stun      string         `json:"stun,omitempty"`       // on the hub: the server that tells its IPv4 address, or none
@@ -135,10 +136,11 @@ func (d *daemon) about() About {
 
 func (d *daemon) status() Status {
 	shows := d.sys.Tun != nil && !d.sys.Saving && d.showsPages()
+	updates := d.updates()
 	d.mu.Lock()
 	h, n, c, starting, problem := d.hub, d.node, d.conf, !d.starting.IsZero(), d.problem
 	d.mu.Unlock()
-	s := Status{Role: "none", Shows: shows, FilesNr: d.files().nr.Load(), Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
+	s := Status{Role: "none", Shows: shows, Updates: updates, FilesNr: d.files().nr.Load(), Starting: starting, Problem: problem, Me: d.about(), Devices: []DeviceStatus{}}
 	switch {
 	case h != nil:
 		s.Role, s.Address, s.HubOK = "hub", MeshIP(HubID).String(), true

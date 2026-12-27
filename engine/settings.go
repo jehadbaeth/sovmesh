@@ -16,7 +16,8 @@ type settings struct {
 	Use      Use      `json:"use,omitzero"`
 	Off      bool     `json:"off,omitempty"`
 	// Web pages on this computer. The hub has the same in its own settings.
-	HideServices bool `json:"hide_services,omitempty"`
+	HideServices bool   `json:"hide_services,omitempty"`
+	Updates      string `json:"updates,omitempty"` // see update.go, empty: tell
 }
 
 // caller is who sent a command over the local socket: the number of a user, or

@@ -109,6 +109,38 @@ PathChanged=/run/mesh/hosts
 WantedBy=multi-user.target
 `
 
+// Updates need all rights, which the service does not have. It can only wake this
+// one up, see engine/update.go.
+const (
+	updateUnit = "/etc/systemd/system/mesh-update.service"
+	updatePath = "/etc/systemd/system/mesh-update.path"
+)
+
+const updateUnitText = unitMark + `
+[Unit]
+Description=Installs a new version of sovmesh
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=` + program + ` apply-update
+StateDirectory=mesh-update
+StateDirectoryMode=0755
+PrivateTmp=yes
+ProtectHome=yes
+`
+
+const updatePathText = unitMark + `
+[Unit]
+Description=Waits until sovmesh asks for its update
+
+[Path]
+PathChanged=/run/mesh/update
+
+[Install]
+WantedBy=multi-user.target
+`
+
 // The service starts only when there is a network already. If the internet of this
 // computer goes through home, this closes it before that.
 //
@@ -197,6 +229,11 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 		if err := removeNames(); err != nil {
 			return err
 		}
+		if _, err := os.Stat(updatePath); err == nil {
+			if err := errors.Join(run("systemctl", "disable", "--now", "mesh-update.path"), run("rm", "-f", updatePath, updateUnit), run("rm", "-rf", engine.UpdateDir)); err != nil {
+				return err
+			}
+		}
 		if _, err := os.Stat(blockUnit); err == nil {
 			if err := errors.Join(run("systemctl", "disable", "mesh-block.service"), run("rm", "-f", blockUnit)); err != nil {
 				return err
@@ -242,10 +279,10 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 			return err
 		}
 	}
-	if err := errors.Join(write(unitFile, unit), write(blockUnit, blockUnitText)); err != nil {
+	if err := errors.Join(write(unitFile, unit), write(blockUnit, blockUnitText), write(updateUnit, updateUnitText), write(updatePath, updatePathText)); err != nil {
 		return err
 	}
-	steps := [][]string{{"systemctl", "enable", "mesh-block.service"}}
+	steps := [][]string{{"systemctl", "enable", "mesh-block.service"}, {"systemctl", "enable", "--now", "mesh-update.path"}}
 	if names {
 		if err := errors.Join(write(namesUnit, namesUnitText), write(namesPath, namesPathText)); err != nil {
 			return err

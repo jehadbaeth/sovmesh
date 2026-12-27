@@ -40,6 +40,8 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh wake NAME            start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
   mesh report               a text for somebody who helps you, without names and addresses
+  mesh update               install the newest version, and go back if it does not work here
+  mesh update check|off|tell|install  only look, or what happens by itself with new versions
   mesh services on|off      tell your other devices which web pages are on this computer
   mesh on, mesh off         switch the connection of this device
   mesh log                  what the service has done, -f goes on, -all gives everything
@@ -472,6 +474,11 @@ func command(name string, args []string) {
 		_, err := change(*socket, "/rename", f.Arg(0)+" "+f.Arg(1))
 		fail(err)
 		fmt.Println("It can be reached as " + f.Arg(1) + ".mesh now.")
+	case "apply-update": // called by the system as root, see setup_linux.go
+		fail(applyUpdate(*socket))
+	case "update":
+		_ = f.Parse(args)
+		fail(update(*socket, f.Arg(0)))
 	case "apply-names": // called by the system as root, see setup_linux.go
 		fail(engine.ApplyHosts("/run/mesh/hosts", engine.HostsFile()))
 	case "join":

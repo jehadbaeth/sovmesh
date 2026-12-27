@@ -48,6 +48,7 @@ type daemon struct {
 	problem  string  // why that failed
 	routes   *Routes // see System.routes
 	box      *files  // use files()
+	update   updater
 }
 
 type hubConfig struct {
@@ -653,6 +654,7 @@ func (d *daemon) commands() *http.ServeMux {
 	change("/wake", func(r *http.Request) (string, error) { return "", d.wake(text(r)) })
 	change("/use", func(r *http.Request) (string, error) { return "", d.setUse(text(r)) })
 	change("/services", func(r *http.Request) (string, error) { return "", d.setServices(text(r)) })
+	change("/update", func(r *http.Request) (string, error) { return "", d.setUpdates(text(r)) })
 	change("/stun", func(r *http.Request) (string, error) { return "", d.setStun(text(r)) })
 	change("/pin", func(r *http.Request) (string, error) { return "", d.setPin(text(r)) })
 	change("/admin", func(r *http.Request) (string, error) { return "", d.setAdmin(text(r), true) })
@@ -718,7 +720,7 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	if err := openBook(dir); err != nil {
 		log.Print("no logbook: ", err)
 	}
-	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }, busy: true}
+	d := &daemon{dir: dir, sys: Interface(tunName), quit: func() { os.Exit(3) }, busy: true, update: updater{now: make(chan struct{}, 1)}}
 	if c, err := net.DialTimeout("unix", socket, time.Second); err == nil {
 		c.Close()
 		return errors.New("the service is already running")
@@ -773,6 +775,9 @@ func RunDaemon(dir, socket, tunName string, names bool) error {
 	d.mu.Unlock()
 	if tunName != "" && names {
 		go d.publishNames(namesFile(socket))
+	}
+	if tunName != "" {
+		go d.updateLoop()
 	}
 	log.Printf("READY as %s", d.status().Role)
 	return <-ended
