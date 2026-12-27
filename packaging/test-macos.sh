@@ -11,7 +11,7 @@ check() { # TEXT SECONDS COMMAND...
   done
   echo "ok    $text"
 }
-has() { local p=$1; shift; "$@" 2>&1 | grep -qE -- "$p"; }
+has() { local p=$1 out; shift; out=$("$@" 2>&1); echo "$out"; grep -qE -- "$p" <<< "$out"; }
 no() { ! "$@"; }
 # Or the machine could not even tell GitHub that something is wrong.
 trap 'sudo pfctl -a com.apple/sovmesh -F all > /dev/null 2>&1; sudo /tmp/h/mesh uninstall > /dev/null 2>&1' EXIT
@@ -28,7 +28,7 @@ if ls dist/*.dmg > /dev/null 2>&1; then # as a person would, from the disk image
   xattr -d com.apple.quarantine $H/mesh # a terminal would refuse it, the app does not start it by itself
 else CGO_ENABLED=0 go build -trimpath -o $H/mesh ./cmd/mesh; fi
 # The app asks for the password with this, and hands over the words like so. Root is not asked.
-check "a command with administrator rights" 5 has '^a b;c$' sudo osascript -e 'on run words' -e 'set c to ""' -e 'repeat with w in words' -e 'set c to c & quoted form of w & " "' -e 'end repeat' -e 'do shell script c with prompt "x" with administrator privileges' -e 'end run' /bin/echo 'a b;c'
+check "a command with administrator rights" 5 has "^a b;c it's\$" sudo osascript -e 'on run argv' -e 'set c to ""' -e 'repeat with a in argv' -e 'set c to c & quoted form of (a as text) & " "' -e 'end repeat' -e 'do shell script c with prompt "x" with administrator privileges' -e 'end run' /bin/echo 'a b;c' "it's"
 check "it installs" 1 sudo $H/mesh install -manager "$USER"
 check "it answers" 5 has "not in a mesh yet" $mesh status
 check "nobody else may replace the program" 1 [ "$(stat -L -f '%Su %Lp' $mesh)" = "root 755" ]
@@ -63,15 +63,15 @@ sudo ifconfig "$card" inet6 2001:db8::1 prefixlen 64 alias; sleep 3
 seen() { # 4 or 6
   local to=2001:db8::$((RANDOM % 9000 + 1000)) # macOS remembers where nobody has answered
   sudo tcpdump -ni "$card" udp port 9999 or icmp6 > $H/seen 2> /dev/null & sleep 2
-  python3 - "$1" "$card" "$to" <<'P'
+  if [ $1 = 6 ]; then ping6 -c 2 $to > /dev/null; else python3 - "$card" <<'P'
 import socket, sys
-six = sys.argv[1] == "6"
-s = socket.socket(socket.AF_INET6 if six else socket.AF_INET, socket.SOCK_DGRAM)
-if not six: s.setsockopt(socket.IPPROTO_IP, 25, socket.if_nametoindex(sys.argv[2])) # IP_BOUND_IF
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.setsockopt(socket.IPPROTO_IP, 25, socket.if_nametoindex(sys.argv[1])) # IP_BOUND_IF
 for _ in range(3):
-    try: s.sendto(b"x", (sys.argv[3] if six else "203.0.113.9", 9999))
+    try: s.sendto(b"x", ("203.0.113.9", 9999))
     except OSError as e: print(e, file=sys.stderr)
 P
+  fi
   sleep 1; sudo killall tcpdump; sleep 1; grep -cE "\.9999|has $to" $H/seen
 }
 check "without the block IPv6 leaves" 20 has '^[1-9]' seen 6

@@ -127,7 +127,7 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
 
         /** macOS asks in its own window. The words go in as arguments, never as a part of the script. */
         private fun asMacAdministrator(vararg command: String) {
-            val script = listOf("on run words", "set c to \"\"", "repeat with w in words", "set c to c & quoted form of w & \" \"", "end repeat",
+            val script = listOf("on run argv", "set c to \"\"", "repeat with a in argv", "set c to c & quoted form of (a as text) & \" \"", "end repeat",
                 "do shell script c with prompt \"sovmesh sets up its background service.\" with administrator privileges", "end run")
             val p = ProcessBuilder(listOf("/usr/bin/osascript") + script.flatMap { listOf("-e", it) } + command).redirectErrorStream(true).start()
             val out = p.inputStream.bufferedReader().readText().trim()
