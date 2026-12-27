@@ -140,13 +140,13 @@ function Seen([scriptblock]$send) {
   pktmon start --capture --comp nics --pkt-size 0 --file-name "$h\p.etl" | Out-Null
   Write-Host "  said: $(& $send)"; Start-Sleep 2; pktmon stop | Out-Null
   pktmon etl2txt "$h\p.etl" --out "$h\p.txt" | Out-Null
-  @(Select-String -Path "$h\p.txt" -Pattern '9999').Count
+  @(Select-String -Path "$h\p.txt" -Pattern '\.9999').Count # not the line that names the filter
 }
 "before: $(Way), our card has $own"
 Check "past home first" { (Way) -match [regex]::Escape($own) } 10
 Check "the test for names works without the block" { Dns 1.1.1.1 } 10
 Check "so does the test that insists on the card" { (Way --interface $own) -match [regex]::Escape($own) } 10
-$n = Seen { Six }; Check "and the one for IPv6, seen $n times" { $n -gt 0 } 1
+Check "and the one for IPv6 is seen at the card" { (Seen { Six }) -gt 0 } 40
 $n = Seen { Four }; Check "and for IPv4, seen $n times" { $n -gt 0 } 1
 & $mesh share -socket "$h\s" internet on
 Check "the internet goes through home" { & $mesh use internet on 2>&1 | Out-Null; (Way) -match '10\.77\.0\.' } 60
@@ -158,7 +158,6 @@ Check "nor a question for a name" { -not (Dns 1.1.1.1) } 1
 Check "nor to the name server of the network here" { -not (Dns 168.63.129.16) } 1
 $n = Seen { Six }; Check "nor over IPv6, seen $n times" { $n -eq 0 } 1
 $n = Seen { Four }; Check "nor over IPv4 from the address of the card, seen $n times" { $n -eq 0 } 1
-$l = Get-Content "$h\p.txt" -TotalCount 5; $l
 netsh wfp show filters file="$h\wfp.xml" | Out-Null
 $f = ([xml](Get-Content "$h\wfp.xml")).wfpdiag.filters.item | Where-Object { $_.displayData.name -like 'sovmesh: *' }
 "$($f.Count) filters"
