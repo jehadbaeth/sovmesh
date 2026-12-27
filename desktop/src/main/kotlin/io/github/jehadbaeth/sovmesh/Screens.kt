@@ -91,6 +91,15 @@ private fun Install(app: AppState) = Page {
 private fun Permission(app: AppState, s: Status) {
     val old = s.me.version != VERSION
     if (s.mayChange && !old) return
+    if (newer(s.me.version, VERSION)) { // our own program would bring the old service back
+        if (s.updates.step.isEmpty()) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.tertiaryContainer)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("The background service is newer than this app. Please get version ${s.me.version} of the app too.", Modifier.weight(1f))
+                TextButton({ Local.open(RELEASES) }) { Text("Get it") }
+            }
+        }
+        return
+    }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.tertiaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -173,7 +182,8 @@ private fun Mesh(app: AppState, s: Status) {
                 MeshTop(title, text, color) {
                     if (!s.isHub) Switch(s.running || s.starting, { on -> app.run { turn(on) } }, enabled = s.mayChange && app.busy == null)
                 }
-                if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
+                UpdateCard(s.updates, s.mayChange && app.busy == null, { Local.open(RELEASES) }, if (s.updates.can) ({ app.run { update("now") } }) else null)
+                if (s.me.version == VERSION && s.updates.version.isEmpty() && s.updates.step.isEmpty()) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
                 if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
                 Box {
                     MeshMap(s, s.name, Modifier.fillMaxWidth().height(map), chosen) { chosen = if (chosen == it) null else it }
@@ -318,6 +328,7 @@ private fun Settings(app: AppState, s: Status) {
                 }
                 Switch(s.shows, { on -> app.run { showServices(on) } }, enabled = s.mayChange && app.busy == null)
             }
+            UpdateSetting(s.updates, s.mayChange && app.busy == null) { what -> app.run { update(what) } }
             Fact("Version of the service", s.me.version)
             Text("Everything else is on the command line, see: mesh help", style = MaterialTheme.typography.bodySmall)
         }

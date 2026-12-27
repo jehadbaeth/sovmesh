@@ -19,6 +19,8 @@ jobs:
       - run: packaging/build-windows.sh
         shell: bash
       - run: packaging/test-windows.ps1
+      - run: packaging/test-update.sh
+        shell: bash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with: {name: windows-picture, path: screen.png, if-no-files-found: ignore}

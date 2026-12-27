@@ -33,6 +33,7 @@ fun main(args: Array<String>) {
         LaunchedEffect(visible) {
             while (true) {
                 app.refresh()
+                if (app.shouldRestart) { Local.restart(visible); exitApplication(); return@LaunchedEffect }
                 delay(if (visible) 1000 else 5000)
                 // Without an icon there would be no way back to the window.
                 if (!visible && desktop?.hasTray != true) visible = true
@@ -95,12 +96,22 @@ class AppState(val service: Service, private val downloads: File = Local.downloa
         status = withContext(Dispatchers.IO) { try { service.status() } catch (e: Exception) { null } }
         checked = true
         val s = status ?: return
+        // An update has replaced this app too. Windows closes and opens it from outside.
+        if (!WINDOWS && s.me.version != seen && s.updates.step.isEmpty()) {
+            replaced = newer(s.me.version, VERSION) && Local.canAutostart && withContext(Dispatchers.IO) { Service.bundledVersion() } == s.me.version
+            seen = s.me.version
+        }
         for ((d, here) in watch.look(s, watched, System.currentTimeMillis() / 1000))
             tell(d.title, if (here) "It is back." else "It is not reachable any more.")
         arrange(shelf.refreshed(s))
         if (place == null && s.running && !s.starting) place = Place.start(Local.place, s, shelf)
         if (s.mayChange) withContext(Dispatchers.IO) { takeFiles(s) }
     }
+
+    private var seen = VERSION
+    private var replaced = false
+    /** The app on the disk is newer than the one that runs, and nothing is going on here. */
+    val shouldRestart get() = replaced && busy == null && !saving.get() && files.none { it.state == "running" }
 
     private val watch = Watch()
     var watched by mutableStateOf(Local.watched)

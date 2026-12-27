@@ -334,6 +334,49 @@ fun NewerCard(newer: String, text: String, open: (() -> Unit)?) {
     }
 }
 
+/** A new version, how far it is, and why it did not work. [install] is null where that is not possible. */
+@Composable
+fun UpdateCard(u: Updates, enabled: Boolean, get: () -> Unit, install: (() -> Unit)?) {
+    if (u.step.isEmpty() && u.version.isEmpty() && u.why.isEmpty()) return
+    val bad = u.step.isEmpty() && u.why.isNotEmpty()
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(if (bad) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (u.step.isNotEmpty()) {
+                Text("Update: ${u.step}")
+                if (u.step == "downloading") LinearProgressIndicator({ u.done / 100f }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("The connection is away for a few seconds. If the new version does not work here, the old one comes back.", style = MaterialTheme.typography.bodySmall)
+                return@Column
+            }
+            Text(if (bad) "The update did not work" else "Version ${u.version} is there")
+            if (bad) Text(u.why, style = MaterialTheme.typography.bodySmall)
+            if (u.version.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (install != null) Button(install, enabled = enabled) { Text(if (bad) "Try again" else "Update now") }
+                TextButton(get) { Text("What is new") }
+            }
+        }
+    }
+}
+
+/** What happens by itself with new versions. */
+@Composable
+fun UpdateSetting(u: Updates, enabled: Boolean, set: (String) -> Unit) {
+    if (u.mode.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("New versions")
+        Text(
+            when {
+                u.mode == "off" -> "sovmesh does not look for them."
+                u.error.isNotEmpty() -> u.error
+                else -> "sovmesh asks GitHub once a day. GitHub sees your address, but nothing about your mesh."
+            }, style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((what, text) in listOf("off" to "Off", "tell" to "Tell me", "install" to "Install by itself"))
+                if (what != "install" || u.can) FilterChip(u.mode == what, { set(what) }, { Text(text) }, enabled = enabled)
+        }
+    }
+}
+
 const val QUANTUM = "Also safe from future quantum computers (ML-KEM-768)"
 const val NO_QUANTUM = "Strong, but not safe from future quantum computers yet. It becomes so when both devices and home have the newest version."
 

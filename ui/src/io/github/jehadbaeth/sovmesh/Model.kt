@@ -66,6 +66,7 @@ data class Status(
     val newer: String = "",
     val filesNr: Long = 0,
     val key: String = "",
+    val updates: Updates = Updates(),
 ) {
     val running get() = role != "none"
     val isHub get() = role == "hub"
@@ -73,6 +74,17 @@ data class Status(
 
 /** A web page that a computer has found on itself. [closed]: the others do not get through to it. */
 data class Found(val address: String, val page: Shortcut, val closed: Boolean = false)
+
+/** What the engine knows about new versions, see engine/update.go. [mode] is empty if it is older than that. */
+data class Updates(val mode: String = "", val version: String = "", val checked: Long = 0, val error: String = "", val can: Boolean = false, val step: String = "", val done: Int = 0, val failed: String = "", val why: String = "")
+
+/** Whether version [a] is newer than [b]. */
+fun newer(a: String, b: String): Boolean {
+    fun parts(s: String): List<Int>? = s.split(".").map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
+    val x = parts(a) ?: return false
+    val y = parts(b) ?: return false
+    return x.zip(y).firstOrNull { (p, q) -> p != q }?.let { (p, q) -> p > q } ?: false
+}
 
 data class Pong(val ms: Float?, val direct: Boolean)
 
@@ -118,6 +130,7 @@ fun parseStatus(json: String): Status {
         newer = j.optString("newer"),
         filesNr = j.optLong("files_nr"),
         key = j.optString("key"),
+        updates = j.optJSONObject("updates")?.let { Updates(it.optString("mode"), it.optString("version"), it.optLong("checked"), it.optString("error"), it.optBoolean("can"), it.optString("step"), it.optInt("done"), it.optString("failed"), it.optString("why")) } ?: Updates(),
     )
 }
 

@@ -71,6 +71,12 @@ object Local {
 
     private val autostart = if (MAC) File(System.getProperty("user.home"), "Library/LaunchAgents/io.github.jehadbaeth.sovmesh.app.plist") else File(config, "autostart/sovmesh.desktop")
     private val program: String? get() = System.getProperty("jpackage.app-path")
+    /** Starts the app again as soon as this one has ended. */
+    fun restart(visible: Boolean) {
+        ProcessBuilder(listOfNotNull("/bin/sh", "-c", "sleep 2; exec \"\$0\" \"\$@\"", program, if (visible) null else "--hidden"))
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+    }
+
     val canAutostart get() = program != null
     var startsWithDesktop: Boolean
         get() = if (WINDOWS) run("query", "/v", "sovmesh") else autostart.exists()

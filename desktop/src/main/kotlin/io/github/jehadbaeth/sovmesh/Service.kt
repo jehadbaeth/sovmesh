@@ -128,6 +128,13 @@ class Service(private val socket: String = System.getenv("SOVMESH_SOCKET") ?: SO
         private val bundled: String
             get() = System.getProperty("compose.application.resources.dir")?.let { File(it, if (WINDOWS) "mesh.exe" else "mesh") }?.takeIf { it.exists() }?.path ?: INSTALLED
 
+        /** The version of the program next to this app. It differs from ours after an update has replaced the app. */
+        fun bundledVersion(): String = try {
+            val p = ProcessBuilder(bundled, "version").redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            p.outputStream.close()
+            p.inputStream.bufferedReader().readText().trim()
+        } catch (e: IOException) { "" }
+
         /** Runs with root rights. The system asks for the password, this app never sees it. */
         private fun asRoot(vararg command: String) {
             if (WINDOWS) return asAdministrator(*command)

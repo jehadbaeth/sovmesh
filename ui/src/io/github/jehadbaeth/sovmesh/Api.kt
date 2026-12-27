@@ -38,6 +38,8 @@ fun Api.use(what: String, on: Boolean?) { ask("POST", "/use", what + when (on) {
 fun Api.wake(name: String) { ask("POST", "/wake", name) }
 /** Whether this computer tells the others about its web pages. */
 fun Api.showServices(on: Boolean) { ask("POST", "/services", if (on) "on" else "off") }
+/** off, tell or install for new versions in general, check to look now, now to install. */
+fun Api.update(what: String) { ask("POST", "/update", what) }
 fun Api.askServer(yes: Boolean) { ask("POST", "/stun", if (yes) "" else "none") }
 fun Api.setPin(pin: String) { ask("POST", "/pin", pin) }
 fun Api.allowManaging(name: String, yes: Boolean) { ask("POST", if (yes) "/admin" else "/noadmin", name) }

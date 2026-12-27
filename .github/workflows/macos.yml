@@ -20,6 +20,7 @@ jobs:
         with: {distribution: temurin, java-version: 21}
       - run: packaging/build-macos.sh
       - run: packaging/test-macos.sh
+      - run: packaging/test-update.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with: {name: "macos-picture-${{ matrix.os }}", path: "screen*.png", if-no-files-found: ignore}
