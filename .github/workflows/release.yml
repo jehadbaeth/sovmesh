@@ -8,16 +8,6 @@ on:
 permissions:
   contents: read
 jobs:
-  # Before anything is built: does the secret key fit to the one in the program?
-  key:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with: {go-version-file: go.mod, cache: false}
-      - run: mkdir try && echo hello > try/file && go run ./packaging/sign try 0.0.1 && rm -r try
-        env: {UPDATE_KEY: "${{ secrets.UPDATE_KEY }}"}
   test:
     uses: ./.github/workflows/test.yml
   linux:
@@ -69,9 +59,11 @@ jobs:
     uses: ./.github/workflows/windows.yml
   macos:
     uses: ./.github/workflows/macos.yml
+  # The key for updates is behind this environment, see packaging/protect-update-key.sh.
   draft:
     if: github.ref_type == 'tag'
-    needs: [key, test, linux, android, windows-setup, macos]
+    environment: release
+    needs: [test, linux, android, windows-setup, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
