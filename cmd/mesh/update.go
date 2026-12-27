@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/jehadbaeth/sovmesh/engine"
@@ -48,6 +49,9 @@ func update(socket, what string) error {
 	before := s.Me.Version
 	if _, err := ask(socket, "POST", "/update", "now"); err != nil {
 		return err
+	}
+	if runtime.GOOS == "windows" {
+		fmt.Println("The setup program ends this command in the middle. A minute later, mesh version shows whether it has worked.")
 	}
 	started, last := false, ""
 	begin := time.Now()

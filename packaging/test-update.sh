@@ -97,7 +97,7 @@ round() { # NAME
   newest 98.0.0; $sudo "$mesh" update check | grep -q "newest one"; ok $? "$1: nothing new"
   newest 98.0.1; $sudo "$mesh" update check | grep -q "98.0.1 is there"; ok $? "$1: it sees the new version"
   is 98.0.0; ok $? "$1: and does not install it by itself"
-  $sudo "$mesh" update; is 98.0.1; ok $? "$1: the update works, still the hub"
+  $sudo "$copy" update; wait_is 98.0.1; ok $? "$1: the update works, still the hub"
   before=$(pid); sleep 5; [ -n "$before" ] && [ "$(pid)" = "$before" ]; ok $? "$1: and then it is quiet"
   newest 98.0.2; $sudo "$copy" update > "$W/out" 2>&1; [ $? != 0 ] && grep -q "98.0.1 is back" "$W/out"; ok $? "$1: a version that does not start: $(tail -n 1 "$W/out" | cut -c1-150)"
   wait_is 98.0.1; ok $? "$1: the old one is back, still the hub"
@@ -124,7 +124,7 @@ case $os in
     mount | grep -c sovmesh.*image; ! mount | grep -q 'sovmesh.*image'; ok $? "no disk image is left open"
     sudo "$mesh" uninstall -purge >/dev/null; sudo rm -rf /Applications/sovmesh.app ;;
   windows)
-    "$W/www/download/v98.0.0/sovmesh-98.0.0-windows-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=incoming; "$mesh" init -stun none -port 41944; sleep 2
+    "$W/www/download/v98.0.0/sovmesh-98.0.0-windows-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=incoming; sleep 2; "$mesh" leave; sleep 8; "$mesh" init -stun none -port 41944; sleep 2
     powershell -NoProfile -Command 'Start-Process "$env:ProgramFiles\sovmesh\sovmesh.exe"; Start-Sleep 12; Get-Process sovmesh | Format-Table Id, SessionId'
     # Somebody without rights can keep a file open. Then nothing may change, and the service has to go on.
     newest 98.0.1
