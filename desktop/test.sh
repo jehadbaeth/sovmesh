@@ -5,7 +5,8 @@ set -e; mesh=$(realpath "$1"); cd "$(dirname "$0")"
 grep -rq "VERSION = \"$("$mesh" version)\"" src/main || { echo "app and mesh have different versions"; exit 1; }
 export MESH_TEST_DIR=$(d=$(mktemp -d); [ "$OS" != Windows_NT ] && echo "$d" || cygpath -m "$d") MESH_TEST_PORT=${MESH_TEST_PORT:-51977} XDG_CONFIG_HOME
 XDG_CONFIG_HOME=$MESH_TEST_DIR/config
-trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$MESH_TEST_DIR"' EXIT
+# Windows keeps the files of a program that has just ended for a moment. That is no failed test.
+trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$MESH_TEST_DIR" 2>/dev/null || true' EXIT
 # With MESH_TEST_NAMES=1 each service sees its own host name, for pictures.
 declare -A host=([hub]=home-server [a]=laptop [b]=living-room)
 for n in hub a b; do
