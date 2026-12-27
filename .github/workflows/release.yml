@@ -8,6 +8,16 @@ on:
 permissions:
   contents: read
 jobs:
+  # Before anything is built: does the secret key fit to the one in the program?
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: {go-version-file: go.mod, cache: false}
+      - run: mkdir try && echo hello > try/file && go run ./packaging/sign try 0.0.1 && rm -r try
+        env: {UPDATE_KEY: "${{ secrets.UPDATE_KEY }}"}
   test:
     uses: ./.github/workflows/test.yml
   linux:
@@ -61,15 +71,20 @@ jobs:
     uses: ./.github/workflows/macos.yml
   draft:
     if: github.ref_type == 'tag'
-    needs: [test, linux, android, windows-setup, macos]
+    needs: [key, test, linux, android, windows-setup, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: {go-version-file: go.mod, cache: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: {path: dist, merge-multiple: true}
       - run: rm -f dist/screen*.png
       - run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - run: go run ./packaging/sign dist "${GITHUB_REF_NAME#v}"
+        env: {UPDATE_KEY: "${{ secrets.UPDATE_KEY }}"}
       - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --generate-notes --title "sovmesh $GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -23,7 +23,7 @@ import (
 
 // Both are fixed when the program is built. Tests build one with their own.
 var (
-	updateKeys = "" // public keys, separated by spaces. Two while one replaces the other
+	updateKeys = "tgZjH0EM0IQgeWMfq/jDOK8sLvxLL2dfRgX26scQcJw=" // public keys, separated by spaces. Two while one replaces the other
 	updateFrom = "https://github.com/jehadbaeth/sovmesh/releases"
 )
 
