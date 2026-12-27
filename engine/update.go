@@ -197,8 +197,11 @@ type Installer struct {
 	running string                        // the version before, for tests
 }
 
-// errNoHome may be a fault of the network and not of the new version.
-var errNoHome = errors.New("no connection to the home")
+// These are no fault of the new version, so it may be tried again by itself.
+var (
+	errNoHome = errors.New("no connection to the home")
+	ErrBusy   = errors.New("another program has files of sovmesh open, a restart of the computer helps")
+)
 
 // Run installs the newest version. If that does not work here, the old one comes
 // back. Its file is fetched before anything changes, because afterwards there
@@ -228,7 +231,7 @@ func (i Installer) Run(ctx context.Context) error {
 	fail := func(version string, err error) error {
 		if state.Why = err.Error(); version != "" { // or it would forget which one has failed before
 			state.Failed, state.Again = version, 0
-			if errors.Is(err, errNoHome) {
+			if errors.Is(err, errNoHome) || errors.Is(err, ErrBusy) {
 				state.Again = time.Now().Add(updateAgain).Unix()
 			}
 		}

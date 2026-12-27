@@ -48,6 +48,9 @@ func installUpdate(file string) error {
 	c := exec.Command(file, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", "/LOG="+filepath.Join(engine.UpdateDir, "setup.log"))
 	if err := c.Run(); err != nil {
 		startService() // it may have given up after it had stopped the service
+		if x := (*exec.ExitError)(nil); errors.As(err, &x) && x.ExitCode() == 7 { // see PrepareToInstall in sovmesh.iss
+			return engine.ErrBusy
+		}
 		return fmt.Errorf("the setup program: %w", err)
 	}
 	return nil
