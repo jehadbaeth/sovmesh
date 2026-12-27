@@ -107,6 +107,37 @@ PathChanged=/run/mesh/hosts
 WantedBy=multi-user.target
 `
 
+// The service starts only when there is a network already. If the internet of this
+// computer goes through home, this closes it before that.
+//
+// It must not wait for anything that waits for the network. systemd breaks such
+// a circle by leaving a unit out, and that has been the one for SSH.
+const blockUnit = "/etc/systemd/system/mesh-block.service"
+
+const blockUnitText = unitMark + `
+[Unit]
+Description=Keeps traffic from going past home while the computer starts
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/private/mesh /usr/local/bin
+After=nftables.service
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=` + program + ` block
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+`
+
 // service: systemd needs nothing special.
 func service(run func() error) error { return run() }
 
@@ -162,6 +193,11 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 		if err := removeNames(); err != nil {
 			return err
 		}
+		if _, err := os.Stat(blockUnit); err == nil {
+			if err := errors.Join(run("systemctl", "disable", "mesh-block.service"), run("rm", "-f", blockUnit)); err != nil {
+				return err
+			}
+		}
 		if !show {
 			engine.ReleaseMesh() // or there could be no internet after a crash
 		}
@@ -202,10 +238,10 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 			return err
 		}
 	}
-	if err := write(unitFile, unit); err != nil {
+	if err := errors.Join(write(unitFile, unit), write(blockUnit, blockUnitText)); err != nil {
 		return err
 	}
-	steps := [][]string{}
+	steps := [][]string{{"systemctl", "enable", "mesh-block.service"}}
 	if names {
 		if err := errors.Join(write(namesUnit, namesUnitText), write(namesPath, namesPathText)); err != nil {
 			return err

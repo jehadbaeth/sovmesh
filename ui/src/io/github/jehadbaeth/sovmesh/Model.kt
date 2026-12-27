@@ -57,6 +57,9 @@ data class Status(
     val offers: Set<String> = setOf(),
     val uses: Set<String> = setOf(),
     val useError: String = "",
+    val mayPause: Boolean = false,
+    /** Until then, in seconds since 1970, the internet does not go through home. */
+    val paused: Long = 0,
     val services: List<Shortcut> = listOf(),
     val newer: String = "",
     val filesNr: Long = 0,
@@ -103,6 +106,8 @@ fun parseStatus(json: String): Status {
         offers = flags(j.optJSONObject("offers")),
         uses = flags(j.optJSONObject("use")),
         useError = j.optString("use_error"),
+        mayPause = j.optBoolean("may_pause"),
+        paused = j.optLong("paused"),
         services = j.optJSONArray("services")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Shortcut(it.getString("name"), it.getInt("port"), it.optBoolean("tls")) } } ?: listOf(),
         newer = j.optString("newer"),
         filesNr = j.optLong("files_nr"),

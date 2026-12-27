@@ -61,7 +61,7 @@ fun SlowChoice(title: String, text: String, on: Boolean, enabled: Boolean = true
  * offers it. [canInternet] is false where it cannot be made safe.
  */
 @Composable
-fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, warning: String = "", use: (String, Boolean) -> Unit) {
+fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, use: (String, Boolean?) -> Unit) {
     val internet = canInternet && ("internet" in s.offers || "internet" in s.uses)
     val home = "home" in s.offers || "home" in s.uses
     if (s.isHub || !s.running || !internet && !home) return
@@ -74,10 +74,25 @@ fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, warning: 
                     if ("internet" in s.uses && !s.homeOk) " Home is not reachable now, so there is no internet until you turn this off." else "",
                 "internet" in s.uses, enabled,
             ) { use("internet", it) }
-            if (internet && warning.isNotEmpty()) Text(warning, style = MaterialTheme.typography.bodySmall)
+            if (internet && s.mayPause) Pause(s.paused, enabled) { use("internet", it) }
             if (home) SlowChoice("Home network", "Reach things without sovmesh, such as your printer or router, under their usual addresses.", "home" in s.uses, enabled) { use("home", it) }
             if (s.useError.isNotEmpty()) Text("This does not work now: " + s.useError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+/** For the login page of a Wi-Fi, which cannot be reached through home. [use] blocks. */
+@Composable
+private fun Pause(until: Long, enabled: Boolean, use: (Boolean?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun run(what: Boolean?) = scope.launch { busy = true; error = attempt { use(what) }; kotlinx.coroutines.delay(1500); busy = false }
+    Column {
+        if (until > 0) Text("Paused. For a few minutes this Wi-Fi sees where your traffic goes. It then goes through home again by itself.", style = MaterialTheme.typography.bodySmall)
+        else Text("Does this Wi-Fi want you to sign in on a page first? Pause for that, or the page cannot open.", style = MaterialTheme.typography.bodySmall)
+        TextButton({ if (until > 0) run(true) else run(null) }, enabled = enabled && !busy) { Text(if (until > 0) "Go on now" else "Pause for 5 minutes") }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

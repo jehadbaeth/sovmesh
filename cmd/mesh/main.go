@@ -33,7 +33,8 @@ const usage = `mesh connects your own devices, without anybody else's server.
   mesh ping NAME            measure the way to a device, live
   mesh send NAME FILE...    send files to another device
   mesh files, mesh get      what has arrived, and take it out into this folder
-  mesh use internet on      send all internet traffic through home, or off again
+  mesh use internet on      send all internet traffic through home, or off again.
+                            pause instead of on: 5 minutes for a login page
   mesh use home on          reach the printer and the router at home from elsewhere
   mesh wake NAME            start a sleeping computer at home
   mesh check                what is good and bad about this network, and what to do
@@ -186,6 +187,10 @@ func command(name string, args []string) {
 	switch name {
 	case "help", "-h", "--help":
 		fmt.Print(forSystem(usage))
+	case "block": // early during the start of the computer, see setup_linux.go
+		dir := f.String("dir", engine.DefaultDir(), "where keys and settings are kept")
+		_ = f.Parse(args)
+		fail(engine.BlockEarly(*dir))
 	case "run": // the service itself
 		dir, tunName := f.String("dir", engine.DefaultDir(), "where keys and settings are kept"), f.String("tun", "mesh0", "network interface")
 		names := f.Bool("names", true, "offer names such as laptop.mesh to this system")
@@ -295,7 +300,7 @@ func command(name string, args []string) {
 	case "share", "use":
 		_ = f.Parse(args)
 		if f.NArg() != 2 {
-			fail(errors.New("please say internet or home, and on or off: mesh " + name + " internet on"))
+			fail(errors.New("please say internet or home, and on or off: mesh " + name + " internet on. For a login page: mesh use internet pause"))
 		}
 		text := f.Arg(0) + " " + f.Arg(1)
 		if name == "share" {
@@ -304,6 +309,16 @@ func command(name string, args []string) {
 			break
 		}
 		_, err := ask(*socket, "POST", "/use", text)
+		if err != nil && text == "internet off" && os.Geteuid() == 0 && *socket == engine.DefaultSocket() {
+			// The block outlives the service. There must be a way out without it.
+			if c, e := net.Dial("unix", *socket); e != nil {
+				fail(engine.OpenUp(engine.DefaultDir()))
+				fmt.Println("The service does not run. The block is removed and the internet goes the usual way.")
+				break
+			} else {
+				c.Close()
+			}
+		}
 		fail(err)
 	case "wake", "services":
 		n := one(map[string]string{"wake": "a name", "services": "on or off"}[name])

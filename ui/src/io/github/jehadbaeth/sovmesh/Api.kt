@@ -33,7 +33,8 @@ fun Api.remove(name: String, pin: String = "") { ask("POST", "/remove", name, pi
 fun Api.rename(old: String, name: String, pin: String = "") { ask("POST", "/rename", "$old $name", pin) }
 fun Api.access(name: String, rules: String, pin: String = "") { ask("POST", "/access", "$name $rules", pin) }
 fun Api.share(what: String, on: Boolean, pin: String = "") { ask("POST", "/share", what + if (on) " on" else " off", pin) }
-fun Api.use(what: String, on: Boolean) { ask("POST", "/use", what + if (on) " on" else " off") }
+/** Without [on] it pauses for some minutes. */
+fun Api.use(what: String, on: Boolean?) { ask("POST", "/use", what + when (on) { true -> " on"; false -> " off"; null -> " pause" }) }
 fun Api.wake(name: String) { ask("POST", "/wake", name) }
 fun Api.showServices(on: Boolean) { ask("POST", "/services", if (on) "on" else "off") }
 fun Api.askServer(yes: Boolean) { ask("POST", "/stun", if (yes) "" else "none") }
