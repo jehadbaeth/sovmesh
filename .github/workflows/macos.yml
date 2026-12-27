@@ -3,7 +3,6 @@ name: macos
 on:
   workflow_call:
   workflow_dispatch:
-  push: {branches: [macos]}
 permissions:
   contents: read
 jobs:
