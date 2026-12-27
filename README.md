@@ -1,10 +1,22 @@
 # sovmesh
 
-**Your own devices, your own network.** sovmesh connects your computers and phones into one private, encrypted network, wherever they are. No account, no rented server, nobody in between.
+**Your devices find each other. Nobody else is involved.**
+
+Open your home server from the train. Send a photo from your phone straight to your laptop. Use the internet in a hotel as if you sat at home. sovmesh connects your computers and phones into one private, encrypted network, wherever they are, and one computer at home is all it needs.
+
+Other tools for this come with a company in the middle, where you have an account, or ask you to rent a server with a public address and a domain. sovmesh needs neither:
+
+- **No account and no rented server.** A computer at home introduces your devices to each other. There is no company that could see who belongs to your network, close your account or raise the price.
+- **It works where home servers usually do not.** Many providers give several homes one shared IPv4 address, so nobody can call you from outside. sovmesh finds the way in by itself on many of these connections, and uses IPv6 where there is any. [This is how.](docs/HOW-IT-WORKS.md#how-devices-find-each-other)
+- **Direct, not through a detour.** Two devices talk straight to each other whenever their networks allow it. If not, your own home passes the traffic on, never a stranger.
+- **Made for people, not only for administrators.** Scan a code and you are in. The app says in plain words what works, what does not, and what to do about it.
+- **Ready for later.** WireGuard encrypts everything, and a second key exchange (ML-KEM-768) protects what is recorded today from the quantum computers of tomorrow.
+- **Honest.** The code is open under the MIT licence, and [the documents](docs/SECURITY.md) also say what is not protected.
 
 > **Please know:** sovmesh is young. The author uses it on Linux, Android and Windows, but it has been tried on few computers so far. Nobody independent has reviewed the security yet, please read [what that means](docs/SECURITY.md).
 
 <p><img src="docs/images/desktop.png" height="360" alt="The app on a computer: a list of devices, and one of them with its latency"> <img src="docs/images/phone.png" height="360" alt="The app on a phone with the same devices"></p>
+<p><img src="docs/images/tv.png" height="270" alt="The app on a television"></p>
 
 ## What it does
 
@@ -18,6 +30,22 @@
 - When something does not work, the network check says why, and what you can do.
 
 You need one computer at home that is always on, such as a small server or an old laptop. sovmesh calls it the **hub**, or in the app the meeting point.
+
+## Compared with others
+
+These are good projects, and for many people one of them is the better choice. The difference is who runs the part in the middle.
+
+| | sovmesh | Tailscale | Headscale | NetBird, self-hosted | ZeroTier |
+|---|---|---|---|---|---|
+| Who introduces the devices | your computer at home | the company | your server | your server | the company |
+| Account with a company | no | [yes](https://tailscale.com/docs/integrations/identity) | no | no | yes, unless you run your own controller |
+| What you have to run | one computer at home | nothing | [a server with a public address and HTTPS](https://github.com/juanfont/headscale/blob/main/docs/setup/requirements.md) | [a public server and a domain](https://github.com/netbirdio/netbird#quickstart-with-self-hosted-netbird) | nothing |
+| When there is no direct way | through your home | through the company's relays or your own | through Tailscale's relays or your own | through your server | through the company's servers |
+| Protection from quantum computers | yes | [yes, since 1.106](https://tailscale.com/docs/concepts/post-quantum-cryptography) | depends on the apps of Tailscale | [yes, to be switched on](https://netbird.io/knowledge-hub/the-first-quantum-resistant-mesh-vpn) | [in a plan of its own](https://www.zerotier.com/pricing) |
+| macOS and iPhone | not yet | yes | yes | yes | yes |
+| Experience | **new, one author, no independent review** | years, very many users | years | years | years |
+
+**Take another one** if you have no computer that is always on, if you need macOS or iPhone today, if you manage a company, or if a fault would be dangerous. As of December 2026. If something is wrong here, please [tell us](https://github.com/jehadbaeth/sovmesh/issues).
 
 ## How it works
 
@@ -37,7 +65,7 @@ flowchart LR
 2. The hub tells two devices to call each other at the same moment. That opens the way through both routers, and from then on they talk directly.
 3. If a network does not allow that, the traffic goes through your hub instead. Slower, but it works.
 
-The encryption is [WireGuard](https://www.wireguard.com), with an additional key exchange that protects against future quantum computers. [How it works](docs/HOW-IT-WORKS.md) explains the details.
+The encryption is [WireGuard](https://www.wireguard.com), with an additional key exchange that protects against future quantum computers. [How devices find each other](docs/HOW-IT-WORKS.md#how-devices-find-each-other) tells the whole dance step by step.
 
 ## Install
 
@@ -50,15 +78,19 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 | Arch, EndeavourOS, Manjaro | `.pkg.tar.zst`, with `sudo pacman -U FILE` |
 | A server without a screen, also ARM | `linux-amd64.tar.gz` or `linux-arm64.tar.gz` |
 | Windows 10 (1809) or newer, 64 bit | `windows-setup.exe` |
-| Android 8 or newer | `.apk` |
+| Android 8 or newer, phones and televisions | `.apk` |
 
 1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
 2. **There**, choose “Add a device”. It shows a QR code.
 3. **On your phone**, open sovmesh and scan it. On another computer, paste the code.
 
+4. **On a television** with Android TV or Google TV, open sovmesh. It shows a code of its own. On your phone choose “Add a device”, then “It is a television”, and scan it. No typing with the remote control.
+
 `SHA256SUMS` lists the checksums of all files.
 
 **Windows shows a blue warning** that it does not know the publisher, because the setup program is not signed. Compare the checksum, for example with `certutil -hashfile FILE SHA256`, then choose “More info” and “Run anyway”.
+
+**A television** has no simple way to open a file from the web. Allow “unknown apps” in its settings, and bring the `.apk` there with a file app and a USB stick, a download app, or `adb install FILE` from a computer. The app is new there and has been tested on an emulator of Android TV 16 only. Please [tell us](https://github.com/jehadbaeth/sovmesh/issues) how it goes on yours.
 
 ### Without a window
 

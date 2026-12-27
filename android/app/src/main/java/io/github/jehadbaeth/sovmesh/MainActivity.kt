@@ -43,7 +43,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val finger = Finger(this)
-        setContent { AppTheme { CompositionLocalProvider(LocalPinKeeper provides finger) { Surface(Modifier.fillMaxSize()) { App() } } } }
+        val tv = isTv(this)
+        setContent {
+            if (tv) TvTheme { Surface(Modifier.fillMaxSize()) { App(true) } }
+            else AppTheme { CompositionLocalProvider(LocalPinKeeper provides finger) { Surface(Modifier.fillMaxSize()) { App(false) } } }
+        }
     }
 }
 
@@ -60,7 +64,7 @@ internal fun AppTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun App() {
+private fun App(tv: Boolean) {
     val context = LocalContext.current
     var status by remember { mutableStateOf<Status?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,6 +95,13 @@ private fun App() {
         message = null
         if (VpnService.prepare(context) != null) explain = true else MeshService.start(context)
     }
+    // Some televisions have no window for this question.
+    val noWindow = stringResource(R.string.no_vpn_window)
+    val ask = {
+        try {
+            VpnService.prepare(context)?.let { vpn.launch(it) } ?: MeshService.start(context)
+        } catch (e: android.content.ActivityNotFoundException) { message = noWindow }
+    }
 
     // Here and not on the welcome screen, which disappears once the phone has joined.
     val scope = rememberCoroutineScope()
@@ -116,25 +127,28 @@ private fun App() {
     }
 
     val s = status ?: return
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val problem = message ?: Engine.lastError?.let { stringResource(R.string.failed, it) } ?: Files.problem
+    if (tv) TvApp(s, joining, joinError, problem, join, { joinError = null }, turnOn)
+    else     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (s.address.isEmpty() || joining) Welcome(joining, joinError, join) { joinError = null }
         else {
             val d = s.devices.find { it.address == opened }
             if (checking) CheckScreen { checking = false }
             else if (d != null) DeviceScreen(d, s) { opened = null }
-            else Home(s, message ?: Engine.lastError?.let { stringResource(R.string.failed, it) } ?: Files.problem, turnOn, { checking = true }) { opened = it }
+            else Home(s, problem, turnOn, { checking = true }) { opened = it }
         }
     }
-    if (explain) AlertDialog(
+    val go = {
+        explain = false
+        if (Build.VERSION.SDK_INT >= 33 && !tv) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) else ask()
+    }
+    if (explain && tv) TvDialog(stringResource(R.string.permission_title), stringResource(R.string.permission_text), stringResource(R.string.ok), { explain = false }, false, go)
+    else if (explain) AlertDialog(
         onDismissRequest = { explain = false },
         title = { Text(stringResource(R.string.permission_title)) },
         text = { Text(stringResource(R.string.permission_text)) },
         confirmButton = {
-            Button({
-                explain = false
-                if (Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                else VpnService.prepare(context)?.let { vpn.launch(it) } ?: MeshService.start(context)
-            }) { Text(stringResource(R.string.ok)) }
+            Button(go) { Text(stringResource(R.string.ok)) }
         },
         dismissButton = { TextButton({ explain = false }) { Text(stringResource(R.string.cancel)) } },
     )
@@ -193,13 +207,14 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
     var leaving by remember { mutableStateOf(false) }
     var always by remember { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val direct = s.devices.any { it.state == "direct" }
-    val (color, title, text) = when {
-        s.starting -> Triple(Amber, R.string.starting, R.string.starting_text)
-        !s.running -> Triple(MaterialTheme.colorScheme.outline, R.string.off, R.string.off_text)
-        s.homeOk -> Triple(Green, R.string.on, R.string.on_text)
-        direct -> Triple(Amber, R.string.hub_lost, R.string.hub_lost_text)
-        else -> Triple(Amber, R.string.searching, R.string.searching_text)
+    val (color, title, text) = summary(s)
+    // The code is kept, because the scanner is another screen.
+    var forTv by rememberSaveable { mutableStateOf("") }
+    var tvSays by remember { mutableStateOf("") }
+    val tvPrompt = stringResource(R.string.scan_tv)
+    val tvHasIt = stringResource(R.string.tv_has_it)
+    val scanTv = rememberLauncherForActivityResult(ScanContract()) { r ->
+        r.contents?.let { shown -> scope.launch { tvSays = attempt { Engine.get(context).handOver(shown, forTv) } ?: tvHasIt } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,7 +257,11 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         Text(stringResource(R.string.tap_hint), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
     if (adding) {
-        if (s.admin) AddDialog(s, true, { copy(context, "sovmesh", it) }, { adding = false }) { name, pin, access -> Engine.api(context).add(name, pin, access) }
+        if (s.admin) AddDialog(s, true, { copy(context, "sovmesh", it) }, { adding = false; tvSays = "" }, {
+            forTv = it
+            tvSays = ""
+            scanTv.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt(tvPrompt).setBeepEnabled(false))
+        }, tvSays) { name, pin, access -> Engine.api(context).add(name, pin, access) }
         else HowToAllow(s.name) { adding = false }
     }
     if (always) AlertDialog(
@@ -265,6 +284,16 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
     )
 }
 
+
+/** The state in one colour, one word and one sentence. */
+@Composable
+internal fun summary(s: Status): Triple<Color, Int, Int> = when {
+    s.starting -> Triple(Amber, R.string.starting, R.string.starting_text)
+    !s.running -> Triple(MaterialTheme.colorScheme.outline, R.string.off, R.string.off_text)
+    s.homeOk -> Triple(Green, R.string.on, R.string.on_text)
+    s.devices.any { it.state == "direct" } -> Triple(Amber, R.string.hub_lost, R.string.hub_lost_text)
+    else -> Triple(Amber, R.string.searching, R.string.searching_text)
+}
 
 @Composable
 private fun CheckScreen(back: () -> Unit) {

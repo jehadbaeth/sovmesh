@@ -37,6 +37,7 @@ Decided:
 | `engine/tun_*.go`, `bbr_linux.go` | The network interface of each system |
 | `cmd/mesh/` | Command line, `setup_linux.go` and `setup_windows.go` install the service |
 | `android/` | The Android app. `mobile/mobile.go` is the engine as it sees it |
+| `engine/reception.go` | How a television gets its invitation from a phone. `Tv.kt` and `Boot.kt` in the app are for televisions |
 | `engine/logbook.go` | `detail(area, ...)` writes to the log that people can read. Never codes, PINs, keys or visited websites |
 | `engine/quantum.go` | Secrets from ML-KEM-768 for the handshakes |
 | `engine/rules.go` | What a limited device may reach, enforced by the receiver |
@@ -95,6 +96,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - Of a connection of an ordinary program one end can have any port, also ours. Look at both ports before you take a packet (`ownTraffic`).
 - What the service leaves in the system after a stop must not get in the way of an older version. Rules that it does not know once cut it off. `ReleaseMesh` runs on SIGTERM.
 - When a limit starts, open connections must end. Only a first packet (SYN) may start a flow.
+- While a VPN carries all traffic, Android lets its apps receive only through it. The VPN app is an exception, but Android forgets that when the app is updated (`dumpsys connectivity trafficcontroller` shows `IIF_MATCH` for our number, and `/proc/net/udp` counts drops). So the app excludes itself with `addDisallowedApplication`.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 

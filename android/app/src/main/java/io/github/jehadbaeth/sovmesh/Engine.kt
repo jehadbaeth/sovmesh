@@ -30,7 +30,7 @@ object Engine {
             override fun addresses(): String = addresses(app)
             override fun servers(): String = servers(app)
             override fun name(): String = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
-            override fun system(): String = "Android " + Build.VERSION.RELEASE
+            override fun system(): String = (if (isTv(app)) "Android TV " else "Android ") + Build.VERSION.RELEASE
         }).also { m ->
             mesh = m
             // The app then ends as usual, but the log tells why.

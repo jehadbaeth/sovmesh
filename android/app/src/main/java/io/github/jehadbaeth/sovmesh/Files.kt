@@ -134,7 +134,9 @@ object Files {
                     if (uri != null) setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) else action = android.app.DownloadManager.ACTION_VIEW_DOWNLOADS
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                app.mainExecutor().execute { saved += Saved(t.name, t.peer, t.size) { runCatching { app.startActivity(view) }.onFailure { app.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+                app.mainExecutor().execute { saved += Saved(t.name, t.peer, t.size, uri?.toString()?.takeIf { type.startsWith("image/") }) { runCatching { app.startActivity(view) }
+                    .recoverCatching { app.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { toast(app, app.getString(R.string.no_viewer)) } } }
                 Notices.show(app, "files", R.string.channel_files, t.id.hashCode(), t.name, app.getString(R.string.received, t.peer), view)
                 m.note("files", "saved a received file")
             } catch (e: Exception) {

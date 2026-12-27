@@ -16,7 +16,7 @@
     <string name="permission_title">One more step</string>
     <string name="permission_text">Android will ask whether sovmesh may set up a VPN. Only traffic between your own devices uses it. Everything else stays as it is.</string>
     <string name="ok">Continue</string>
-    <string name="permission_denied">Without this permission the phone cannot connect to your devices.</string>
+    <string name="permission_denied">Without this permission this device cannot connect to your devices.</string>
     <string name="on">Connected</string>
     <string name="on_text">You can reach your devices.</string>
     <string name="searching">Looking for your home…</string>
@@ -74,4 +74,28 @@
     <string name="tell_text">After 3 minutes, and when it is back. While the phone sleeps it can take longer.</string>
     <string name="finger_use">Confirm with your fingerprint</string>
     <string name="finger_keep">Keep the PIN behind your fingerprint</string>
+    <string name="scan_tv">Point the camera at the code on the television</string>
+    <string name="tv_has_it">The television has it and is joining now.</string>
+    <string name="no_vpn_window">This device has no window to allow a VPN. With a computer it works once with: adb shell appops set io.github.jehadbaeth.sovmesh ACTIVATE_VPN allow</string>
+    <string name="no_viewer">No app here can open this file. It is in Downloads.</string>
+    <string name="tv_step1">On your phone, open sovmesh and choose “Add a device”.</string>
+    <string name="tv_step2">Give the television a name, such as tv.</string>
+    <string name="tv_step3">Choose “It is a television”, and scan this code.</string>
+    <string name="tv_same">The phone has to be in the same home network, and needs sovmesh 0.8.4 or newer.</string>
+    <string name="tv_type">Type an invitation instead</string>
+    <string name="tv_no_net">This television is in no home network yet. Please connect it to your Wi-Fi or with a cable.</string>
+    <string name="tv_me">This television</string>
+    <string name="tv_turn_on">Turn on</string>
+    <string name="tv_turn_off">Turn off</string>
+    <string name="tv_internet">Internet through home</string>
+    <string name="tv_internet_text">For a television that is away: apps and websites see your home. As fast as your upload at home.</string>
+    <string name="tv_home">Home network</string>
+    <string name="tv_home_text">Reach things at home without sovmesh, such as a media server.</string>
+    <string name="tv_yes">On</string>
+    <string name="tv_no">Off</string>
+    <string name="tv_leave_text">This television loses access to your devices. To come back, it needs a new code.</string>
+    <string name="tv_newer">Version %s is there. Install it in the same way as this one.</string>
+    <string name="tv_pages">Web pages on it</string>
+    <string name="tv_no_browser">This television has no browser. The address is %s</string>
+    <string name="tv_files">Received files</string>
 </resources>
