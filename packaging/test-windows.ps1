@@ -151,7 +151,8 @@ function Seen([scriptblock]$send) {
   pktmon start --capture --comp nics --pkt-size 0 --file-name "$h\p.etl" | Out-Null
   Write-Host "  said: $(& $send)"; Start-Sleep 2; pktmon stop | Out-Null
   pktmon etl2txt "$h\p.etl" --out "$h\p.txt" | Out-Null
-  @(Select-String -Path "$h\p.txt" -Pattern '\.9999').Count # not the line that names the filter
+  # Only our packet. The recording has hundreds of other lines, and the time in them can also be .9999.
+  @(Select-String -Path "$h\p.txt" -Pattern '> (203\.0\.113\.9|2001:db8::2)\.9999\b').Count
 }
 "before: $(Way), our card has $own"
 Check "past home first" { (Way) -match [regex]::Escape($own) } 10
