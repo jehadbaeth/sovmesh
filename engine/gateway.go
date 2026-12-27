@@ -76,6 +76,9 @@ type gateway struct {
 	dial    func(network, addr string) (net.Conn, error)
 }
 
+// ownDial prepares the sockets of the gateway, nil where nothing is needed.
+var ownDial func(network, address string, raw syscall.RawConn) error
+
 func newGateway(out func([]byte), limits func(byte) (*limit, bool), names func() map[string]byte) (*gateway, error) {
 	// Not builtInStack: it drops packets when it takes them for every address,
 	// because the sender then looks like itself.
@@ -99,7 +102,7 @@ func newGateway(out func([]byte), limits func(byte) (*limit, bool), names func()
 	}
 	s.SetRouteTable([]tcpip.Route{{Destination: header.IPv4EmptySubnet, NIC: 1}})
 	ctx, stop := context.WithCancel(context.Background())
-	g := &gateway{link: link, close: func() { stop(); s.Close() }, out: out, limits: limits, pings: make(chan struct{}, 50), dial: (&net.Dialer{Timeout: 15 * time.Second}).Dial,
+	g := &gateway{link: link, close: func() { stop(); s.Close() }, out: out, limits: limits, pings: make(chan struct{}, 50), dial: (&net.Dialer{Timeout: 15 * time.Second, Control: ownDial}).Dial,
 		dns: &nameServer{names: names, servers: systemServers, free: make(chan struct{}, 200)}}
 	g.share.Store(&Share{})
 	s.SetTransportProtocolHandler(tcp.ProtocolNumber, tcp.NewForwarder(s, 0, 512, g.tcp).HandlePacket)

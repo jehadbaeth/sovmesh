@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -22,6 +23,13 @@ const (
 	ruleIncoming = "sovmesh, services for my devices"
 )
 
+// keepBlock is sent by the installer before it stops the service: a newer version
+// is about to take over, so everything stays closed until then. An older one
+// would not know the block, so a normal stop removes it.
+const keepBlock = svc.Cmd(128)
+
+func mayChangeSystem() bool { return windows.GetCurrentProcessToken().IsElevated() }
+
 type handler struct{ run func() error }
 
 func (h handler) Execute(_ []string, ask <-chan svc.ChangeRequest, tell chan<- svc.Status) (bool, uint32) {
@@ -30,6 +38,7 @@ func (h handler) Execute(_ []string, ask <-chan svc.ChangeRequest, tell chan<- s
 	go func() { over <- h.run() }()
 	now := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	tell <- now
+	var asked time.Time
 	for {
 		select {
 		case err := <-over:
@@ -39,9 +48,15 @@ func (h handler) Execute(_ []string, ask <-chan svc.ChangeRequest, tell chan<- s
 			switch q.Cmd {
 			case svc.Interrogate:
 				tell <- now
+			case keepBlock:
+				asked = time.Now()
 			case svc.Stop, svc.Shutdown:
-				log.Print("stopped by Windows")
+				keep := q.Cmd == svc.Shutdown || time.Since(asked) < time.Minute
+				log.Printf("stopped by Windows, keep the block: %v", keep)
 				tell <- svc.Status{State: svc.StopPending}
+				if !keep {
+					engine.ReleaseMesh()
+				}
 				return false, 0
 			}
 		}
@@ -51,6 +66,13 @@ func (h handler) Execute(_ []string, ask <-chan svc.ChangeRequest, tell chan<- s
 // service runs in the foreground, or under the service manager of Windows.
 func service(run func() error) error {
 	if yes, err := svc.IsWindowsService(); err != nil || !yes {
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, os.Interrupt)
+		go func() {
+			<-stop
+			engine.ReleaseMesh()
+			os.Exit(0)
+		}()
 		return errors.Join(err, run())
 	}
 	if err := engine.PreparePlace(); err != nil {
@@ -113,7 +135,7 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 			s = nil
 		} else {
 			defer func() { s.Close() }()
-			if err := do("stop the service", func() error { return stopService(s) }); err != nil {
+			if err := do("stop the service", func() error { return stopService(s, install) }); err != nil {
 				return err
 			}
 		}
@@ -124,6 +146,7 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 		}
 		err := errors.Join(
 			do("remove the service", func() error { return s.Delete() }),
+			do("remove the block of the internet through home", func() error { engine.ReleaseMesh(); return nil }),
 			do("remove the names from "+engine.HostsFile(), func() error { return engine.ApplyHosts("", engine.HostsFile()) }),
 			do("remove the firewall rules", func() error {
 				for _, r := range []string{ruleTunnel, ruleIncoming} {
@@ -188,10 +211,13 @@ func setup(install bool, incoming *bool, purge, show, names bool) error {
 	return do("start the service", func() error { return s.Start() })
 }
 
-func stopService(s *mgr.Service) error {
+func stopService(s *mgr.Service, update bool) error {
 	st, err := s.Query()
 	if err != nil || st.State == svc.Stopped {
 		return err
+	}
+	if update {
+		_, _ = s.Control(keepBlock) // an older version does not know it
 	}
 	if _, err := s.Control(svc.Stop); err != nil && !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
 		return err

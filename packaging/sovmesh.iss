@@ -83,11 +83,13 @@ begin
   if New <> Old then RegWriteExpandStringValue(HKLM, Environment, 'Path', New);
 end;
 
-procedure CloseEverything;
+procedure CloseEverything(Update: Boolean);
 var
   Code: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im sovmesh.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  { Keeps the internet closed while the new version takes over, see setup_windows.go. }
+  if Update then Exec(ExpandConstant('{sys}\sc.exe'), 'control sovmesh 128', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\net.exe'), 'stop sovmesh', '', SW_HIDE, ewWaitUntilTerminated, Code);
   { A "mesh ping" in some terminal would lock the file, and then the update fails. }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im mesh.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
@@ -95,7 +97,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  CloseEverything;
+  CloseEverything(True);
   Result := '';
 end;
 
@@ -122,7 +124,7 @@ var
   Args: String;
 begin
   if Step <> usUninstall then exit;
-  CloseEverything;
+  CloseEverything(False);
   Args := 'uninstall';
   if SuppressibleMsgBox('Also delete the key of this computer? Then it needs a new code to come back.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     Args := Args + ' -purge';

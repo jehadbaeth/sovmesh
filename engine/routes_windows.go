@@ -13,38 +13,96 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func markSocket(uintptr) error { return nil }
+// ReleaseMesh removes everything that would stay after the end of the program.
+// The routes and name servers disappear with the interface.
+func ReleaseMesh() {
+	if err := unblock(); err != nil {
+		detail("routes", "removing the block: %v", err)
+	}
+}
 
-// ReleaseMesh has nothing to do: here all routes disappear with the interface.
-func ReleaseMesh() {}
-
+// Nobody else removes our filters, there is nothing like "flush" on Linux.
 func stillBlocked() bool { return true }
 
-// routesFor sets routes to the home networks. The internet is refused in
-// setUse: our own packets, IPv6 and DNS would need more than a route.
+// everywhere is the default route, and once more in halves. Those win against the
+// default route of any other card, and Windows believes that there is internet
+// only when it sees the whole one.
+var everywhere = []netip.Prefix{netip.MustParsePrefix("0.0.0.0/1"), netip.MustParsePrefix("128.0.0.0/1"), netip.MustParsePrefix("0.0.0.0/0")}
+
+// throughHome sends everything into the mesh, or nothing any more. IPv6 needs no
+// route: the block refuses it, and programs then take IPv4 at once.
+func throughHome(name string, on bool, again func(), netsh func(...string) error) error {
+	luid, err := luidOf(name)
+	if !on {
+		aroundMesh.Store(false)
+		if err == nil {
+			for _, p := range everywhere {
+				_ = changeRoute(deleteForward, luid, p) // an error means that there is none
+			}
+			err = netsh("set", "dnsservers", "name="+name, "source=static", "address=none")
+			_, _, _ = flushNames.Call()
+		}
+		if again != nil {
+			again()
+		}
+		return errors.Join(err, unblock())
+	}
+	if err != nil {
+		return err
+	}
+	// First the block, so that nothing leaves while the rest changes.
+	if err := block(name); err != nil {
+		return err
+	}
+	aroundMesh.Store(true)
+	if again != nil {
+		again()
+	}
+	for _, p := range everywhere {
+		if err := changeRoute(addForward, luid, p); err != nil {
+			return err
+		}
+	}
+	err = netsh("set", "dnsservers", "name="+name, "source=static", "address="+NameServer.String(), "register=none", "validate=no")
+	_, _, _ = flushNames.Call()
+	return err
+}
+
+// routesFor returns the function that sets the routes of this system.
 func routesFor(name string) func(Routes) error {
 	var mu sync.Mutex
 	var now []netip.Prefix
+	through := true // perhaps, from a service that has crashed
 	return func(r Routes) error {
 		mu.Lock()
 		defer mu.Unlock()
-		if r.Internet {
-			return errors.New("on Windows the internet cannot go through home yet")
-		}
 		sys, err := windows.GetSystemDirectory()
 		if err != nil {
 			return err
 		}
+		run := func(args ...string) error {
+			out, err := exec.Command(filepath.Join(sys, "netsh.exe"), append([]string{"interface", "ipv4"}, args...)...).CombinedOutput()
+			if err != nil {
+				return fmt.Errorf("netsh %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+			}
+			return nil
+		}
 		netsh := func(verb string, p netip.Prefix) error {
-			args := []string{"interface", "ipv4", verb, "route", "prefix=" + p.String(), "interface=" + name, "store=active"}
+			args := []string{verb, "route", "prefix=" + p.String(), "interface=" + name, "store=active"}
 			if verb == "add" { // delete refuses it
 				args = append(args, "metric=1")
 			}
-			out, err := exec.Command(filepath.Join(sys, "netsh.exe"), args...).CombinedOutput()
-			if err != nil {
-				return fmt.Errorf("netsh %s route %s: %w: %s", verb, p, err, strings.TrimSpace(string(out)))
+			return run(args...)
+		}
+		if r.Internet || through {
+			through = true
+			if err := throughHome(name, r.Internet, r.again, run); err != nil {
+				if r.Internet {
+					return err
+				}
+				detail("routes", "back to the usual way: %v", err)
 			}
-			return nil
+			through = r.Internet
 		}
 		for _, p := range now {
 			if err := netsh("delete", p); err != nil {
@@ -81,7 +139,7 @@ func systemServers() (out []netip.AddrPort) {
 				continue
 			}
 			for s := a.FirstDnsServerAddress; s != nil; s = s.Next {
-				if ip, ok := netip.AddrFromSlice(s.Address.IP()); ok && !strings.HasPrefix(ip.String(), "fec0:") && ip.Unmap().IsValid() {
+				if ip, ok := netip.AddrFromSlice(s.Address.IP()); ok && !strings.HasPrefix(ip.String(), "fec0:") && ip.Unmap() != NameServer {
 					out = append(out, netip.AddrPortFrom(ip.Unmap(), 53))
 				}
 			}

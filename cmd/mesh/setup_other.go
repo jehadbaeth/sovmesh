@@ -4,6 +4,8 @@ package main
 
 import "errors"
 
+func mayChangeSystem() bool { return false }
+
 func service(run func() error) error { return run() }
 
 func setup(_ bool, _ *bool, _, _, _ bool) error {

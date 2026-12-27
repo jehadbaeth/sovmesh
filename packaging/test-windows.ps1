@@ -61,9 +61,6 @@ Check "the way is safe from quantum computers" { (& $mesh status) -match 'laptop
 Check "a limit works" { (& $mesh status -json) -match '"access": ?"none"' } 10
 & $mesh access laptop all
 & $mesh check; Check "the network check answers" { (& $mesh check -json) -match '"level"' } 20
-& $mesh share internet on
-$r = (& "$d\second.exe" use -socket "$d\s" internet on 2>&1) -join ' '; $r
-Check "internet through home is refused on Windows" { $r -match 'on Windows' } 1
 $env:MESH_TEST_INTERFACE = 'mesh0'
 $r = (& go test ./engine -count=1 -run '^TestWindowsRoutes$' -v 2>&1) -join "`n"
 Check "routes to a home network" { $r -match 'PASS: TestWindowsRoutes' } 1
@@ -114,8 +111,73 @@ Start-Sleep 1
 Check "Windows starts it again after a crash" { (& $mesh status) -match 'is the hub' } 30
 
 Stop-Process $second -Force
+
+# Internet through home. Now this service is the device, and the hub is a second
+# program from the same file, because the block lets only that one through.
+& $mesh leave
+$h = "$env:TEMP\m3"; New-Item -ItemType Directory $h -Force | Out-Null
+function Hub { Start-Process $mesh "run -tun `"`" -dir $h -socket $h\s" -PassThru -WindowStyle Hidden -RedirectStandardError "$h\log" }
+$hub = Hub
+Check "a second hub" { & $mesh init -socket "$h\s" -stun none -port 41945 | Out-Null; (& $mesh status -socket "$h\s") -match 'is the hub' } 20
+$invite = (& $mesh add -socket "$h\s" pc | Select-String -Pattern 'mesh1-[A-Za-z0-9_-]+' | ForEach-Object { $_.Matches[0].Value } | Select-Object -First 1)
+Check "the service joins it" { (& $mesh join $invite) -match 'Joined' } 60
+$card = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1)
+$own = (Get-NetIPAddress -InterfaceIndex $card.ifIndex -AddressFamily IPv4).IPAddress | Select-Object -First 1
+$site = 'https://www.microsoft.com/robots.txt'
+# The address of this computer that the connection has used, or nothing.
+function Way { $r = curl.exe -4 -s -o NUL -m 8 -w '%{http_code} %{local_ip}' @args $site; "$r" -replace '^000.*', '' }
+function Dns($server) { $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]$own), 0); $u.Client.ReceiveTimeout = 3000
+  try { $q = [byte[]](1,2,1,0,0,1,0,0,0,0,0,0,7) + [Text.Encoding]::ASCII.GetBytes('example') + [byte[]](3) + [Text.Encoding]::ASCII.GetBytes('com') + [byte[]](0,0,1,0,1)
+    [void]$u.Send($q, $q.Length, $server, 53); $e = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0; $u.Receive([ref]$e).Length -gt 0 } catch { $false } finally { $u.Close() } }
+"before: $(Way), our card has $own"
+Check "past home first" { (Way) -match [regex]::Escape($own) } 10
+Check "the test for names works without the block" { Dns 1.1.1.1 } 10
+& $mesh share -socket "$h\s" internet on
+Check "the internet goes through home" { & $mesh use internet on 2>&1 | Out-Null; (Way) -match '10\.77\.0\.' } 60
+& $mesh status
+Get-NetRoute -DestinationPrefix 0.0.0.0/0, 0.0.0.0/1 -ErrorAction SilentlyContinue | Format-Table InterfaceAlias, DestinationPrefix, RouteMetric, InterfaceMetric | Out-String
+Get-DnsClientServerAddress -AddressFamily IPv4 | Format-Table | Out-String
+Check "nothing leaves by the network card" { -not (Way --interface $own) } 1
+Check "nor a question for a name" { -not (Dns 1.1.1.1) } 1
+Check "nor to the name server of the network here" { -not (Dns 168.63.129.16) } 1
+Check "nor over IPv6" { -not (curl.exe -6 -s -o NUL -m 5 -w '%{remote_ip}' $site) } 1
+Check "names work" { Clear-DnsClientCache; (Resolve-DnsName -Type A -DnsOnly example.com).Count -ge 1 } 10
+$t = (Measure-Command { 1..5 | ForEach-Object { Clear-DnsClientCache; Way | Out-Null } }).TotalSeconds / 5; "one page takes $([Math]::Round($t, 2)) s"
+Check "and are quick" { $t -lt 3 } 1
+Stop-Process $hub -Force
+Check "without the hub there is no internet" { -not (Way) } 1
+$hub = Hub
+Check "it comes back with the hub" { (Way) -match '10\.77\.0\.' } 90
+Stop-Service sovmesh; sc.exe start sovmesh | Out-Null # as after a normal restart
+Check "also after a restart of the service" { (Way) -match '10\.77\.0\.' } 90
+sc.exe failure sovmesh reset= 60 actions= restart/15000 | Out-Null
+Get-CimInstance Win32_Process -Filter "Name='mesh.exe'" | Where-Object CommandLine -NotLike '*m3*' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Start-Sleep 2
+Check "it stays closed after a crash" { -not (Way) -and -not (Way --interface $own) -and -not (Dns 1.1.1.1) } 1
+Check "until the service is back" { (Way) -match '10\.77\.0\.' } 90
+sc.exe control sovmesh 128 | Out-Null; Stop-Service sovmesh
+Check "it stays closed during an update" { -not (Way) } 1
+Start-Service sovmesh
+Check "and works afterwards" { (Way) -match '10\.77\.0\.' } 90
+& $mesh use internet pause
+Check "a pause goes past home" { (Way) -match [regex]::Escape($own) } 15
+& $mesh use internet on
+Check "and ends" { (Way) -match '10\.77\.0\.' } 30
+& $mesh use internet off
+Check "switched off, everything is as before" { (Way) -match [regex]::Escape($own) -and (Dns 1.1.1.1) } 30
+& $mesh use internet on
+Check "on once more" { (Way) -match '10\.77\.0\.' } 30
+sc.exe control sovmesh 128 | Out-Null; Stop-Service sovmesh
+& $mesh use internet off
+Check "there is a way out without the service" { (Way) -match [regex]::Escape($own) } 15
+Start-Service sovmesh
+Check "the service runs for the last part" { & $mesh use internet on 2>&1 | Out-Null; (Way) -match '10\.77\.0\.' } 60
+(& $mesh log -all) -match 'through home|routes|card|block' | Select-Object -Last 30
+Stop-Process $hub -Force
+
 $p = Start-Process "$env:ProgramFiles\sovmesh\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
 Check "uninstalled" { -not (Test-Path $mesh) -and -not (Get-Service sovmesh -ErrorAction SilentlyContinue) } 30
+Check "the internet works after uninstalling" { (Way) -match [regex]::Escape($own) } 20
 Check "names, path and firewall rules are gone" { -not ((Get-Content $hosts) -match 'mesh') -and [Environment]::GetEnvironmentVariable('Path', 'Machine') -notlike '*sovmesh*' -and -not (Get-NetFirewallRule -DisplayName 'sovmesh*' -ErrorAction SilentlyContinue) }
 Check "the key stays for the next time" { Test-Path "$data\state" }
-if ($script:bad) { Get-Content "$data\state\mesh.log" -Tail 40; Get-Content setup.log -Tail 25; Get-Content "$d\log" -Tail 10; exit 1 }
+if ($script:bad) { Get-Content "$data\state\mesh.log" -Tail 40; Get-Content setup.log -Tail 25; Get-Content "$d\log" -Tail 10; Get-Content "$h\log" -Tail 40; exit 1 }

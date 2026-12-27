@@ -104,6 +104,20 @@ func (b *Bind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 	}
 }
 
+// Again prepares the open sockets once more, when the network has changed.
+func (b *Bind) Again() {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	for _, c := range []*net.UDPConn{b.v4, b.v6} {
+		if c == nil || b.prepare == nil {
+			continue
+		}
+		if raw, err := c.SyscallConn(); err == nil {
+			_ = raw.Control(func(fd uintptr) { _ = b.prepare(fd) })
+		}
+	}
+}
+
 func (b *Bind) receive(c *net.UDPConn) conn.ReceiveFunc {
 	return func(bufs [][]byte, sizes []int, eps []conn.Endpoint) (int, error) {
 		for {

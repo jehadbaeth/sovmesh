@@ -171,7 +171,7 @@ private fun Mesh(app: AppState, s: Status) {
             Permission(app, s)
             if (s.me.version == VERSION) NewerCard(s.newer, "Another device of yours has it already.") { Local.open(RELEASES) }
             if (s.limited) Text("This computer is a guest here and reaches only a part of the devices." + if (s.ends > 0) " Until ${day(s.ends)}." else "", style = MaterialTheme.typography.bodySmall)
-            ThroughHomeCard(s, !WINDOWS, s.mayChange) { what, on -> app.service.use(what, on) }
+            ThroughHomeCard(s, s.mayChange) { what, on -> app.service.use(what, on) }
             Card(Modifier.fillMaxWidth()) {
                 for (d in s.devices) {
                     DeviceRow(d, s.running, selected = chosen == d.address && !settings) { chosen = d.address; settings = false }

@@ -309,7 +309,7 @@ func command(name string, args []string) {
 			break
 		}
 		_, err := ask(*socket, "POST", "/use", text)
-		if err != nil && text == "internet off" && os.Geteuid() == 0 && *socket == engine.DefaultSocket() {
+		if err != nil && text == "internet off" && mayChangeSystem() && *socket == engine.DefaultSocket() {
 			// The block outlives the service. There must be a way out without it.
 			if c, e := net.Dial("unix", *socket); e != nil {
 				fail(engine.OpenUp(engine.DefaultDir()))

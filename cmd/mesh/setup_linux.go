@@ -140,6 +140,8 @@ SystemCallArchitectures=native
 WantedBy=multi-user.target
 `
 
+func mayChangeSystem() bool { return os.Geteuid() == 0 }
+
 // service: systemd needs nothing special.
 func service(run func() error) error { return run() }
 

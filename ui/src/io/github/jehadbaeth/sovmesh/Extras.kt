@@ -58,11 +58,11 @@ fun SlowChoice(title: String, text: String, on: Boolean, enabled: Boolean = true
 
 /**
  * Internet through home, and the home network, on a device. Shown once the hub
- * offers it. [canInternet] is false where it cannot be made safe.
+ * offers it.
  */
 @Composable
-fun ThroughHomeCard(s: Status, canInternet: Boolean, enabled: Boolean, use: (String, Boolean?) -> Unit) {
-    val internet = canInternet && ("internet" in s.offers || "internet" in s.uses)
+fun ThroughHomeCard(s: Status, enabled: Boolean, use: (String, Boolean?) -> Unit) {
+    val internet = "internet" in s.offers || "internet" in s.uses
     val home = "home" in s.offers || "home" in s.uses
     if (s.isHub || !s.running || !internet && !home) return
     Card(Modifier.fillMaxWidth()) {

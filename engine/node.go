@@ -18,6 +18,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -105,6 +106,9 @@ func Interface(name string) (s System) {
 	if name != "" {
 		s.Tun = func(id byte) (tun.Device, error) { return openTun(name, id) }
 		s.Prepare, s.Routes = markSocket, routesFor(name)
+		if runtime.GOOS == "windows" { // its name service cannot be redirected as on Linux
+			s.DNS = systemServers
+		}
 	}
 	return
 }

@@ -26,6 +26,7 @@ type Routes struct {
 	Internet bool // all other traffic. IPv6 has to be stopped then, or it would go past home
 	Home     []netip.Prefix
 	names    uint16 // port of localNames
+	again    func() // prepares our open sockets again
 }
 
 func (r Routes) equal(o Routes) bool {
@@ -108,8 +109,12 @@ func (n *node) routesLoop() {
 		if time.Now().Before(n.pausedUntil) {
 			want.Internet = false
 		}
+		around := want.Internet || n.routes.Internet
 		same, failed := want.equal(n.routes), n.routeProblem != ""
 		n.mu.Unlock()
+		if around && n.setRoutes != nil && runtime.GOOS == "windows" {
+			n.bind.Again() // the best network card may be another one now
+		}
 		if same && want.Internet && n.setRoutes != nil {
 			if failed {
 				same = time.Since(tried) < 30*time.Second
@@ -154,6 +159,7 @@ func (n *node) reroute(want Routes) {
 	}
 	n.allow(want)
 	err := errors.New("this system cannot do that yet")
+	want.again = n.bind.Again
 	if n.setRoutes != nil {
 		if err = n.serveNames(&want); err == nil || want.Internet {
 			err = errors.Join(err, n.setRoutes(want))
@@ -186,6 +192,9 @@ func (n *node) serveNames(r *Routes) (err error) {
 			n.stopNames = nil
 		}
 		return nil
+	}
+	if n.route.dns.Load() != nil {
+		return nil // there is one inside the mesh
 	}
 	if n.stopNames == nil {
 		if n.namesPort, n.stopNames, err = localNames(n.names, n.own.DialContext); err != nil {
@@ -262,9 +271,6 @@ func (d *daemon) setUse(text string) error {
 		return errors.New("this computer is at home already")
 	}
 	on := f[1] == "on"
-	if on && f[0] == netInternet && runtime.GOOS == "windows" {
-		return errors.New("on Windows this does not work yet, because it could not be made safe. Reaching the home network works")
-	}
 	s := d.set
 	if f[0] == netInternet {
 		s.Use.Internet = on

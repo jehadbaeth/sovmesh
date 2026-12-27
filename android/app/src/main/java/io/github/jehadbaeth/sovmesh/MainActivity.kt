@@ -243,7 +243,7 @@ private fun Home(s: Status, problem: String?, turnOn: () -> Unit, check: () -> U
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         NewerCard(s.newer, stringResource(R.string.newer_text)) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASES))) } }
         if (s.limited) Text(stringResource(R.string.limited) + if (s.ends > 0) " " + stringResource(R.string.until, day(s.ends)) else "", style = MaterialTheme.typography.bodySmall)
-        ThroughHomeCard(s, true, true) { what, on -> Engine.api(context).use(what, on) }
+        ThroughHomeCard(s, true) { what, on -> Engine.api(context).use(what, on) }
         FilesCard(Files.all, Files.saved, null, false, stringResource(R.string.downloads), Files::stop, { scope.launch(Dispatchers.IO) { runCatching { Engine.api(context).forget(it.id) } } })
         Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleMedium)
         Card(Modifier.fillMaxWidth()) {

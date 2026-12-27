@@ -1,8 +1,9 @@
 package engine
 
-import "errors"
+import "os"
 
-var errNoBlock = errors.New("on Windows there is no block")
+// BlockEarly has nothing to do: Windows keeps our filters over a restart.
+func BlockEarly(string) error { return nil }
 
-func BlockEarly(string) error { return errNoBlock }
-func OpenUp(string) error     { return errNoBlock }
+// The rights come from the folder, see PreparePlace.
+func sameOwner(string, os.FileInfo) error { return nil }

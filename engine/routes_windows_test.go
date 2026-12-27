@@ -28,7 +28,4 @@ func TestWindowsRoutes(t *testing.T) {
 	if err := set(Routes{}); err != nil || there() {
 		t.Fatal("the route has stayed", err)
 	}
-	if set(Routes{Internet: true}) == nil {
-		t.Error("the internet must be refused, see routes_windows.go")
-	}
 }

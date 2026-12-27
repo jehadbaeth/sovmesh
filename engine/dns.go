@@ -18,7 +18,8 @@ import (
 	"golang.zx2c4.com/wireguard/tun/netstack"
 )
 
-// Android sends every DNS question of the phone to the server of the VPN. So
+// Android sends every DNS question of the phone to the server of the VPN, and
+// Windows does so while the internet goes through home. So
 // this small server answers the names of our devices, and hands everything else
 // unchanged to the servers that the phone would have asked.
 
