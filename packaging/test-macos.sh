@@ -13,6 +13,8 @@ check() { # TEXT SECONDS COMMAND...
 }
 has() { local p=$1; shift; "$@" 2>&1 | grep -qE -- "$p"; }
 no() { ! "$@"; }
+# Or the machine could not even tell GitHub that something is wrong.
+trap 'sudo pfctl -a com.apple/sovmesh -F all > /dev/null 2>&1; sudo /tmp/h/mesh uninstall > /dev/null 2>&1' EXIT
 mesh=/usr/local/bin/mesh; H=/tmp/h; mkdir -p $H/hub; site=https://www.apple.com/robots.txt
 label=system/io.github.jehadbaeth.sovmesh
 sw_vers; uname -m
