@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -333,7 +334,13 @@ func TestOneUserCannotTakeTheSocket(t *testing.T) {
 			closed++
 		}
 	}
-	if closed != 50 {
+	// Windows does not always tell the client about a connection that was closed in
+	// the moment it was opened. The service has closed it all the same.
+	unseen := 0
+	if runtime.GOOS == "windows" {
+		unseen = 5
+	}
+	if closed > 50 || closed < 50-unseen {
 		t.Errorf("%d were closed, not 50", closed)
 	}
 }
