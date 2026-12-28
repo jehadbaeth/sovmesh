@@ -8,7 +8,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "io.github.jehadbaeth.sovmesh"
-        minSdk = 26
+        minSdk = 25 // Fire OS 6 on many Fire TV sticks
         targetSdk = 36
         versionCode = 22
         versionName = "0.16.0"
@@ -24,6 +24,7 @@ android {
     buildTypes { release { signingConfig = signingConfigs.findByName("release"); isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
+    lint { fatal += "NewApi" } // so that no release calls what an old Android does not have
     sourceSets["main"].kotlin.directories.add("../../ui/src") // shared with the desktop app
     sourceSets["main"].resources.directories.add("../../ui/res") // the language files
 }

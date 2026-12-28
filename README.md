@@ -84,7 +84,7 @@ Get the files from the [releases page](https://github.com/jehadbaeth/sovmesh/rel
 | Windows 10 (1809) or newer, 64 bit | `windows-setup.exe` |
 | macOS, a Mac with Apple silicon (M1 or newer) | `macos-apple-silicon.dmg` |
 | macOS, an older Mac with Intel | `macos-intel.dmg` |
-| Android 8 or newer, phones and televisions | `.apk` |
+| Android 7.1 or newer, phones, televisions and Fire TV (Fire OS 6 or newer) | `.apk` |
 
 1. **On the computer that is always on**, open sovmesh and choose “Make it the meeting point”.
 2. **There**, choose “Add a device”. It shows a QR code.

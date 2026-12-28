@@ -30,7 +30,8 @@ object Update {
     suspend fun install(context: Context): Boolean {
         val app = context.applicationContext
         problem = null
-        if (!app.packageManager.canRequestPackageInstalls()) {
+        // Before Android 8 one switch counts for all apps, and Android asks for it itself.
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
             val about = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName))
             // Some televisions have only the page for all apps.
             runCatching { context.startActivity(about) }.recoverCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }

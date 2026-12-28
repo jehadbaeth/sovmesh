@@ -1,0 +1,5 @@
+<!-- For Android 7.1, which knows no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="@color/brand" /><size android:width="48dp" android:height="48dp" /></shape></item>
+    <item android:drawable="@drawable/ic_mesh" android:left="11dp" android:top="11dp" android:right="11dp" android:bottom="11dp" />
+</layer-list>

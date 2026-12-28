@@ -177,10 +177,18 @@ object Files {
 
 /** Short notices, each kind with a switch of its own in the system settings. */
 object Notices {
+    /** Before Android 8 there were no channels, only a priority. */
+    fun builder(c: Context, channel: String, name: String, quiet: Boolean = false): Notification.Builder {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 26) return Notification.Builder(c).setPriority(if (quiet) Notification.PRIORITY_LOW else Notification.PRIORITY_DEFAULT)
+        c.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(channel, name, if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT))
+        return Notification.Builder(c, channel)
+    }
+
     fun show(c: Context, channel: String, name: String, id: Int, title: String, text: String, open: Intent? = null) {
         val m = c.getSystemService(NotificationManager::class.java)
-        m.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
         val i = PendingIntent.getActivity(c, id, open ?: Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        m.notify(channel, id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_mesh).setContentTitle(title).setContentText(text).setContentIntent(i).setAutoCancel(true).build())
+        m.notify(channel, id, builder(c, channel, name).setSmallIcon(R.drawable.ic_mesh).setContentTitle(title).setContentText(text).setContentIntent(i).setAutoCancel(true).build())
     }
 }

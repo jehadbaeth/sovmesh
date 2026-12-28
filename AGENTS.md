@@ -105,6 +105,7 @@ Battery: an unused phone asks the hub one question, which the hub holds until th
 - While a VPN carries all traffic, Android lets its apps receive only through it. The VPN app is an exception, but Android forgets that when the app is updated (`dumpsys connectivity trafficcontroller` shows `IIF_MATCH` for our number, and `/proc/net/udp` counts drops). So the app excludes itself with `addDisallowedApplication`.
 - In the tests for Android, `uiautomator` also reports what lies behind the keyboard. Close the keyboard before tapping.
 - On Windows a file cannot be read while it is being replaced, nor replaced while somebody reads it, and in between it can be missing for a while. Both sides have to try again (`patiently`).
+- Fire OS 6 is Android 7.1 (API 25). `lint` stops a release that calls something newer without asking for the version first.
 - Things move only when something has changed, and dots only while data flows (`Pulse`). An endless animation costs processor time in a window that is open all day. `LocalCalm` is on when the person asked the system for less motion.
 - In Compose, a change often replaces the screen that asked for it and cancels its coroutines. Start changes from `AppState`, not from the screen.
 

@@ -57,7 +57,7 @@ class Pictures(private val api: Api, private val decode: (ByteArray) -> ImageBit
     /** Null if there is none now, which is no reason to complain. */
     suspend fun load(address: String, page: Shortcut): ImageBitmap? = known[page.icon] ?: withContext(Dispatchers.IO) {
         try {
-            decode(java.util.Base64.getDecoder().decode(api.ask("GET", "/icon?port=${page.port}&on=" + enc(address)).trim())).also { known[page.icon] = it }
+            decode(kotlin.io.encoding.Base64.decode(api.ask("GET", "/icon?port=${page.port}&on=" + enc(address)).trim())).also { known[page.icon] = it }
         } catch (e: Exception) { null }
     }
 }

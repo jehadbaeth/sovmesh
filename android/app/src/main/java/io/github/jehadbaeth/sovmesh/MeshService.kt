@@ -141,9 +141,7 @@ class MeshService : VpnService() {
     private fun screen() = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
     private fun notification(): Notification {
-        val m = getSystemService(NotificationManager::class.java)
-        m.createNotificationChannel(NotificationChannel("mesh", t("Connection"), NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(this, "mesh").setSmallIcon(R.drawable.ic_mesh).setContentTitle("sovmesh")
+        return Notices.builder(this, "mesh", t("Connection"), quiet = true).setSmallIcon(R.drawable.ic_mesh).setContentTitle("sovmesh")
             .setContentText(t("You can reach your devices.")).setContentIntent(screen()).setOngoing(true).build()
     }
 
@@ -177,7 +175,7 @@ class MeshService : VpnService() {
         /** Whether it was on when the device was switched off, see Boot. */
         fun wanted(c: Context) = store(c).getBoolean("on", false)
         private fun wanted(c: Context, on: Boolean) = store(c).edit().putBoolean("on", on).apply()
-        fun start(c: Context) { wanted(c, true); c.startForegroundService(Intent(c, MeshService::class.java)) }
+        fun start(c: Context) { wanted(c, true); val i = Intent(c, MeshService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
         fun stop(c: Context) { c.startService(Intent(c, MeshService::class.java).setAction(STOP)) }
     }
 }
